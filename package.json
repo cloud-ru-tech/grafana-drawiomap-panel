@@ -101,6 +101,8 @@
   "overrides": {
     "eslint-plugin-react": {
       "eslint": "$eslint"
-    }
+    },
+    "immutable": "^5.1.8",
+    "js-cookie": "^3.0.7"
   }
 }
