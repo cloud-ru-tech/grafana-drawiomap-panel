@@ -1,14 +1,17 @@
-# Weekly updates of the pinned actions in .github/workflows (commit SHA pins with a version comment).
+# No version updates: `open-pull-requests-limit: 0` stops them. Dependabot security updates still use this file (the
+# groups and the ignore rules). The repository rules open a security PR only for a high or critical alert.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     # Minor and patch updates come in two grouped PRs. Each major update comes in its own PR.
     groups:
       development-dependencies:

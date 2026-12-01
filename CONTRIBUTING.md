@@ -110,7 +110,7 @@ GitHub is the primary repository. GitHub Actions runs two workflows:
 - `.github/workflows/ci.yml`, on push and pull request to `main`: `npm ci`, privacy check, typecheck, lint, unit tests, build, `check:bundle`, `package`. It uploads the plugin zip as the artifact `plugin-zip`. It runs no e2e tests.
 - `.github/workflows/release.yml`, on a pushed tag `vX.Y.Z`: it runs `ci.yml` on the tag, checks that the tag is `v` plus the `package.json` version, and makes a GitHub release with the zip, its `.sha256` file, the same zip and checksum under the stable name `simnv-drawiomap-panel.zip` (the install docs link `releases/latest/download/simnv-drawiomap-panel.zip`, so they need no edit per release) and the notes from the `CHANGELOG.md` section of that version. To release a tag that exists already, run the workflow by hand with the tag as input.
 
-The actions are pinned by commit SHA. Dependabot (`.github/dependabot.yml`) proposes updates each week.
+The actions are pinned by commit SHA. Dependabot (`.github/dependabot.yml`) makes no version update PRs. It opens a security update PR only for a high or critical alert. Update the other dependencies by hand.
 
 To release: set the version in `package.json` and the heading in `CHANGELOG.md` (`## X.Y.Z`, with no suffix; while a version has no tag, its heading can be `## X.Y.Z (Unreleased)`), run `npm run e2e:release`, commit and push `main`. Run `npm run ci:status -- --wait`: GitHub Actions and Woodpecker must both pass on the commit. Then `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`. Push at most 3 tags at a time: GitHub starts no tag workflow for a push with more tags. For such a tag, run `release.yml` by hand.
 
