@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
 
 /**
  * The centre of a link half in the viewport, after the half scrolled into view and has a layout box.
@@ -172,4 +172,40 @@ export async function touch(page: Page, from: TouchPoint[], to: TouchPoint[], st
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
+}
+
+/**
+ * One dashboard refresh with its answers: a click on the Refresh button until a query goes out, then the wait until
+ * every query of the refresh has its answer.
+ *
+ * Grafana skips a refresh while it still handles the last one, and under load it can still handle it after the
+ * network answered (seen on Grafana 13.3 with 4 workers: the click sent no query, the button showed "Refresh" again
+ * later). So one click is not always a refresh: the click repeats when no query goes out in 5 s. The click is a
+ * dispatched event: a modal (the editor, the bindings popup) covers the button.
+ */
+export async function refreshAndSettle(page: Page, refresh: Locator): Promise<void> {
+  const isQuery = (r: Request) => new URL(r.url()).pathname.endsWith('/api/ds/query');
+  let sent = 0;
+  const running = new Set<Request>();
+  const onRequest = (r: Request) => {
+    if (isQuery(r)) {
+      sent++;
+      running.add(r);
+    }
+  };
+  const onDone = (r: Request) => void running.delete(r);
+  page.on('request', onRequest);
+  page.on('requestfinished', onDone);
+  page.on('requestfailed', onDone);
+  try {
+    await expect(async () => {
+      await refresh.dispatchEvent('click');
+      await expect.poll(() => sent, { timeout: 5_000 }).toBeGreaterThan(0);
+    }).toPass({ timeout: 60_000 });
+    await expect.poll(() => running.size, { timeout: 30_000 }).toBe(0);
+  } finally {
+    page.off('request', onRequest);
+    page.off('requestfinished', onDone);
+    page.off('requestfailed', onDone);
+  }
 }

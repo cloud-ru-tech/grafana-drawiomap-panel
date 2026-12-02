@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { devices } from '@playwright/test';
-import type { APIRequestContext, Locator, Request } from '@playwright/test';
+import type { APIRequestContext, Locator } from '@playwright/test';
 import type { ConfigV4 } from '../src/model/v4';
 import {
   codeBox,
@@ -16,6 +16,7 @@ import {
   popupStage,
   replaceCode,
   splitDialog,
+  refreshAndSettle,
 } from './authoring-controls';
 import { expect, saveDashboard, test } from './authoring-fixtures';
 
@@ -560,19 +561,10 @@ test(
 
     await test.step('two dashboard refreshes keep the popup and the draft', async () => {
       const dialog = page.getByTestId('dmap-bindings-popup');
-      // The popup covers the Refresh button, so send the click event to it directly, as a keyboard shortcut would.
-      // Grafana skips a refresh while the queries of the last one still run, so each refresh waits for its answers.
+      // The popup covers the Refresh button: refreshAndSettle sends the click event to it directly
       const refresh = edit.getByGrafanaSelector(selectors.components.RefreshPicker.runButtonV2);
-      const isQuery = (r: Request) => new URL(r.url()).pathname.endsWith('/api/ds/query');
-      let running = 0;
-      page.on('request', (r) => isQuery(r) && running++);
-      page.on('requestfinished', (r) => isQuery(r) && running--);
-      page.on('requestfailed', (r) => isQuery(r) && running--);
       for (let i = 0; i < 2; i++) {
-        const queried = page.waitForRequest(isQuery);
-        await refresh.dispatchEvent('click');
-        await queried;
-        await expect.poll(() => running).toBe(0);
+        await refreshAndSettle(page, refresh);
       }
       await expect(dialog).toBeVisible();
       expect(await codeText(dialog)).toContain('\nfreshness: 4x\n');

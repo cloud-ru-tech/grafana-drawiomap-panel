@@ -1,4 +1,5 @@
 import type { ConfigV4 } from '../src/model/v4';
+import { refreshAndSettle } from './authoring-controls';
 import { expect, test, testdataTarget } from './authoring-fixtures';
 
 // A fictional portograph sheet: canvas, a group, two nodes with an icon, a link with a label and a legend.
@@ -74,9 +75,7 @@ test('in panel edit mode only the cells that open a card show the hand cursor; T
   // A data refresh redraws the patches. The cells without a card stay plain, and the cells with a card keep
   // their tab stop.
   const dmapCell = (id: string) => panel.locator(`[data-cell-id="${id}"]`);
-  const refreshed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/ds/query');
-  await panelEditPage.getByGrafanaSelector(selectors.components.RefreshPicker.runButtonV2).click();
-  await (await refreshed).finished();
+  await refreshAndSettle(page, panelEditPage.getByGrafanaSelector(selectors.components.RefreshPicker.runButtonV2));
   // the new data goes through a React render and the patch frame
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   for (const id of ['pg-canvas', 'pg-group~core', 'pg-legend', 'pg-node~rtr-b']) {

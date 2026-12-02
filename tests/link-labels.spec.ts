@@ -4,6 +4,7 @@ import { devices, type Locator, type Page } from '@playwright/test';
 import type { ConfigV4, LinkLabelMode } from '../src/model/v4';
 import { demoConfigV4, handDrawnConfigV4 } from '../src/fixtures/demo-config';
 import { pointOnHalf, touch } from './authoring-controls';
+import { refreshAndSettle } from './authoring-controls';
 import { expect, test, promTarget, withDemoBindings, type DiagramPanel, type PanelTarget } from './authoring-fixtures';
 
 /*
@@ -287,9 +288,7 @@ test('a dashboard refresh keeps every label element and its transform', async ({
     );
   const before = await read();
   expect(before.length).toBeGreaterThan(4);
-  const refreshed = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/api/ds/query'));
-  await dashboardPage.getByGrafanaSelector(selectors.components.RefreshPicker.runButtonV2).click();
-  await (await refreshed).finished();
+  await refreshAndSettle(page, dashboardPage.getByGrafanaSelector(selectors.components.RefreshPicker.runButtonV2));
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await expect(label(panel, ISP_A, 'a2b')).toHaveText('41%');
   expect(await read()).toEqual(before);

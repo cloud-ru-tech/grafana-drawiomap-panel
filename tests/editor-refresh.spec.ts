@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { refreshAndSettle } from './authoring-controls';
 import { expect, test } from './authoring-fixtures';
 
 // A dashboard refresh while an editor is open must not touch the editor. The draw.io editor keeps the same frame, the
@@ -7,24 +8,8 @@ import { expect, test } from './authoring-fixtures';
 // option (spec 5.1).
 /** Two dashboard refreshes, each one over when every query that it sent has an answer. */
 async function refreshTwice(page: Page, refresh: Locator) {
-  const queries: string[] = [];
-  let inflight = 0;
-  const isQuery = (url: string) => new URL(url).pathname === '/api/ds/query';
-  page.on('request', (r) => {
-    if (!isQuery(r.url())) return;
-    queries.push(r.url());
-    inflight++;
-  });
-  const settle = (r: { url(): string }) => {
-    if (isQuery(r.url())) inflight--;
-  };
-  page.on('requestfinished', settle);
-  page.on('requestfailed', settle);
-  for (let i = 1; i <= 2; i++) {
-    const count = queries.length;
-    await refresh.dispatchEvent('click');
-    await expect.poll(() => queries.length).toBeGreaterThan(count);
-    await expect.poll(() => inflight).toBe(0);
+  for (let i = 0; i < 2; i++) {
+    await refreshAndSettle(page, refresh);
   }
 }
 
