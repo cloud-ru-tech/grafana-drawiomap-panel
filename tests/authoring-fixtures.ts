@@ -84,6 +84,18 @@ export type DiagramPanel = {
 /** The panel datasource for targets of more than one datasource. */
 const MIXED = { type: 'datasource', uid: '-- Mixed --' };
 
+/**
+ * An element of the home route that shows only after its lazy chunk has loaded: the tabs of the home page (Grafana
+ * 13) or the panels of the home dashboard (Grafana 12).
+ */
+const HOME_RENDERED = [
+  '[data-testid="data-testid Tab Recent"]',
+  '[data-testid="data-testid Layout container"]',
+  '[data-testid="data-testid panel content"]',
+].join(', ');
+/** At most this long the page fixture waits for the home route in WebKit; then the test starts anyway. */
+const HOME_SETTLE_MS = 10_000;
+
 export const test = base.extend<{
   /** A new copy of the authoring config for each test: a test can change it. */
   config: ConfigV4;
@@ -122,6 +134,23 @@ export const test = base.extend<{
     queryParams?: URLSearchParams;
   }) => Promise<PanelEditPage>;
 }>({
+  /**
+   * The plugin-e2e page fixture goes to "/" before each test, and that goto ends at the load event: the home route of
+   * Grafana loads its chunk after it. In WebKit the first goto of the test cancels that chunk, Grafana reports a
+   * ChunkLoadError and its route error boundary goes to "/?chunkNotFound=true", which interrupts the goto of the test
+   * (seen under load on the shared stack). So in WebKit the page waits for the home route first. Chromium does not
+   * cancel the chunk this way and needs no wait.
+   */
+  page: async ({ page, browserName }, use) => {
+    if (browserName === 'webkit') {
+      await page
+        .locator(HOME_RENDERED)
+        .first()
+        .waitFor({ state: 'attached', timeout: HOME_SETTLE_MS })
+        .catch(() => {});
+    }
+    await use(page);
+  },
   gotoDashboardPage: async ({ gotoDashboardPage }, use) => {
     await use((args) => gotoDashboardPage({ ...args, queryParams: quietDemo(args.uid, args.queryParams) }));
   },
