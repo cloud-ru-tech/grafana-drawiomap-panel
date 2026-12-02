@@ -5,7 +5,7 @@
 
 ## Context and problem statement
 
-In Grafana 12.3, 12.4 and 13.2, Grafana scenes mounts a panel plugin component only after the panel data provider says
+In Grafana 12.3, 12.4, 13.2 and 13.3, Grafana scenes mounts a panel plugin component only after the panel data provider says
 that data is ready to display. `VizPanelRenderer` checks `dataObject.isDataReadyToDisplay()` before it renders
 `<PanelComponent />`. The outer `SceneDataTransformer` delegates that check to `SceneQueryRunner`, which returns
 `Boolean(this.state._hasFetchedData)`. `_hasFetchedData` stays `false` until `onDataReceived()` gets a `PanelData`
@@ -122,6 +122,11 @@ Option 5.
 ## Grafana upgrade checklist
 
 Check these files in `@grafana/scenes` and Grafana on each supported Grafana upgrade:
+
+Last check: 2026-12-02, Grafana 12.4.16 (scenes 7.4.1) and 13.3.2 (scenes 9.1.1), against scenes 7.3.0 and 8.13.5. No
+change in the items below. Scenes 9.1.1 also opens the runner gate when the primary queries are done and extra query
+providers still load; this does not change the patch. grafana/grafana#136757 (`skipDefaultQuery`, ready runners with no
+query) is not in 13.3.2; it does not change a panel that does not opt in.
 
 1. `components/VizPanel/VizPanel.tsx` (`@grafana/scenes`): confirm `_pluginLoaded` still calls `shouldMigrate` or
    `onPanelMigration` before the gate opens, the temporary model still shares `state.options`, `onOptionsChange` is

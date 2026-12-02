@@ -38,34 +38,34 @@ services:
     volumes: *grafana-volumes
     depends_on: *grafana-depends
   grafana12:
-    image: grafana/grafana:12.4.13
+    image: grafana/grafana:12.4.16
     ports: ['127.0.0.1:3012:3000']
     environment: *grafana-env
     volumes: *grafana-volumes
     depends_on: *grafana-depends
   grafana13:
-    image: grafana/grafana:13.2.4
+    image: grafana/grafana:13.3.2
     ports: ['127.0.0.1:3013:3000']
     environment: *grafana-env
     volumes: *grafana-volumes
     depends_on: *grafana-depends
   # Profile "isolation": frontend sandbox, content_security_policy = true, app_sub_url.
   grafana12-sandbox:
-    image: grafana/grafana:12.4.13
+    image: grafana/grafana:12.4.16
     profiles: [isolation]
     ports: ['127.0.0.1:3122:3000']
     environment: *sandbox-env
     volumes: *grafana-volumes
     depends_on: *grafana-depends
   grafana13-sandbox:
-    image: grafana/grafana:13.2.4
+    image: grafana/grafana:13.3.2
     profiles: [isolation]
     ports: ['127.0.0.1:3123:3000']
     environment: *sandbox-env
     volumes: *grafana-volumes
     depends_on: *grafana-depends
   grafana13-csp:
-    image: grafana/grafana:13.2.4
+    image: grafana/grafana:13.3.2
     profiles: [isolation]
     ports: ['127.0.0.1:3133:3000']
     environment:
@@ -74,7 +74,7 @@ services:
     volumes: *grafana-volumes
     depends_on: *grafana-depends
   grafana13-sandbox-csp:
-    image: grafana/grafana:13.2.4
+    image: grafana/grafana:13.3.2
     profiles: [isolation]
     ports: ['127.0.0.1:3143:3000']
     environment:
@@ -83,7 +83,7 @@ services:
     volumes: *grafana-volumes
     depends_on: *grafana-depends
   grafana13-subpath:
-    image: grafana/grafana:13.2.4
+    image: grafana/grafana:13.3.2
     profiles: [isolation]
     ports: ['127.0.0.1:3153:3000']
     environment:

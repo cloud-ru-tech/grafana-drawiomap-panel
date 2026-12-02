@@ -84,9 +84,9 @@ The rows below that say "PASS on both versions" were measured before the split. 
 | --------------------- | --------------------------------------------------------------------- | ------------------------------------------ |
 | `npm run e2e:12.3`    | `matrix` on 12.3                                                      | the version split suite, on 12.3           |
 | `npm run e2e:12`      | `matrix` on 12.4                                                      | the version split suite, on 12.4           |
-| `npm run e2e:13`      | `matrix` and `plugin` on 13.2                                         | the version split suite, on 13.2           |
+| `npm run e2e:13`      | `matrix` and `plugin` on 13.3                                         | the version split suite, on 13.3           |
 | `npm run e2e:matrix`  | `e2e:12.3`, `e2e:12`, `e2e:13`                                        | before the push; CI runs the same split    |
-| `npm run e2e:release` | `matrix` on 12.3, `matrix` and `plugin` on 12.4 and 13.2, then WebKit | before a tag: the safety net for the split |
+| `npm run e2e:release` | `matrix` on 12.3, `matrix` and `plugin` on 12.4 and 13.3, then WebKit | before a tag: the safety net for the split |
 
 A plugin DOM regression on 12.4 only is found by `e2e:release`, not by the push suite. The `matrix` list is in CONTRIBUTING.md, section "E2E suites".
 

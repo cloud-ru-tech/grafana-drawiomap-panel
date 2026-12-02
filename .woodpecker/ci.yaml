@@ -112,7 +112,7 @@ steps:
       - exec /run.sh
 
   - name: grafana12
-    image: grafana/grafana:12.4.13
+    image: grafana/grafana:12.4.16
     detach: true
     # The same GF_* settings as x-grafana-env in docker-compose.yaml. Keep the image versions the same as the
     # images of grafana123, grafana12 and grafana13 in docker-compose.yaml.
@@ -130,7 +130,7 @@ steps:
       - exec /run.sh
 
   - name: grafana13
-    image: grafana/grafana:13.2.4
+    image: grafana/grafana:13.3.2
     detach: true
     environment:
       GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: simnv-drawiomap-panel
@@ -169,7 +169,7 @@ steps:
     environment:
       GRAFANA_URL: http://grafana12:3000
     commands:
-      # The version split of docs/research/test-cost-audit.md: Grafana 12.4 runs the project matrix, 13.2 runs both.
+      # The version split of docs/research/test-cost-audit.md: Grafana 12.4 runs the project matrix, 13.3 runs both.
       - npx playwright test --project=matrix
 
   - name: e2e-13
