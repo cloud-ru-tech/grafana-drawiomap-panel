@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { configuredSize, type ViewBox } from '../render/zoom';
 import type { ZoomOptions } from '../types';
+import { isNode, sceneRoot, type SceneNode, walkScene } from './hostScene';
 
 /** One row of the dashboard grid in px: a cell of 30 px and the margin of 8 px below it. */
 export const GRID_ROW_PX = 38;
@@ -25,62 +26,37 @@ export function freeRows(zoom: ZoomOptions, base: ViewBox | undefined, box: { wi
 
 /*
  * Grafana gives a panel no API to change its own height: the dashboard grid sets it. The "Fit height" button uses
- * the scene objects of the dashboard (`window.__grafanaSceneContext`, Grafana 11 and later), which are not a public
- * API. Every read below checks the shape of what it finds; a shape that differs gives "not found", and the
- * button does not show.
+ * the scene objects of the dashboard (`hostScene.ts`). A shape that differs gives "not found", and the button does
+ * not show.
  */
-
-interface SceneNode {
-  state: Record<string, unknown>;
-  parent?: SceneNode;
-  setState?: (state: Record<string, unknown>) => void;
-  forEachChild?: (visit: (child: SceneNode) => void) => void;
-  subscribeToState?: (handler: () => void) => { unsubscribe: () => void };
-}
-
-const isNode = (o: unknown): o is SceneNode =>
-  !!o && typeof o === 'object' && !!(o as SceneNode).state && typeof (o as SceneNode).state === 'object';
-
-function sceneRoot(): SceneNode | undefined {
-  const root =
-    typeof window === 'undefined' ? undefined : (window as { __grafanaSceneContext?: unknown }).__grafanaSceneContext;
-  return isNode(root) && typeof root.setState === 'function' ? root : undefined;
-}
 
 /** The grid item of the panel: the parent of the scene panel `panel-<id>`, with a whole-row height and a y. */
 function gridItemOf(panelId: number): SceneNode | undefined {
   const root = sceneRoot();
-  const key = `panel-${panelId}`;
-  let found: SceneNode | undefined;
-  const visit = (node: SceneNode, depth: number) => {
-    if (found || depth > 24) {
-      return;
-    }
-    if (node.state.key === key) {
-      const item = node.parent;
-      // a repeated panel: the item holds the height of all its repeats, and the dashboard saves another field
-      const repeated = !!item?.state.variableName || Array.isArray(item?.state.repeatedPanels);
-      if (
-        isNode(item) &&
-        !repeated &&
-        item.state.body === node &&
-        Number.isInteger(item.state.height) &&
-        Number.isInteger(item.state.y) &&
-        typeof item.setState === 'function'
-      ) {
-        found = item;
-      }
-      return;
-    }
-    node.forEachChild?.((child) => isNode(child) && visit(child, depth + 1));
-  };
-  try {
-    if (root) {
-      visit(root, 0);
-    }
-  } catch {
+  if (!root) {
     return undefined;
   }
+  const key = `panel-${panelId}`;
+  let found: SceneNode | undefined;
+  walkScene(root, (node) => {
+    if (node.state.key !== key) {
+      return;
+    }
+    const item = node.parent;
+    // a repeated panel: the item holds the height of all its repeats, and the dashboard saves another field
+    const repeated = !!item?.state.variableName || Array.isArray(item?.state.repeatedPanels);
+    if (
+      isNode(item) &&
+      !repeated &&
+      item.state.body === node &&
+      Number.isInteger(item.state.height) &&
+      Number.isInteger(item.state.y) &&
+      typeof item.setState === 'function'
+    ) {
+      found = item;
+    }
+    return 'stop';
+  });
   return found;
 }
 
