@@ -300,6 +300,35 @@ describe('the warning list highlight', () => {
       fireEvent.pointerLeave(rows()[0]);
       expect(store.get().warning).toBeNull();
     });
+
+    it('merge, then the claimed warning resolves: the light goes, it does not stay on the other warning', () => {
+      const { store, list } = setup();
+      const split = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]);
+      const view = render(listOf(split, list));
+      fireEvent.pointerEnter(rowOf(STATUS));
+      expect(store.get().warning?.cells).toEqual(['a']);
+      // the two uses merge (the same cells): the merged group has the key of the rows[0] use
+      const merged = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['a'])]);
+      expect(merged[0].key).toBe(split.find((w) => w.text.includes(ROW))!.key);
+      view.rerender(listOf(merged, list));
+      expect(store.get().warning?.cells).toEqual(['a']);
+      // the status use has series again: only the rows[0] warning stays, which nobody claimed
+      view.rerender(listOf(fromReport([noSeries(ROW, ['b'])]), list));
+      expect(store.get().warning).toBeNull();
+    });
+
+    it('merge, then split: the light stays with the part of the claimed use', () => {
+      const { store, list } = setup();
+      const view = render(listOf(fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]), list));
+      fireEvent.pointerEnter(rowOf(STATUS));
+      view.rerender(listOf(fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['a'])]), list));
+      expect(store.get().warning?.cells).toEqual(['a']);
+      view.rerender(listOf(fromReport([noSeries(STATUS, ['c']), noSeries(ROW, ['b'])]), list));
+      expect(store.get().warning).toMatchObject({ owner: 'list', cells: ['c'] });
+      // the claim is on the status row again: its leave clears
+      fireEvent.pointerLeave(rowOf(STATUS));
+      expect(store.get().warning).toBeNull();
+    });
   });
 
   describe('with the status band: the last pointer enter or focus has the light', () => {

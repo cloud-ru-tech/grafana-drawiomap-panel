@@ -59,16 +59,17 @@ const SEP = '\u0000';
  * lights nothing.
  */
 export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key: string) => RowHandlers {
-  // the row of this list that holds a claim, and the token of that claim
-  const held = useRef<{ key: string; token: number } | null>(null);
-  // the same key, for the render: the cells of the claimed row now
-  const [active, setActive] = useState<string | null>(null);
+  // the claim of this list: the key of the row at the claim (it never changes), the key of the row that has it now
+  // (a merged group can have another key: the leave and the blur of that row release it), and the token
+  const held = useRef<{ origin: string; at: string; token: number } | null>(null);
+  // the key of the row at the claim, for the render
+  const [origin, setOrigin] = useState<string | null>(null);
+  // the row of the claim now: the row with that key, else the row that has it in its ids (a merged group)
   const row =
-    active === null ? undefined : (rows.find((r) => r.key === active) ?? rows.find((r) => r.ids?.includes(active)));
-  // a row that went: forget it, so that a new row with the same key does not light with no pointer or focus on it;
-  // a row that has a new key (its group merged): follow it
-  if (active !== null && row?.key !== active) {
-    setActive(row ? row.key : null);
+    origin === null ? undefined : (rows.find((r) => r.key === origin) ?? rows.find((r) => r.ids?.includes(origin)));
+  // no row has it (the warning went, also after a merge): forget it, so that it does not light again later
+  if (origin !== null && !row) {
+    setOrigin(null);
   }
   // one string for the cells: the effect runs only when the cells change, not on each render
   const cells = row ? row.cells.join(SEP) : '';
@@ -79,7 +80,7 @@ export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key
       return;
     }
     if (rowKey !== undefined) {
-      held.current = { ...claim, key: rowKey };
+      claim.at = rowKey;
       light.update(claim.token, cells ? cells.split(SEP) : []);
     } else {
       light.release(claim.token);
@@ -100,16 +101,16 @@ export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key
     if (!light) {
       return;
     }
-    held.current = { key, token: light.claim(rows.find((r) => r.key === key)?.cells ?? []) };
-    setActive(key);
+    held.current = { origin: key, at: key, token: light.claim(rows.find((r) => r.key === key)?.cells ?? []) };
+    setOrigin(key);
   };
   const drop = (key: string) => {
-    if (held.current?.key !== key) {
+    if (held.current?.at !== key) {
       return;
     }
     light?.release(held.current.token);
     held.current = null;
-    setActive(null);
+    setOrigin(null);
   };
   return (key) => ({
     onPointerEnter: () => take(key),
