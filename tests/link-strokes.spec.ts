@@ -465,6 +465,8 @@ test('every link half stays drawn through refreshes, stale status, a loading and
   const dashboardPage = await gotoDashboardPage({ uid });
   const panel = (await dashboardPage.getPanelByTitle('strokes L3')).locator;
   await expect(panel.locator('text.dmap-link-label').first()).toHaveAttribute('data-dmap-placed-at', /\d+/);
+  // Draw before data mounts the panel before the first query result: the labels (and the cuts for them) come with it
+  await expect(panel.locator('text.dmap-link-label').first()).toHaveText(/\S/);
   const count = await panel.locator('g.dmap-overlay polyline.dmap-half').count();
   expect(count).toBeGreaterThan(4);
   const seen = new Map<string, number>();

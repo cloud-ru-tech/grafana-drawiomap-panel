@@ -116,6 +116,15 @@ interface LabelFixtures {
   readProvisionedDataSource: (args: { fileName: string }) => Promise<{ uid: string; type: string }>;
 }
 
+/**
+ * Waits until the label is placed and shows its value. Draw before data mounts the panel before the first query result:
+ * the labels are then placed with no text (a reserved slot), and the value comes with the data.
+ */
+async function placedWithValue(text: Locator) {
+  await expect(text).toHaveAttribute('data-dmap-placed-at', /\d+/);
+  await expect(text).toHaveText(/\S/);
+}
+
 async function openLabelled(
   mode: LinkLabelMode,
   fixtures: LabelFixtures,
@@ -147,11 +156,11 @@ async function openLabelled(
   const dashboardPage = await gotoDashboardPage({ uid });
   const panel = (await dashboardPage.getPanelByTitle('labels L3')).locator;
   const hand = (await dashboardPage.getPanelByTitle('labels hand-drawn')).locator;
-  await expect(label(panel, ISP_A, 'a2b')).toHaveAttribute('data-dmap-placed-at', /\d+/);
+  await placedWithValue(label(panel, ISP_A, 'a2b'));
   /** Grafana renders a panel below the fold when it scrolls into view: bring the hand-drawn panel up and wait. */
   const showHand = async () => {
     await hand.scrollIntoViewIfNeeded();
-    await expect(label(hand, 'edge-ab', 'a2b')).toHaveAttribute('data-dmap-placed-at', /\d+/);
+    await placedWithValue(label(hand, 'edge-ab', 'a2b'));
   };
   return { uid, dashboardPage, panel, hand, showHand };
 }
@@ -370,7 +379,7 @@ test('an HTML edge label (a 100% foreignObject) does not drop the labels and no 
   });
   const dashboardPage = await gotoDashboardPage({ uid });
   const panel = (await dashboardPage.getPanelByTitle('labels html')).locator;
-  await expect(label(panel, ISP_A, 'a2b')).toHaveAttribute('data-dmap-placed-at', /\d+/);
+  await placedWithValue(label(panel, ISP_A, 'a2b'));
   // the sheet has HTML labels in 100% x 100% foreignObjects, and the labels are not all dropped
   expect(await panel.locator('foreignObject[width="100%"]').count()).toBeGreaterThan(0);
   const placed = await boxes(labelsOf(panel).locator('visible=true'));
@@ -413,6 +422,9 @@ test('a half that the text of its link blocks moves beside it; the other half st
   });
   const dashboardPage = await gotoDashboardPage({ uid });
   const panel = (await dashboardPage.getPanelByTitle('labels text')).locator;
+  for (const half of ['a2b', 'b2a'] as const) {
+    await placedWithValue(label(panel, 'edge-ab', half));
+  }
   // a2b is free on its stroke: it stays there, it does not follow b2a away from the link
   await expect(label(panel, 'edge-ab', 'a2b')).toHaveAttribute('data-dmap-side', 'line');
   expect(Number(await label(panel, 'edge-ab', 'a2b').getAttribute('y'))).toBeCloseTo(110, 1);
@@ -451,6 +463,9 @@ test('a link too short for a spot beside its stroke keeps both labels beside the
   });
   const dashboardPage = await gotoDashboardPage({ uid });
   const panel = (await dashboardPage.getPanelByTitle('labels short')).locator;
+  for (const half of ['a2b', 'b2a'] as const) {
+    await placedWithValue(label(panel, 'edge-ab', half));
+  }
   for (const half of ['a2b', 'b2a'] as const) {
     await expect(label(panel, 'edge-ab', half)).toHaveAttribute('data-dmap-side', /^(top|bottom)-head$/);
     // near the link: the text stands the wide gap (4) beyond the wing of the head of its half as it is drawn, plus half
@@ -520,7 +535,7 @@ test('a pointer on a value label keeps the hover mark of its link', async ({
     // the light theme: the mark is the primary blue
     await page.goto(`${page.url()}${page.url().includes('?') ? '&' : '?'}theme=light`);
     const lightText = label(panel, ISP_A, 'a2b');
-    await expect(lightText).toHaveAttribute('data-dmap-placed-at', /\d+/);
+    await placedWithValue(lightText);
     const light = await clientBox(lightText);
     await page.mouse.move(light.x + light.width / 2, light.y + light.height / 2, { steps: 3 });
     await expect(mark).toHaveCount(1);
