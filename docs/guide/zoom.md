@@ -19,6 +19,7 @@ The options are in the **View** group of the panel options. **Zoom** and **Align
 | Hover kinds          | The cell kinds that open a card (see [Which cells open a card](hover-card.md#which-cells-open-a-card)). Default: node, link, port, other.                                                                                                                                                                                                                                                                   |
 | Status summary rows  | The maximum number of rows in the status band above the diagram (see [Status summary](colours.md#status-band)). Default 3. 0 hides the band.                                                                                                                                                                                                                                                                |
 | Stale colour         | The colour of a cell or a link whose last sample is older than its freshness. The status band and the legend use it too (see [Status paint](colours.md#status-paint)). Default: grey.                                                                                                                                                                                                                       |
+| Draw before data     | Draw the diagram with grey cells before the first query result (best-effort). On by default. See [Draw before data](#draw-before-data).                                                                                                                                                                                                                                                                     |
 
 ## Live zoom
 
@@ -64,3 +65,12 @@ Grafana sets the height of a panel in the dashboard grid; the panel cannot chang
 - There is no button in view mode, in panel edit, in View panel, and for a repeated panel: in these places the size of the panel is not the size of its grid item.
 
 The button uses the scene objects of the Grafana dashboard. They are not a public API of Grafana. When a Grafana version has them in another form, the button does not show.
+
+## Draw before data
+
+By default, Grafana keeps the panel body empty until the first query result arrives. With **Draw before data** on (the default), the panel shows the diagram while the first query runs:
+
+- Bound cells show in the grey loading state. Hover cards show **Loading data**. A status binding with `missing: down` stays grey until a real query result arrives.
+- The option is best-effort. A fast query can still return and mount the panel before the early draw runs.
+- The option uses internal Grafana dashboard scene objects, not a public Grafana API. When a Grafana version changes those internals, or when the frontend sandbox blocks access to them, the panel does nothing and falls back to the normal Grafana loading behaviour.
+- To turn it off for a panel, open the **View** group in the panel options and turn off **Draw before data** (or set `"drawBeforeData": false` in the panel options JSON).

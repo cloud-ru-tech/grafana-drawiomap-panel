@@ -56,5 +56,12 @@ describe('withDefaults', () => {
     const opts = withDefaults({} as Options);
     expect(opts.zoom).toEqual(DEFAULT_OPTIONS.zoom);
     expect(opts.linkWidth).toEqual(DEFAULT_OPTIONS.linkWidth);
+    expect(opts.drawBeforeData).toBe(true);
+  });
+
+  it('defaults drawBeforeData to true when missing or undefined and keeps false', () => {
+    expect(withDefaults({ drawBeforeData: undefined } as Options).drawBeforeData).toBe(true);
+    expect(withDefaults({ drawBeforeData: false } as Options).drawBeforeData).toBe(false);
+    expect(withDefaults({ drawBeforeData: true } as Options).drawBeforeData).toBe(true);
   });
 });

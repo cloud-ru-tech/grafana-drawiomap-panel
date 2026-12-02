@@ -209,6 +209,13 @@ export const plugin = new PanelPlugin<Options>(DrawioMapPanel)
         defaultValue: DEFAULT_OPTIONS.stale.color,
       })
       .addBooleanSwitch({
+        path: 'drawBeforeData',
+        name: 'Draw before data',
+        description: 'Draw the diagram with grey cells before the first query result (best-effort).',
+        category: ['View'],
+        defaultValue: DEFAULT_OPTIONS.drawBeforeData,
+      })
+      .addBooleanSwitch({
         path: 'legend.show',
         name: 'Show legend',
         description: 'The colours of the bound cells and their thresholds, from the field config and the status rules.',

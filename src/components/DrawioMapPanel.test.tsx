@@ -1366,7 +1366,7 @@ describe('DrawioMapPanel status band', () => {
         diagram: { xml: '', svg: svgText, hash: `band-${count}`, updatedAt: '' },
         ...over,
       },
-      data: { ...p.data, series },
+      data: { ...p.data, series, request: { targets: [{ refId: 'q' }] } as never },
     });
   }
   const band = () => screen.queryByTestId('dmap-status-band');

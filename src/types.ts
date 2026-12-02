@@ -138,6 +138,8 @@ export interface Options {
   hover?: { kinds: HoverKind[]; focus?: FocusMode | 'shift' | boolean };
   /** The colour legend in a corner of the panel and the last data timestamp. Default: shown, collapsed, bottom-right. */
   legend?: LegendOptions;
+  /** Draw the diagram with grey cells before the first query result (best-effort). Default: true. */
+  drawBeforeData?: boolean;
 }
 
 /** One step of the link speed scale: a half whose capacity (bit/s) is at least `min` is drawn `width` units wide. */
@@ -176,6 +178,7 @@ export interface ResolvedOptions extends Options {
   stale: { color: string };
   hover: { kinds: HoverKind[]; focus: FocusMode };
   legend: LegendOptions;
+  drawBeforeData: boolean;
 }
 
 /**
@@ -217,6 +220,7 @@ export const DEFAULT_OPTIONS: ResolvedOptions = {
   stale: { color: 'gray' },
   hover: { kinds: ['node', 'link', 'port', 'other'], focus: 'on' },
   legend: { show: true, corner: 'bottom-right', collapsed: true, timestamp: true },
+  drawBeforeData: true,
 };
 
 /**
@@ -237,6 +241,7 @@ export function withDefaults(options: Options): ResolvedOptions {
       focus: focusModeOf(options.hover?.focus ?? DEFAULT_OPTIONS.hover.focus),
     },
     legend: { ...DEFAULT_OPTIONS.legend, ...options.legend },
+    drawBeforeData: options.drawBeforeData ?? DEFAULT_OPTIONS.drawBeforeData,
   };
 }
 

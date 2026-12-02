@@ -716,3 +716,58 @@ describe('card capacity from BindResultV4.capacity (S5)', () => {
     expect(row.directions!.map((d) => d.text)).toEqual(['7 Mb/s · 14% of 50 Mb/s', '2 Mb/s · 20% of 10 Mb/s']);
   });
 });
+
+describe('buildCardV4: emptyPanelData before the first query result', () => {
+  it('shows Loading data on status and query rows before request, and No data / down after a real Done', () => {
+    const index = indexOf([['ap', { bind: 'ap', key: 'ap-1', label: 'AP 1' }]]);
+    const validated = validateConfig({
+      version: 4,
+      classes: {
+        ap: {
+          match: { key: 'job' },
+          status: 'up',
+          missing: 'down',
+          rows: [
+            { kind: 'value', label: 'CPU', query: 'cpu' },
+            { kind: 'history', label: 'Clients', query: 'clients' },
+          ],
+        },
+      },
+    });
+    const emptyPanelData: PanelData = { state: LoadingState.Done, series: [], timeRange: range() };
+    const preBound = bindV4({ index, validated, data: emptyPanelData, ctx: bindCtx });
+    const preCard = buildCardV4('ap', preBound, {
+      theme,
+      replaceVariables: (s) => s,
+      index,
+      validated,
+      data: emptyPanelData,
+    });
+    expect(preCard.rows).toMatchObject([
+      { kind: 'status', status: 'missing', text: 'Loading data' },
+      { kind: 'value', state: 'loading', text: 'Loading data' },
+      { kind: 'history', state: 'loading', text: 'Loading data' },
+    ]);
+
+    const realDone: PanelData = {
+      ...panelData([]),
+      request: {
+        ...panelData([]).request!,
+        targets: [{ refId: 'up' }, { refId: 'cpu' }, { refId: 'clients' }],
+      },
+    };
+    const doneBound = bindV4({ index, validated, data: realDone, ctx: bindCtx });
+    const doneCard = buildCardV4('ap', doneBound, {
+      theme,
+      replaceVariables: (s) => s,
+      index,
+      validated,
+      data: realDone,
+    });
+    expect(doneCard.rows).toMatchObject([
+      { kind: 'status', status: 'down', text: 'No data' },
+      { kind: 'value', state: 'empty', text: 'No data' },
+      { kind: 'history', state: 'empty', text: 'No data' },
+    ]);
+  });
+});

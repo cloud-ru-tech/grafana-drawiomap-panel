@@ -130,6 +130,19 @@ describe('Last data timestamp option', () => {
   });
 });
 
+describe('Draw before data option', () => {
+  it('is a View switch that is on by default', () => {
+    expect(option('drawBeforeData')).toMatchObject({
+      kind: 'addBooleanSwitch',
+      name: 'Draw before data',
+      description: 'Draw the diagram with grey cells before the first query result (best-effort).',
+      category: ['View'],
+      defaultValue: true,
+    });
+    expect(option('drawBeforeData')?.showIf).toBeUndefined();
+  });
+});
+
 describe('Compact icon options', () => {
   /** Renders the editor of an option (a lazy chunk) and gives its radio buttons. */
   async function radios(path: string, value: string) {

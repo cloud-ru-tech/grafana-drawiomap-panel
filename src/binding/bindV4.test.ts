@@ -1554,3 +1554,36 @@ describe('bindV4: capacity from the end (S5, I14, I25)', () => {
     expect(entries(r.report, 'no-edge-ends')).toEqual([]);
   });
 });
+
+describe('bindV4: emptyPanelData before the first query result', () => {
+  it('treats state Done with no request and no series as loading, and never down for missing: down', () => {
+    const config = hostConfig({
+      host: { ...HOST, missing: 'down' },
+      lan: { match: { key: 'name' }, up: 'tx', down: 'rx' },
+    });
+    const cells: Cell[] = [
+      ['a', { bind: 'host', key: 'a' }],
+      ['l', { bind: 'lan', key: 'sw-a', cap: '1G' }, true],
+    ];
+    const index = indexOf(cells);
+    const validated = validateConfig(config);
+    const emptyPanelData: PanelData = { state: LoadingState.Done, series: [], timeRange: range() };
+
+    const pre = bindV4({ index, validated, data: emptyPanelData, ctx });
+    expect(patch(pre, 'a').statusView).toMatchObject({ state: 'missing', reason: 'Loading data' });
+    expect(patch(pre, 'l').link?.a2b).toMatchObject({ status: 'nodata', label: 'no data' });
+    expect(patch(pre, 'l').link?.b2a).toMatchObject({ status: 'nodata', label: 'no data' });
+    expect(entries(pre.report, 'query-unavailable')).toEqual([
+      { kind: 'query-unavailable', refId: 'up', state: 'loading', message: 'Loading data' },
+      { kind: 'query-unavailable', refId: 'tx', state: 'loading', message: 'Loading data' },
+      { kind: 'query-unavailable', refId: 'rx', state: 'loading', message: 'Loading data' },
+    ]);
+    expect(entries(pre.report, 'no-series')).toEqual([]);
+    expect(entries(pre.report, 'unknown-ref')).toEqual([]);
+
+    // A real Done has a request: missing: down still reports down.
+    const done = bindV4({ index, validated, data: panelData([], { refs: ['up', 'tx', 'rx'] }), ctx });
+    expect(patch(done, 'a').statusView).toMatchObject({ state: 'down', reason: 'No data' });
+    expect(entries(done.report, 'no-series')).toHaveLength(3);
+  });
+});

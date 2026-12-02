@@ -18,7 +18,7 @@ The panel removes every `<style>` element from the SVG. It keeps only the `--ge-
 - [Colours, status and legend](colours.md): field config colours, status band, status paint, legend, last data timestamp.
 - [Links](links.md): capacity, arrow styles, link value labels.
 - [Hover card](hover-card.md): the card, which cells open it, card titles.
-- [Zoom](zoom.md): zoom options, live zoom, minimum scale.
+- [Zoom](zoom.md): zoom options, live zoom, minimum scale, draw before data.
 - [Editor](editor.md): the bundled draw.io editor.
 
 ## Grafana 12 and 13
