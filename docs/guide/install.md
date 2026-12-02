@@ -20,7 +20,7 @@ Grafana installs the plugin before it starts. The format is `<plugin id>@<versio
 docker run -d -p 3000:3000 \
   -e GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=simnv-drawiomap-panel \
   -e GF_PLUGINS_PREINSTALL_SYNC=simnv-drawiomap-panel@@https://github.com/simnv/simnv-drawiomap-panel/releases/latest/download/simnv-drawiomap-panel.zip \
-  grafana/grafana:13.2.4
+  grafana/grafana:13.3.2
 ```
 
 ## By hand
