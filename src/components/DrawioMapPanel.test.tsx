@@ -2284,8 +2284,9 @@ describe('DrawioMapPanel refresh and freshness', () => {
     }
     count += observer.takeRecords().length;
     observer.disconnect();
-    // three width changes: each also rewrites the points of the half and of its head (the head grows with the width)
-    expect(count).toBe(57);
+    // three width changes: each also rewrites the points of the half and of its head (the head grows with the width);
+    // a cell written again keeps its tabindex, role and aria-label (no clear before the write: the focus stays)
+    expect(count).toBe(48);
   });
 
   /** One status cell of the class `dev`: the series of the panel target `q`, fresh for 400 ms after its sample. */
