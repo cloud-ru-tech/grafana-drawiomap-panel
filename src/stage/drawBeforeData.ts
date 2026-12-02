@@ -67,11 +67,13 @@ export function drawBeforeData(panel: unknown): void {
 }
 
 /**
- * Opens the gate of each panel of this plugin in the scene. A waiting panel stops to wait when the scan finds it, when
- * the scan finds a new root that does not hold it, or after the last timer scan.
+ * Opens the gate of each panel of this plugin in the scene, but only when the scene holds a waiting panel: the global
+ * can still be the scene of the previous dashboard, or a new scene that does not hold the panel. A waiting panel stops
+ * to wait when the scan finds it, when the scan finds a new root that does not hold it, or after the last timer scan.
  */
 function scan(onTimer: boolean): void {
   const root = sceneRoot();
+  const panels: ScenePanel[] = [];
   const found = new Set<unknown>();
   if (root) {
     walkScene(root, (node) => {
@@ -79,10 +81,13 @@ function scan(onTimer: boolean): void {
         return;
       }
       found.add(node.state.options);
-      openPanel(node as ScenePanel);
+      panels.push(node as ScenePanel);
       // a scene panel holds no other panel
       return 'skip';
     });
+  }
+  if ([...waiting.keys()].some((options) => found.has(options))) {
+    panels.forEach(openPanel);
   }
   for (const [options, wait] of waiting) {
     wait.scans += onTimer ? 1 : 0;

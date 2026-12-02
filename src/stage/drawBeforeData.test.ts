@@ -182,11 +182,15 @@ describe('drawBeforeData', () => {
     setSceneContext(root);
     vi.advanceTimersByTime(500);
     expect(panel.renders).toBe(1);
+    // the slow panel of the previous dashboard stays as it is: the call was not for its scene
+    expect(previous.panel.renders).toBe(0);
+    expect(own(previous.transformer, 'isDataReadyToDisplay')).toBe(false);
   });
 
   it('stops to wait after about 1 s, or when a new root does not hold the panel', () => {
     const { panel } = fakeDashboard();
-    const stale = fakeDashboard().root;
+    const staleDashboard = fakeDashboard();
+    const stale = staleDashboard.root;
     const walk = vi.spyOn(stale, 'forEachChild');
     setSceneContext(stale);
     drawBeforeData(modelOf(panel));
@@ -196,11 +200,19 @@ describe('drawBeforeData', () => {
     expect(walk.mock.calls.length).toBeGreaterThan(2);
     expect(walk.mock.calls.length).toBeLessThan(10);
 
+    // no scan touched the panels of the root that does not hold the waiting panel
+    expect(staleDashboard.panel.renders).toBe(0);
+    expect(own(staleDashboard.transformer, 'isDataReadyToDisplay')).toBe(false);
+
+    // a new, unrelated root: the retry ends the wait and does not touch its panels
     drawBeforeData(modelOf(panel));
-    setSceneContext(fakeDashboard().root);
+    const unrelated = fakeDashboard();
+    setSceneContext(unrelated.root);
     vi.advanceTimersByTime(0);
     expect(vi.getTimerCount()).toBe(0);
     expect(panel.renders).toBe(0);
+    expect(unrelated.panel.renders).toBe(0);
+    expect(own(unrelated.transformer, 'isDataReadyToDisplay')).toBe(false);
   });
 
   it('isolates errors: a throwing getter skips its object, the other panels open', () => {

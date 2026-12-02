@@ -13,8 +13,9 @@ import { DEFAULT_OPTIONS, type HoverKind, migrateOptions, Options } from './type
 
 export const plugin = new PanelPlugin<Options>(DrawioMapPanel)
   // a panel saved with an earlier Hover focus (a boolean, or the development value `shift`): the radio shows its mode.
-  // Scenes call one of the two callbacks for each panel when the plugin loads (the handler when the saved plugin
-  // version differs, else the check): both start "Draw before data" for the panel.
+  // When the plugin loads for a panel, scenes call the check only when the saved plugin version is the current one;
+  // they call the handler when the version differs or the check returns true, but not after a change of the panel
+  // type (VizPanel._pluginLoaded). Both callbacks start "Draw before data" for the panel.
   .setMigrationHandler(
     (panel) => {
       drawBeforeData(panel);
