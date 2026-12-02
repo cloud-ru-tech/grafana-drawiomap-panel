@@ -202,19 +202,33 @@ test('view mode: the focus ring and the card that Enter pins sit at a cell with 
     fieldConfig: demoPanel.fieldConfig,
     height: 18,
   });
+  // Draw before data mounts the panel before the first query result: hold the queries, so the focus comes first
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/ds/query*', async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
   const dashboardPage = await gotoDashboardPage({ uid });
   const panel = (await dashboardPage.getPanelByTitle('html labels')).locator;
   const cell = panel.locator('[data-cell-id="pg-node~rtr-a"]').first();
   await expect(cell).toHaveAttribute('tabindex', '0');
-  const shape = await box(cell.locator('path, rect').first());
-  const group = await box(cell);
-  // the HTML label makes the group as large as the diagram
-  expect(group.width).toBeGreaterThan(2 * shape.width);
+  await expect(cell).toHaveAttribute('data-dmap-reason', 'Loading data');
 
   await cell.focus();
   // a key that is keyboard use for the browser (a modifier alone is not) and that does not scroll the page
   await page.keyboard.press('ArrowRight');
   await expect(ring(panel)).toHaveAttribute('data-dmap-focus', 'pg-node~rtr-a');
+  // the first result writes the cell again: it keeps the keyboard focus and its ring
+  release();
+  await expect(cell).not.toHaveAttribute('data-dmap-reason', 'Loading data');
+  await expect(cell).toBeFocused();
+  await expect(ring(panel)).toHaveAttribute('data-dmap-focus', 'pg-node~rtr-a');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  const shape = await box(cell.locator('path, rect').first());
+  const group = await box(cell);
+  // the HTML label makes the group as large as the diagram
+  expect(group.width).toBeGreaterThan(2 * shape.width);
   const shown = await box(ring(panel));
   expect(shown.width, JSON.stringify({ shown, shape })).toBeLessThan(1.5 * shape.width);
   expect(shown.x).toBeGreaterThanOrEqual(shape.x - 4);

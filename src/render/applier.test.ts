@@ -264,6 +264,31 @@ describe('applyPatches', () => {
     expect(index.get('e1')!.group.getAttribute('data-dmap-status')).toBe('nodata');
     expect(index.get('e1')!.group.getAttribute('data-dmap-step')).toBe('-1');
   });
+  it('a changed patch of a focusable cell never removes its tabindex: the keyboard focus stays on the cell', () => {
+    const index = build();
+    const group = index.get('n1')!.group;
+    let prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), undefined, new Set(['n1']));
+    expect(group.getAttribute('tabindex')).toBe('0');
+    const removed = vi.spyOn(group, 'removeAttribute');
+    // the first result (or a new status) changes the key of the cell: the cell is reset and written again
+    prev = applyPatches(
+      index,
+      new Map([['n1', patch('n1', { shape: shape({ status: 'nodata', text: 'x' }) })]]),
+      prev,
+      new Set(['n1'])
+    );
+    expect(removed.mock.calls.map(([name]) => name)).not.toContain('tabindex');
+    expect(removed.mock.calls.map(([name]) => name)).not.toContain('role');
+    expect(group.getAttribute('tabindex')).toBe('0');
+    expect(group.getAttribute('role')).toBe('button');
+    // a cell that is no longer interactive loses the tab stop, and a cell with no patch loses its attributes
+    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), prev, new Set());
+    expect(group.hasAttribute('tabindex')).toBe(false);
+    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), prev, new Set(['n1']));
+    applyPatches(index, new Map(), prev);
+    expect(group.hasAttribute('tabindex')).toBe(false);
+    expect(group.hasAttribute('role')).toBe(false);
+  });
   it('resets cells that are no longer patched', () => {
     const index = build();
     const first: PatchMap = new Map([

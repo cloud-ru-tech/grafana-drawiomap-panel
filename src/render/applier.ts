@@ -322,7 +322,12 @@ function tag(
   entry.group.setAttribute('data-dmap-step', String(step));
 }
 
-function reset(entry: CellEntry, index: CellIndex): void {
+/**
+ * Puts the cell back as the diagram drew it. `keepAttrs`: the cell gets a new patch in the same pass, and `tag` replaces
+ * the attribute layer of the applier in one step. A clear between them would remove `tabindex` for a moment, and the
+ * browser then takes the keyboard focus from a focused cell (its ring goes away on each change of its status).
+ */
+function reset(entry: CellEntry, index: CellIndex, keepAttrs = false): void {
   const shape = entry.shape as SVGElement | undefined;
   if (shape) {
     restoreStyle(shape);
@@ -366,7 +371,9 @@ function reset(entry: CellEntry, index: CellIndex): void {
   entry.group.removeAttribute('data-dmap-reason');
   entry.group.removeAttribute('data-dmap-step');
   entry.group.removeAttribute('data-dmap-target');
-  clearOwnedAttrs(entry.group, 'applier');
+  if (!keepAttrs) {
+    clearOwnedAttrs(entry.group, 'applier');
+  }
 }
 
 /**
@@ -488,7 +495,7 @@ export function applyPatches(
   for (const id of changed) {
     const entry = before.has(id) ? index.get(id) : undefined;
     if (entry) {
-      reset(entry, index);
+      reset(entry, index, keys.has(id));
     }
   }
   // The writes of the pass in two rounds with the reads between them: the texts and the binding colours first, then
