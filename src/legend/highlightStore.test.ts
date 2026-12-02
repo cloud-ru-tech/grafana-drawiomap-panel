@@ -4,7 +4,7 @@ import { createHighlightStore } from './highlightStore';
 describe('createHighlightStore', () => {
   it('starts empty and returns the same state until a change', () => {
     const store = createHighlightStore();
-    expect(store.get()).toEqual({ legend: null, rows: null });
+    expect(store.get()).toEqual({ legend: null, rows: null, warning: null });
     expect(store.get()).toBe(store.get());
   });
 
@@ -19,19 +19,25 @@ describe('createHighlightStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     const marks = { members: ['a', 'b'], hits: ['a'] };
     store.setRows(marks);
-    expect(store.get()).toEqual({ legend: ids, rows: marks });
+    expect(store.get()).toEqual({ legend: ids, rows: marks, warning: null });
     store.setRows(marks);
     expect(listener).toHaveBeenCalledTimes(2);
+    const cells = ['b'];
+    store.setWarning(cells);
+    expect(store.get()).toEqual({ legend: ids, rows: marks, warning: cells });
+    store.setWarning(cells);
+    expect(listener).toHaveBeenCalledTimes(3);
   });
 
-  it('clear sets both to null with one call; a clear of an empty store calls nothing', () => {
+  it('clear sets all to null with one call; a clear of an empty store calls nothing', () => {
     const store = createHighlightStore();
     store.setLegend(['a']);
     store.setRows({ members: ['a'], hits: ['a'] });
+    store.setWarning(['a']);
     const listener = vi.fn();
     store.subscribe(listener);
     store.clear();
-    expect(store.get()).toEqual({ legend: null, rows: null });
+    expect(store.get()).toEqual({ legend: null, rows: null, warning: null });
     expect(listener).toHaveBeenCalledTimes(1);
     store.clear();
     expect(listener).toHaveBeenCalledTimes(1);

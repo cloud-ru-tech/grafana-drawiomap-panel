@@ -477,6 +477,8 @@ On each bind the panel collects a **report**. In view mode the warning badge in 
 
 Move the pointer on the badge (or focus it with Tab) to show one short line for each warning. Click or tap the badge (or press Enter) to pin the list of the warnings. In the list, a warning that has details is a button with ▸: click it to show the details below it. ✕, Esc or a click outside the list closes it.
 
+Move the pointer on a warning in the list, or focus it with Tab, to see its cells on the map: they stay bright and the other cells dim, as for a legend entry. A warning about a class or an override lights the cells that it names. A failed query and an unknown refId light each cell that binds that refId. A warning about the whole panel (the schema, the YAML, a class cycle, a class with no cells, series that select no cell, an override of a cell that the diagram does not have, version 1 rules) lights nothing, and its row does not change colour under the pointer. Move the pointer away, move the focus, or close the list to show all cells again.
+
 When queries fail, the list has one warning for each datasource and cause, not one line for each query. A query that no cell uses counts too: it shows with `(not used)`. The warning gives the datasource name and the cause in plain words (host not found, connection refused, time-out, access refused, server error, query text rejected). Then it lists each failed query with its refId and its expression, with the dashboard variables applied, so you see which filters failed. The error text of Grafana comes last, once. For example:
 
 ```text

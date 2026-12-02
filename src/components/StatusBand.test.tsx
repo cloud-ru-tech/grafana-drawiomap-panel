@@ -88,7 +88,9 @@ describe('bandRowsV4', () => {
         ['n2', v4('scrape_up', 'down', 'Offline')],
       ])
     );
-    expect(rows).toEqual([{ text: 'Offline · scrape_up: 2 cells', refId: 'scrape_up', count: 2, severity: 'down' }]);
+    expect(rows).toEqual([
+      { text: 'Offline · scrape_up: 2 cells', refId: 'scrape_up', count: 2, severity: 'down', cellIds: ['n1', 'n2'] },
+    ]);
   });
   it('lists only the rows that are not normal, worst first, then the most cells first', () => {
     const rows = bandRowsV4(

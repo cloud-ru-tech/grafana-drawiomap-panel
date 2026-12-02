@@ -6,6 +6,7 @@ import { SandboxPortal } from '../util/sandboxHost';
 import { inPortalControl, TooltipBox } from '../visuals/ChartHover';
 import { getTipStyles, useAnchoredTip } from './anchoredTip';
 import { splitWarning, WarningList } from './WarningList';
+import type { WarningItem } from '../stage/warningCells';
 import { followTop } from '../util/followViewport';
 
 /** Heights in px of the items in the top-left row. */
@@ -106,7 +107,10 @@ interface Props {
   editing: boolean;
   /** The panel width in px: a narrow panel (a phone in panel edit) gets the icon of the button only. */
   width: number;
-  warnings: string[];
+  /** The warnings of the badge, each with the cells that it is about. */
+  warnings: readonly WarningItem[];
+  /** A row of the pinned list under the pointer or with the focus: its cells, or null. */
+  onHighlight?: (cells: readonly string[] | null) => void;
   onReset: () => void;
   onEditBindings: () => void;
   /** The drawn height of the row in px, also when it wraps to more lines; 0 when there is no row or no layout. */
@@ -119,7 +123,19 @@ interface Props {
 
 /** The top-left row holds the reset button, the warning badge and, in panel edit, the "Edit bindings" button. */
 export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerControls(
-  { bandHeight, zoomed, editing, width, warnings, onReset, onEditBindings, onRowHeight, fitRows = 0, onFitHeight },
+  {
+    bandHeight,
+    zoomed,
+    editing,
+    width,
+    warnings,
+    onHighlight,
+    onReset,
+    onEditBindings,
+    onRowHeight,
+    fitRows = 0,
+    onFitHeight,
+  },
   ref
 ) {
   const theme = useTheme2();
@@ -197,7 +213,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
       window.removeEventListener('resize', onResize);
     };
   }, [isPinned, closeList]);
-  const hasDetails = warnings.some((w) => splitWarning(w).details.length > 0);
+  const hasDetails = warnings.some((w) => splitWarning(w.text).details.length > 0);
   const badgeProps = {
     ...tipProps,
     role: 'button',
@@ -326,7 +342,12 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
             control
           >
             <div ref={listRef} role="dialog" aria-labelledby={`${tipId}-list`} tabIndex={-1}>
-              <WarningList warnings={warnings} headingId={`${tipId}-list`} onClose={() => closeList(true)} />
+              <WarningList
+                warnings={warnings}
+                headingId={`${tipId}-list`}
+                onClose={() => closeList(true)}
+                onHighlight={onHighlight}
+              />
             </div>
           </TooltipBox>
         </SandboxPortal>
@@ -344,7 +365,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
           >
             {warnings.map((warning, i) => (
               <div key={i} className={warningStyles.line}>
-                {splitWarning(warning).summary}
+                {splitWarning(warning.text).summary}
               </div>
             ))}
             {hasDetails ? (

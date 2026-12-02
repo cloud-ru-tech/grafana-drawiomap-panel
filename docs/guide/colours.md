@@ -39,6 +39,8 @@ A band above the diagram has one row for each status cause: the text of the stat
 
 The band has at most **Status summary rows** rows (default 3), and at most half of the panel height. When there are more causes, the last row is `+N more (M elements)` (with one row: `N causes (M elements)`). Click it to show all causes; **Show less** collapses the band again. The band takes its own height above the diagram, so it never covers the diagram. The diagram fits into the remaining height. Set **Status summary rows** to 0 to hide the band. The paint of the cells stays.
 
+Move the pointer on a row of the band, or focus it with Tab, to see its cells on the map: they stay bright and the other cells dim. Move the pointer away or move the focus to show all cells again.
+
 ### Status paint
 
 The status of a cell paints the cell. The colour is the exact colour of the value in the field config of the `status` query (see [Status, colour and text](bindings.md#status-colour-and-text)). `stale` has the **Stale colour** of the panel (View group, default grey). An empty, transparent or unknown value gives the default grey, so a stale element stays visible. `missing` has the grey of "no data" of the theme. A `down` with no value (`missing: down`) is the palette red. The status band and the colour legend use the same colours.

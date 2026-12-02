@@ -3,6 +3,7 @@ import { createTheme } from '@grafana/data';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CornerControls } from './CornerControls';
+import { panelWarning } from '../stage/warningCells';
 
 vi.mock('@grafana/ui', () => ({
   useTheme2: () => createTheme(),
@@ -21,7 +22,7 @@ const corner = (warnings: string[]) => (
     zoomed={false}
     editing={false}
     width={600}
-    warnings={warnings}
+    warnings={warnings.map(panelWarning)}
     onReset={() => {}}
     onEditBindings={() => {}}
     onRowHeight={() => {}}
