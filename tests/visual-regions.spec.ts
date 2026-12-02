@@ -486,11 +486,20 @@ for (const theme of ['light', 'dark'] as const) {
         for (const state of STATES) {
           await test.step(`${state}: reasons stay visible and charts remain explicit`, async () => {
             if (state === 'loading') {
-              // Grafana mounts the panel only with its first data: while the query waits, the plugin draws nothing.
-              // After the response the panel shows the data.
+              // Draw before data (on by default): while the query waits, the diagram shows with the device in the grey
+              // loading look. The first load is not a reason: no status band and no warning badge. After the response
+              // the panel shows the data.
               const frame = dashboard.getPanelByTitle(state).locator;
               await expect(frame).toBeVisible();
-              await expect(frame.getByTestId('dmap-panel')).toHaveCount(0);
+              const waiting = await open(state);
+              await expect(waiting.locator('[data-cell-id="device-1"]')).toHaveAttribute('data-dmap-status', 'missing');
+              await expect(waiting.locator('[data-cell-id="device-1"]')).toHaveAttribute(
+                'data-dmap-reason',
+                'Loading data'
+              );
+              await expect(waiting.getByTestId('dmap-status-band')).toHaveCount(0);
+              await expect(waiting.getByTestId('dmap-warning-badge')).toHaveCount(0);
+              await shoot(waiting, 'loading-before-data');
               release();
             }
             const panel = await open(state);
