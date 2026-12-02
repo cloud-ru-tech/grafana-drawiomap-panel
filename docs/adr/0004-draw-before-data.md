@@ -83,7 +83,9 @@ Option 5.
   after 200 ms, then the result. Bound cells render in the grey loading state, hover cards show "Loading data", and
   `missing: down` stays `missing` (grey), never `down` (red). A loading query is not a warning, and the status band
   does not show while "Loading data" is its only cause. Known limit: a cancel in the first 200 ms gives the
-  placeholder again, and the panel keeps the loading look until the next refresh.
+  placeholder again, and the panel keeps the loading look until the next refresh. The owner accepted this limit
+  (2026-12-02): a data-layer update (the built-in annotations) gives the same Done placeholder without a request, so a
+  rule that clears the loading look on it would show "No data" too early on almost every dashboard.
 - **Best-effort scope:** plain panels in dashboard view are the required coverage. Panel edit, View panel, repeats,
   library panels and public dashboards are best-effort and must not break. A fast query can still mount the panel before
   the patch runs. No "hold until all queries finish" logic is added.
