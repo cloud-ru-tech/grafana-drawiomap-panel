@@ -8,6 +8,7 @@
 - Added the cells of a warning on the map: in the pinned warning list, move the pointer on a warning or focus it with Tab, and its cells stay bright while the other cells dim. The list becomes almost transparent while it lights cells, so the cells under it show. A failed query or an unknown refId lights the cells that bind it. A warning about the whole panel lights nothing. A row of the status band does the same for its cells. See [The match report](docs/guide/bindings.md#the-match-report) and [Status band](docs/guide/colours.md#status-band).
 - Changed the warning count and the status band: a query that has no result yet (**Loading data**) is not a warning, and the status band does not show when loading is its only cause. So the diagram moves only when the data brings a real cause for the band. See [The match report](docs/guide/bindings.md#the-match-report) and [Status paint](docs/guide/colours.md#status-paint).
 - Fixed a keyboard-focused cell that lost its focus (and its focus ring) when its status changed, for example at a refresh.
+- Fixed the legend, the last data timestamp and the corner row of a panel taller than the view: they jumped up and down for a moment at the first draw and when the status band showed or changed its height (for example when the first data came).
 
 ## 1.8.0
 

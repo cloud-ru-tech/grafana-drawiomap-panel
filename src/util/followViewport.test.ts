@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { FOLLOW_BOTTOM, FOLLOW_TOP, followMaxHeight, followOffsets, followShift } from './followViewport';
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  FOLLOW_BOTTOM,
+  FOLLOW_TOP,
+  followMaxHeight,
+  followOffsets,
+  followShift,
+  useFollowViewport,
+} from './followViewport';
 
 describe('followOffsets', () => {
   const panel = { top: 100, bottom: 900 };
@@ -54,5 +62,40 @@ describe('followMaxHeight', () => {
   it('keeps the legend in the visible part while it follows, and is the plain limit else', () => {
     expect(followMaxHeight(300, 8)).toBe('min(300px, max(24px, calc(var(--dmap-follow-visible, 308px) - 8px)))');
     expect(followMaxHeight(12, 8)).toBe('min(12px, max(12px, calc(var(--dmap-follow-visible, 20px) - 8px)))');
+  });
+});
+
+describe('useFollowViewport', () => {
+  /** A panel taller than the view (jsdom: 768 px high): 100 px cut at the top, 52 px at the bottom. */
+  function tallPanel() {
+    const panel = document.createElement('div');
+    document.body.append(panel);
+    panel.getBoundingClientRect = () => new DOMRect(0, -100, 600, 920);
+    return panel;
+  }
+
+  it('writes the offsets before the first frame, and a new band height changes them with no frame without them', () => {
+    const panel = tallPanel();
+    const frame = vi.spyOn(window, 'requestAnimationFrame');
+    const removed = vi.spyOn(panel.style, 'removeProperty');
+    const { rerender, unmount } = renderHook(({ band }) => useFollowViewport(panel, band), {
+      initialProps: { band: 0 },
+    });
+    // no frame ran: the offsets are there for the first paint
+    expect(frame).not.toHaveBeenCalled();
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('100px');
+    expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('52px');
+    // the first data brings the status band: the top items move less, nothing is removed, nothing waits for a frame
+    rerender({ band: 24 });
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('76px');
+    expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('52px');
+    expect(removed).not.toHaveBeenCalledWith(FOLLOW_TOP);
+    expect(removed).not.toHaveBeenCalledWith(FOLLOW_BOTTOM);
+    expect(frame).not.toHaveBeenCalled();
+    // the unmount removes them
+    unmount();
+    expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('');
+    frame.mockRestore();
+    panel.remove();
   });
 });
