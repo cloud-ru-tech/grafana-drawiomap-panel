@@ -7,6 +7,11 @@ import type { HighlightStore, WarningOwner } from '../legend/highlightStore';
  */
 export interface LitRow {
   key: string;
+  /**
+   * The keys that this row also answers to: a row of a report group that merged with another group has the key of
+   * one part and the identities of both. A claimed row whose key went moves to the row that has the key here.
+   */
+  ids?: readonly string[];
   cells: readonly string[];
 }
 
@@ -58,26 +63,29 @@ export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key
   const held = useRef<{ key: string; token: number } | null>(null);
   // the same key, for the render: the cells of the claimed row now
   const [active, setActive] = useState<string | null>(null);
-  const row = active === null ? undefined : rows.find((r) => r.key === active);
-  // a row that went: forget it, so that a new row with the same key does not light with no pointer or focus on it
-  if (active !== null && !row) {
-    setActive(null);
+  const row =
+    active === null ? undefined : (rows.find((r) => r.key === active) ?? rows.find((r) => r.ids?.includes(active)));
+  // a row that went: forget it, so that a new row with the same key does not light with no pointer or focus on it;
+  // a row that has a new key (its group merged): follow it
+  if (active !== null && row?.key !== active) {
+    setActive(row ? row.key : null);
   }
   // one string for the cells: the effect runs only when the cells change, not on each render
   const cells = row ? row.cells.join(SEP) : '';
-  const present = row !== undefined;
+  const rowKey = row?.key;
   useEffect(() => {
     const claim = held.current;
     if (!claim || !light) {
       return;
     }
-    if (present) {
+    if (rowKey !== undefined) {
+      held.current = { ...claim, key: rowKey };
       light.update(claim.token, cells ? cells.split(SEP) : []);
     } else {
       light.release(claim.token);
       held.current = null;
     }
-  }, [cells, present, light]);
+  }, [cells, rowKey, light]);
   // the list or the band goes: release its claim
   useEffect(() => {
     const claim = held;

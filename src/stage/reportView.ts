@@ -155,12 +155,24 @@ export function groupReport(entries: readonly ReportEntry[], config?: ConfigV4 |
 }
 
 /**
- * A key of a group that stays the same across a refresh: the kind, the class and the cause of its first entry, not
- * its cells (their count is in the line of the group). Two groups can share it: give each one an index then.
+ * The identity of a report entry across a refresh: its kind, its class, its YAML place (the use, the field, the path)
+ * and the parts of its cause that a refresh does not change. Not its cells and not its counts.
  */
-export function groupKey(group: ReportGroup): string {
-  const first = group.entries[0];
-  return JSON.stringify([first.kind, group.cls ?? null, causeOf(first)]);
+function entryIdentity(entry: ReportEntry, cls: string | undefined): string {
+  const target = entryTarget(entry);
+  const cause = entry.kind === 'many-series' ? null : entry.kind === 'orphan-series' ? entry.refId : causeOf(entry);
+  return JSON.stringify([entry.kind, cls ?? null, target.path ?? null, cause]);
+}
+
+/**
+ * The identity of a group across a refresh. `ids`: the identities of its entries. `key`: the first of them. The
+ * groups split and merge when their cells change (the group equality has the cells), but each entry keeps its
+ * identity: a merged group keeps the key of one of its parts, and a split keeps the key in the part with that entry.
+ * A row that lost its key finds its group again by `ids`.
+ */
+export function groupIdentity(group: ReportGroup): { key: string; ids: string[] } {
+  const ids = [...new Set(group.entries.map((entry) => entryIdentity(entry, group.cls)))].sort();
+  return { key: ids[0], ids };
 }
 
 function causeOf(entry: ReportEntry): unknown {

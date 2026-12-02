@@ -38,7 +38,7 @@ import { DEFER_ABOVE, useStage } from '../stage/useStage';
 import { useStageLayout } from '../stage/useStageLayout';
 import { useStagePaint } from '../stage/useStagePaint';
 import { useBoundDiagram } from '../stage/useBoundDiagram';
-import { groupKey, groupReport, reportGroupLine } from '../stage/reportView';
+import { groupIdentity, groupReport, reportGroupLine } from '../stage/reportView';
 import {
   describeQueries,
   failedLabels,
@@ -356,7 +356,7 @@ function DrawioMapPanelView(props: ViewProps) {
         cells: inIndex(failureCells(f, bound.uses), stage.index),
       })),
       ...groupReport(rest, validated.parsed.config).map((group) => ({
-        key: groupKey(group),
+        ...groupIdentity(group),
         text: reportGroupLine(group, true),
         cells: inIndex(groupCells(group, bound.uses), stage.index),
       })),

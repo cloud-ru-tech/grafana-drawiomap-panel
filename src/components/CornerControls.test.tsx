@@ -7,7 +7,9 @@ import { createHighlightStore } from '../legend/highlightStore';
 import { rowLight } from './rowHighlight';
 import { StatusBand, bandLayout, type BandRowV4 } from './StatusBand';
 import { WarningList } from './WarningList';
-import { panelWarning, type WarningItem } from '../stage/warningCells';
+import { groupCells, panelWarning, type WarningItem } from '../stage/warningCells';
+import { groupIdentity, groupReport } from '../stage/reportView';
+import type { ReportEntry } from '../binding/report';
 
 vi.mock('@grafana/ui', () => ({
   useTheme2: () => createTheme(),
@@ -221,6 +223,83 @@ describe('the warning list highlight', () => {
     expect(store.get().warning?.cells).toEqual(['b']);
     view.rerender(listOf([panelWarning('p')], list));
     expect(store.get().warning).toBeNull();
+  });
+
+  describe('report warnings, as the panel builds them (groupReport, groupIdentity)', () => {
+    const fromReport = (entries: ReportEntry[]): WarningItem[] =>
+      groupReport(entries).map((group) => ({
+        ...groupIdentity(group),
+        text: `${group.entries[0].kind} ${group.entries[0].kind === 'no-series' ? group.entries[0].use : ''}`,
+        cells: groupCells(group, new Map()),
+      }));
+    const noSeries = (use: string, cellIds: string[]): ReportEntry => ({
+      kind: 'no-series',
+      cls: 'device',
+      use,
+      cellIds,
+    });
+    const STATUS = 'classes.device.status';
+    const ROW = 'classes.device.rows[0]';
+    const rowOf = (use: string) => rows().find((r) => r.textContent!.includes(use))!;
+
+    it('two groups of one cause with different uses have different keys; one resolves, the other keeps its focus and light', () => {
+      const { store, list } = setup();
+      const both = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]);
+      expect(both).toHaveLength(2);
+      expect(both[0].key).not.toBe(both[1].key);
+      const view = render(listOf(both, list));
+      const row = rowOf(STATUS);
+      act(() => row.focus());
+      expect(store.get().warning?.cells).toEqual(['a']);
+      // the other warning resolves
+      view.rerender(listOf(fromReport([noSeries(STATUS, ['a'])]), list));
+      expect(rowOf(STATUS)).toBe(row);
+      expect(document.activeElement).toBe(row);
+      expect(store.get().warning?.cells).toEqual(['a']);
+      // the focused warning resolves: its light goes, and it does not move to the other warning
+      view.rerender(listOf(both, list));
+      view.rerender(listOf(fromReport([noSeries(ROW, ['b'])]), list));
+      expect(store.get().warning).toBeNull();
+    });
+
+    it('a many-series count change keeps the key, the focus and the light', () => {
+      const { store, list } = setup();
+      const many = (count: number, cells: string[]): ReportEntry => ({
+        kind: 'many-series',
+        cls: 'device',
+        use: STATUS,
+        cells: cells.map((id) => ({ id, count })),
+      });
+      const before = fromReport([many(2, ['a'])]);
+      const after = fromReport([many(3, ['a', 'b'])]);
+      expect(after[0].key).toBe(before[0].key);
+      const view = render(listOf(before, list));
+      const row = rows()[0];
+      act(() => row.focus());
+      view.rerender(listOf(after, list));
+      expect(rows()[0]).toBe(row);
+      expect(document.activeElement).toBe(row);
+      expect(store.get().warning?.cells).toEqual(['a', 'b']);
+    });
+
+    it('two groups that merge (the same cells now): the light of either one stays on the merged group', () => {
+      const { store, list } = setup();
+      const split = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]);
+      const merged = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['a'])]);
+      expect(merged).toHaveLength(1);
+      // the merged group has the key of one part and the identities of both
+      expect(split.map((w) => w.key)).toContain(merged[0].key);
+      expect([...merged[0].ids!].sort()).toEqual(split.map((w) => w.key).sort());
+      const other = split.find((w) => w.key !== merged[0].key)!;
+      const view = render(listOf(split, list));
+      fireEvent.pointerEnter(rows()[split.indexOf(other)]);
+      expect(store.get().warning?.cells).toEqual(other.cells);
+      view.rerender(listOf(merged, list));
+      expect(store.get().warning).toMatchObject({ owner: 'list', cells: ['a'] });
+      // the claim moved to the merged row: its leave clears
+      fireEvent.pointerLeave(rows()[0]);
+      expect(store.get().warning).toBeNull();
+    });
   });
 
   describe('with the status band: the last pointer enter or focus has the light', () => {

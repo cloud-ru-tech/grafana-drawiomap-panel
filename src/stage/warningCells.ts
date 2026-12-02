@@ -14,6 +14,8 @@ export interface WarningItem {
    * and its light) while the key stays.
    */
   key: string;
+  /** Other identities of the same warning (a report group that merged): a row that lost its key finds it by them. */
+  ids?: readonly string[];
   text: string;
   cells: readonly string[];
 }

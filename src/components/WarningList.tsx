@@ -92,13 +92,13 @@ export function WarningList({
   light?: RowLight;
 }) {
   const styles = useStyles2(getStyles);
-  // the key of each warning; an index among the warnings with the same key for a repeat
+  // the key of each warning; an index among the warnings with the same key, only for a unique React key
   const seen = new Map<string, number>();
-  const rows = warnings.map(({ key: base, text, cells }) => {
+  const rows = warnings.map(({ key: base, ids, text, cells }) => {
     const { summary, details } = splitWarning(text);
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
-    return { key: n ? `${base}\n${n}` : base, summary, details, cells };
+    return { key: n ? `${base}\n${n}` : base, ids, summary, details, cells };
   });
   const handlers = useRowHighlight(rows, light);
   // the open warnings by their key: a refresh that adds or removes a warning keeps each one open or closed
