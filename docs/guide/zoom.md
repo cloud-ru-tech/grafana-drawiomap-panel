@@ -71,8 +71,9 @@ The button uses the scene objects of the Grafana dashboard. They are not a publi
 By default, Grafana keeps the panel body empty until the first query result arrives. With **Draw before data** on (the default), the panel shows the diagram while the first query runs:
 
 - Bound cells show in the grey loading state. Hover cards show **Loading data**. A status binding with `missing: down` stays grey until a real query result arrives.
-- A query that has no result yet is not a warning, and the status band does not show while **Loading data** is its only cause, so the diagram does not move when the data comes. The grey cells, the Grafana loading bar and the hover cards show the load.
+- A query that has no result yet is not a warning, and the status band does not show while **Loading data** is its only cause. So the diagram moves only when the data brings a real cause for the band. The grey cells, the Grafana loading bar and the hover cards show the load.
 - A panel with no queries shows **No data**, also with the option on.
+- A panel below the visible part of the dashboard can also draw its diagram at page load, in the grey loading state. Grafana runs its query only when you scroll to it, so the cells stay grey until then. On a dashboard with many large diagrams below the fold, this moves their draw time to the page load.
 - A known limit: when you cancel the first query in its first 200 ms, the cells stay in the loading state until the next refresh.
 - The option is best-effort. A fast query can still return and mount the panel before the early draw runs.
 - The option uses internal Grafana dashboard scene objects, not a public Grafana API. When a Grafana version changes those internals, or when the frontend sandbox blocks access to them, the panel does nothing and falls back to the normal Grafana loading behaviour.
