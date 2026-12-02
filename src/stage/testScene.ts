@@ -1,3 +1,5 @@
+import { drawBeforeData } from './drawBeforeData';
+
 /*
  * For tests only: fake scene objects with the shape of the Grafana scenes classes that `hostScene.ts` and
  * `drawBeforeData.ts` read. A child in the state gets its parent, as in scenes.
@@ -46,6 +48,8 @@ export class FakeTransformer extends FakeNode {
 
 export class FakePanel extends FakeNode {
   renders = 0;
+  /** A class field, as in scenes: one function for each panel, the key of `beforeFirstResult`. */
+  onOptionsChange = () => {};
   forceRender() {
     this.renders++;
   }
@@ -64,4 +68,17 @@ export function fakeDashboard(options: Record<string, unknown> = {}, pluginId = 
 
 export function setSceneContext(root: unknown) {
   (window as { __grafanaSceneContext?: unknown }).__grafanaSceneContext = root;
+}
+
+/**
+ * Opens the gate of a fake panel with a query through `drawBeforeData` and gives its key (the prop
+ * `onOptionsChange`): `beforeFirstResult(key, placeholder)` then gives the not-started copy until the first result.
+ */
+export function openedPanelKey(): () => void {
+  const { root, panel } = fakeDashboard();
+  const before = (window as { __grafanaSceneContext?: unknown }).__grafanaSceneContext;
+  setSceneContext(root);
+  drawBeforeData({ options: panel.state.options });
+  setSceneContext(before);
+  return panel.onOptionsChange;
 }

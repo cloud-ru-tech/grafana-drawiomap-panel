@@ -52,6 +52,16 @@ const patchesOf = (list: Array<[string, V4Status]>): PatchMap =>
   new Map(list.map(([cellId, statusView]) => [cellId, { cellId, scope: { cell: {} }, urls: [], statusView }]));
 
 describe('bandRowsV4', () => {
+  it('gives no rows while "Loading data" is the only reason (the first load), and keeps it next to another reason', () => {
+    const loading = (cellId: string, refId: string): [string, V4Status] => [
+      cellId,
+      v4(refId, 'missing', '–', 'Loading data'),
+    ];
+    expect(bandRowsV4(patchesOf([loading('a', 'up'), loading('b', 'up'), loading('c', 'cpu')]))).toEqual([]);
+    expect(
+      bandRowsV4(patchesOf([loading('a', 'up'), ['b', v4('cpu', 'down', '–', 'No data')]])).map((r) => r.text)
+    ).toEqual(['No data · cpu: 1 cell', 'Loading data · up: 1 cell']);
+  });
   it('counts a cell once when its patch repeats under two keys, and sorts by the count of cells', () => {
     const patches: PatchMap = new Map([
       ...patchesOf([

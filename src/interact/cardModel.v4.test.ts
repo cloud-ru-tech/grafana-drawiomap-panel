@@ -21,6 +21,8 @@ import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { tooltipRows } from '../visuals/hoverSample';
 import { buildCardV4, chartRowV4, MAX_LINES, type CardContextV4, type HistoryRowV4 } from './cardModel';
+import { beforeFirstResult } from '../stage/drawBeforeData';
+import { openedPanelKey } from '../stage/testScene';
 
 const theme = createTheme();
 const bindCtx = bindContextFor({ theme, replaceVariables: (s) => s, timeZone: 'utc', linkWidth: { min: 2, max: 10 } });
@@ -717,8 +719,8 @@ describe('card capacity from BindResultV4.capacity (S5)', () => {
   });
 });
 
-describe('buildCardV4: emptyPanelData before the first query result', () => {
-  it('shows Loading data on status and query rows before request, and No data / down after a real Done', () => {
+describe('buildCardV4: the placeholder data of scenes before the first query result', () => {
+  it('shows Loading data on status and query rows before the first result, and No data / down after a real Done', () => {
     const index = indexOf([['ap', { bind: 'ap', key: 'ap-1', label: 'AP 1' }]]);
     const validated = validateConfig({
       version: 4,
@@ -734,7 +736,12 @@ describe('buildCardV4: emptyPanelData before the first query result', () => {
         },
       },
     });
-    const emptyPanelData: PanelData = { state: LoadingState.Done, series: [], timeRange: range() };
+    // the `emptyPanelData` of scenes, through the panel boundary of a panel that Draw before data opened
+    const emptyPanelData = beforeFirstResult(openedPanelKey(), {
+      state: LoadingState.Done,
+      series: [],
+      timeRange: range(),
+    } as PanelData);
     const preBound = bindV4({ index, validated, data: emptyPanelData, ctx: bindCtx });
     const preCard = buildCardV4('ap', preBound, {
       theme,

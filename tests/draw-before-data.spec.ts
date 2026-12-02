@@ -63,6 +63,11 @@ test('draws the diagram with grey loading cells before a slow query returns, and
     await expect(onCell).toHaveAttribute('data-dmap-status', 'missing');
     await expect(onCell).toHaveAttribute('data-dmap-reason', 'Loading data');
     expect(isGrey(await computedStroke(onCell.locator('rect')))).toBe(true);
+    // The first load is not a warning, and the status band does not show for it: the diagram does not move when the
+    // data comes.
+    await expect(onPanel.locator.getByTestId('dmap-panel')).toHaveAttribute('data-dmap-warnings', '0');
+    await expect(onPanel.locator.getByTestId('dmap-warning-badge')).toHaveCount(0);
+    await expect(onPanel.locator.getByTestId('dmap-status-band')).toHaveCount(0);
 
     // Hover card shows "Loading data" before the first result.
     await onCell.hover();

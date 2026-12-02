@@ -70,10 +70,20 @@ Option 5.
   `try/catch`. On any unexpected shape, do nothing so Grafana falls back to its normal loading behaviour. In the
   frontend sandbox, try anyway: if the membrane blocks or shadows the write, nothing breaks.
 - **Panel-side loading rule:** when the gate opens before the runner emits data, `VizPanel.applyFieldConfig(undefined)`
-  passes `emptyPanelData` (`state: Done`, `series: []`, `request: undefined`). `panelSnapshot`
-  (`src/query/panelSnapshot.ts`) reads `state === Done && !request && !series.length` as `{ state: 'loading' }`. Bound
-  cells render in the grey loading state, hover cards show "Loading data", and `missing: down` stays `missing` (grey),
-  never `down` (red). A real `Done` response always carries `request`, so an empty completed query is unaffected.
+  passes `emptyPanelData` (`state: Done`, `series: []`, `request: undefined`). A panel with no queries gets the same
+  data for ever (`createPanelDataProvider` returns no provider for empty targets), and `SceneQueryRunner.cancelQuery`
+  emits it when the user cancels before the first packet. So the shape alone does not mean "pending", and
+  `panelSnapshot` reads it as `empty` (no data), as before. The evidence is panel-local: when `drawBeforeData.ts` opens
+  the gate of a panel whose runner has a query, it records the panel's `onOptionsChange` function in a `WeakSet`.
+  Scenes set that function once for each `VizPanel` (a class field) and pass it to the component as a prop. The
+  options object cannot be the key: `_pluginLoaded` replaces it with the options with defaults. At the panel boundary
+  (`DrawioMapPanel`), `beforeFirstResult` replaces only that placeholder of a recorded panel with a copy whose state is
+  `NotStarted` (one copy for each data object, so the snapshot cache, keyed by the data object, holds no stale
+  reading). The first data that is not the placeholder clears the record: Grafana sends `Loading` with the `request`
+  after 200 ms, then the result. Bound cells render in the grey loading state, hover cards show "Loading data", and
+  `missing: down` stays `missing` (grey), never `down` (red). A loading query is not a warning, and the status band
+  does not show while "Loading data" is its only cause. Known limit: a cancel in the first 200 ms gives the
+  placeholder again, and the panel keeps the loading look until the next refresh.
 - **Best-effort scope:** plain panels in dashboard view are the required coverage. Panel edit, View panel, repeats,
   library panels and public dashboards are best-effort and must not break. A fast query can still mount the panel before
   the patch runs. No "hold until all queries finish" logic is added.
@@ -112,7 +122,8 @@ Option 5.
 Check these files in `@grafana/scenes` and Grafana on each supported Grafana upgrade:
 
 1. `components/VizPanel/VizPanel.tsx` (`@grafana/scenes`): confirm `_pluginLoaded` still calls `shouldMigrate` or
-   `onPanelMigration` before the gate opens, the temporary model still shares `state.options`, `forceRender` still
+   `onPanelMigration` before the gate opens, the temporary model still shares `state.options`, `onOptionsChange` is
+   still a class field that `VizPanelRenderer` passes to the component, `forceRender` still
    triggers a render, and `applyFieldConfig(undefined)` still returns `emptyPanelData` (`state: Done`, `series: []`,
    `request: undefined`).
 2. `components/VizPanel/VizPanelRenderer.tsx` (`@grafana/scenes`): confirm `isReadyToRender` still checks
@@ -132,5 +143,5 @@ Check these files in `@grafana/scenes` and Grafana on each supported Grafana upg
 
 ## More information
 
-`docs/guide/zoom.md`, "Draw before data". `src/query/panelSnapshot.ts`, `src/stage/drawBeforeData.ts`, `src/module.ts`,
+`docs/guide/zoom.md`, "Draw before data". `src/stage/drawBeforeData.ts` (`beforeFirstResult`), `src/components/DrawioMapPanel.tsx`, `src/module.ts`,
 `tests/draw-before-data.spec.ts`. Upstream feature request: https://github.com/grafana/scenes/issues/1724.

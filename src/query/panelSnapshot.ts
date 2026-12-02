@@ -41,11 +41,9 @@ function read(data: PanelData, refId: string, fetchedAt: number): QuerySnapshot 
     return { state: 'error', message: 'Panel query failed.' };
   }
   // During a refresh Grafana keeps the last series. Show them; only the first load has no series.
-  // Before the first query result, Grafana scenes passes `emptyPanelData`: state Done, no request and no series.
-  const loading =
-    data.state === LoadingState.Loading ||
-    data.state === LoadingState.NotStarted ||
-    (data.state === LoadingState.Done && !data.request && !data.series.length);
+  // Before the first result of a panel that "Draw before data" opened, the panel boundary (`beforeFirstResult`) gives
+  // NotStarted instead of the placeholder of scenes.
+  const loading = data.state === LoadingState.Loading || data.state === LoadingState.NotStarted;
   if (loading && !data.series.length) {
     return { state: 'loading' };
   }

@@ -1,3 +1,4 @@
+import { LoadingState, type PanelData } from '@grafana/data';
 import pluginJson from '../plugin.json';
 import { isNode, sceneRoot, type SceneNode, walkScene } from './hostScene';
 
@@ -9,7 +10,9 @@ import { isNode, sceneRoot, type SceneNode, walkScene } from './hostScene';
  * the panel area is empty. To draw the diagram before the first result, this module finds the scene panels of this
  * plugin in the dashboard scene (`hostScene.ts`, not a public API) and gives the outer data provider of each panel
  * its own `isDataReadyToDisplay` that returns true. Then it makes the panel render again. The panel then gets
- * the empty data of scenes (state Done, no series, no request) until the first result.
+ * the empty data of scenes (state Done, no series, no request) until the first result. That data is also what a panel
+ * with no queries gets, so it does not tell "not yet" by itself: `beforeFirstResult` marks it as not started only for
+ * a panel that this module opened and that has not had a result yet.
  *
  * Rules that keep today's behaviour when the host is different:
  * - It changes only the provider object of our own panel: no prototype, no shared provider, no query, no state. The
@@ -26,6 +29,8 @@ import { isNode, sceneRoot, type SceneNode, walkScene } from './hostScene';
 
 interface ScenePanel extends SceneNode {
   forceRender: () => void;
+  /** Scenes pass this function of the scene panel to the panel component as the prop `onOptionsChange`. */
+  onOptionsChange: unknown;
 }
 
 interface DataProvider extends SceneNode {
@@ -39,6 +44,14 @@ const openGate = () => true;
 
 /** The providers that this module changed. */
 const patched = new WeakSet<object>();
+/**
+ * The panels whose gate this module opened, with a query, before their first result: the `onOptionsChange` function
+ * of the scene panel. Scenes set it once for each scene panel (a class field), and the panel component gets it as a
+ * prop. The options object is not a key: scenes replace it with the options with defaults when the plugin loads.
+ */
+const awaiting = new WeakSet<object>();
+/** The not-started copy of each placeholder data object, so the same input gives the same object. */
+const notStarted = new WeakMap<PanelData, PanelData>();
 /** The panels that wait for the scene: the options object of the panel model, the root at the first call, the scans. */
 const waiting = new Map<object, { root: SceneNode | undefined; scans: number }>();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -126,15 +139,52 @@ function openPanel(panel: ScenePanel): void {
       return;
     }
     // the gate is open: the panel shows its data
-    if (provider.isDataReadyToDisplay() || !Object.isExtensible(provider)) {
+    // the key of `beforeFirstResult`: without it the panel would show "No data" before the first result
+    const key = panel.onOptionsChange;
+    if (typeof key !== 'function' || provider.isDataReadyToDisplay() || !Object.isExtensible(provider)) {
       return;
     }
     Object.defineProperty(provider, 'isDataReadyToDisplay', { value: openGate, configurable: true, writable: true });
     patched.add(provider);
+    if (hasQueries(provider)) {
+      awaiting.add(key);
+    }
     panel.forceRender();
   } catch {
     // today's behaviour
   }
+}
+
+/** True when the query runner of the provider (the provider or its source) has a query. */
+function hasQueries(provider: DataProvider): boolean {
+  const source = provider.state.$data;
+  const runner = isNode(source) ? source : provider;
+  return Array.isArray(runner.state.queries) && runner.state.queries.length > 0;
+}
+
+/**
+ * The panel data for the component of a panel. Before the first result of a panel that this module opened, scenes
+ * pass their placeholder (state Done, no request, no series): this gives a copy with the state NotStarted, which the
+ * panel shows as loading. Any other data ends the wait of the panel. Every other panel gets its data as it is: for a
+ * panel with no queries, the same placeholder means "no data". `key` is the prop `onOptionsChange`.
+ *
+ * A known limit: when the user cancels the first query in its first 200 ms (before Grafana sends the Loading data with
+ * the request), the cancel gives the placeholder again, and the panel shows loading until the next refresh.
+ */
+export function beforeFirstResult(key: unknown, data: PanelData): PanelData {
+  if (typeof key !== 'function' || !awaiting.has(key)) {
+    return data;
+  }
+  if (data.state !== LoadingState.Done || data.request || data.series.length > 0) {
+    awaiting.delete(key);
+    return data;
+  }
+  let copy = notStarted.get(data);
+  if (!copy) {
+    copy = { ...data, state: LoadingState.NotStarted };
+    notStarted.set(data, copy);
+  }
+  return copy;
 }
 
 /**

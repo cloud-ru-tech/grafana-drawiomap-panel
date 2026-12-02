@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { drawBeforeData } from './drawBeforeData';
+import { LoadingState, type PanelData } from '@grafana/data';
+import { beforeFirstResult, drawBeforeData } from './drawBeforeData';
 import { fakeDashboard, FakeNode, FakePanel, FakeRunner, FakeTransformer, setSceneContext } from './testScene';
 
 const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
@@ -271,6 +272,68 @@ describe('drawBeforeData', () => {
     }
     setSceneContext(deep);
     expect(() => drawBeforeData(modelOf(panel))).not.toThrow();
+    expect(panel.renders).toBe(0);
+  });
+});
+
+describe('beforeFirstResult', () => {
+  // the `emptyPanelData` of scenes: state Done, no request, no series
+  const placeholder = (): PanelData => ({ state: LoadingState.Done, series: [], timeRange: undefined as never });
+
+  afterEach(() => {
+    setSceneContext(undefined);
+  });
+
+  it('gives a not-started copy of the placeholder for a panel that it opened, the same copy for the same data', () => {
+    const { root, panel } = fakeDashboard();
+    setSceneContext(root);
+    drawBeforeData(modelOf(panel));
+    const data = placeholder();
+    const copy = beforeFirstResult(panel.onOptionsChange, data);
+    expect(copy).not.toBe(data);
+    expect(copy).toEqual({ ...data, state: LoadingState.NotStarted });
+    expect(data.state).toBe(LoadingState.Done);
+    expect(beforeFirstResult(panel.onOptionsChange, data)).toBe(copy);
+  });
+
+  it('ends the wait at the first data that is not the placeholder', () => {
+    const { root, panel } = fakeDashboard();
+    setSceneContext(root);
+    drawBeforeData(modelOf(panel));
+    // the Loading data of Grafana (after 200 ms) has the request
+    const loading = { ...placeholder(), state: LoadingState.Loading, request: { targets: [] } as never };
+    expect(beforeFirstResult(panel.onOptionsChange, loading)).toBe(loading);
+    // a cancel then gives Done with that request, or (in the first 200 ms) the placeholder: both read as they are
+    const data = placeholder();
+    expect(beforeFirstResult(panel.onOptionsChange, data)).toBe(data);
+  });
+
+  it('does not mark a panel with no query, with the option off, or that it did not open', () => {
+    const noQuery = new FakePanel({
+      pluginId: 'simnv-drawiomap-panel',
+      options: {},
+      $data: new FakeRunner({ queries: [] }),
+    });
+    const off = fakeDashboard({ drawBeforeData: false });
+    const open = fakeDashboard();
+    open.runner.ready = true;
+    setSceneContext(new FakeNode({ children: [noQuery, off.root, open.root] }));
+    drawBeforeData(modelOf(noQuery));
+    drawBeforeData(modelOf(open.panel));
+    // the panel with no query opens and shows "no data" at once
+    expect(noQuery.renders).toBe(1);
+    const data = placeholder();
+    for (const key of [noQuery.onOptionsChange, off.panel.onOptionsChange, open.panel.onOptionsChange, undefined]) {
+      expect(beforeFirstResult(key, data)).toBe(data);
+    }
+  });
+
+  it('does not open a panel whose component it could not tell apart', () => {
+    const { root, panel, transformer } = fakeDashboard();
+    (panel as { onOptionsChange: unknown }).onOptionsChange = undefined;
+    setSceneContext(root);
+    drawBeforeData(modelOf(panel));
+    expect(own(transformer, 'isDataReadyToDisplay')).toBe(false);
     expect(panel.renders).toBe(0);
   });
 });

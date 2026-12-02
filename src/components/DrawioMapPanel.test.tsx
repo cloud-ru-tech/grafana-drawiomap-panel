@@ -26,6 +26,7 @@ import { DEFER_ABOVE } from '../stage/useStage';
 import type { Options } from '../types';
 import type { ConfigV4 } from '../model/v4';
 import { demoConfigV4 } from '../fixtures/demo-config';
+import { openedPanelKey } from '../stage/testScene';
 
 /** Count the binds, patch applications and view renders of the panel. */
 const work = vi.hoisted(() => ({ applied: [] as unknown[], binds: 0, viewRenders: 0, panelStage: 'dmap-stage' }));
@@ -1371,6 +1372,23 @@ describe('DrawioMapPanel status band', () => {
   }
   const band = () => screen.queryByTestId('dmap-status-band');
   const rows = () => Array.from(band()?.querySelectorAll('.dmap-status-summary') ?? []);
+
+  it('before the first result of a panel that Draw before data opened: grey cells, no band and no warning', async () => {
+    const key = openedPanelKey();
+    // the placeholder of scenes: state Done, no request, no series
+    const placeholder = { state: LoadingState.Done, series: [], timeRange: getDefaultTimeRange() };
+    const p = statusPanel(3);
+    const view = render(<DrawioMapPanel {...p} data={placeholder} onOptionsChange={key} />);
+    await waitFor(() => expect(screen.getByTestId('dmap-panel').getAttribute('data-dmap-patched')).toBe('3'));
+    expect(band()).toBeNull();
+    expect(screen.queryByTestId('dmap-warning-badge')).toBeNull();
+    expect(screen.getByTestId('dmap-panel').getAttribute('data-dmap-warnings')).toBe('0');
+    // the same placeholder for a panel that it did not open (no queries, or the option off): "No data", as before
+    view.unmount();
+    render(<DrawioMapPanel {...p} data={placeholder} />);
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(rows()[0].textContent).toBe('?No data · q: 3 cells');
+  });
 
   it('merges 26 cells without data into one row above the diagram, and the diagram gets the rest of the height', async () => {
     render(<DrawioMapPanel {...statusPanel(26)} />);
