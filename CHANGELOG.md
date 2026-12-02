@@ -6,6 +6,7 @@
   - The option is best-effort. It uses internal Grafana dashboard scene objects, not a public Grafana API. When a Grafana version changes them, or the frontend sandbox blocks access to them, the panel does nothing and Grafana loads the panel as before (empty until the first result). A fast query can also return before the early draw runs.
   - A panel with no queries shows **No data**, also with the option on. A cancel of the first query in its first 200 ms keeps the loading state until the next refresh.
 - Changed the warning count and the status band: a query that has no result yet (**Loading data**) is not a warning, and the status band does not show when loading is its only cause. So the diagram moves only when the data brings a real cause for the band. See [The match report](docs/guide/bindings.md#the-match-report) and [Status paint](docs/guide/colours.md#status-paint).
+- Fixed a keyboard-focused cell that lost its focus (and its focus ring) when its status changed, for example at a refresh.
 
 ## 1.8.0
 
