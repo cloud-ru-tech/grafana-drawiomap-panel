@@ -224,7 +224,11 @@ test('the warning badge shows every warning at once on a pointer enter, with no 
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoDashboardPage({ uid });
-    const badge = page.getByTestId('dmap-panel').first().getByTestId('dmap-warning-badge');
+    const panel = page.getByTestId('dmap-panel').first();
+    const badge = panel.getByTestId('dmap-warning-badge');
+    // Draw before data mounts the panel before the first result: the badge then counts only the config warning, and
+    // the band (its no-data rows) comes with the data and moves the badge down. Measure after the data.
+    await expect(panel.getByTestId('dmap-status-band')).toBeVisible();
     await expect(badge).toBeVisible();
     await expect(badge).not.toHaveAttribute('title', /.*/);
     const count = Number((await badge.innerText()).match(/^(\d+) warning/)![1]);
