@@ -37,11 +37,24 @@ const ctx = {
   linkWidth: { min: 2, max: 10 },
 };
 
+const PILOT_REFS = [
+  'scrape_up',
+  'host_cpu',
+  'host_mem',
+  'host_uptime',
+  'lan_tx',
+  'lan_rx',
+  'unifi_port_speed',
+  'lan_state',
+];
+
 function panelData(series: PanelData['series'] = []): PanelData {
+  const timeRange = { from: dateTime(0), to: dateTime(120_000), raw: { from: dateTime(0), to: dateTime(120_000) } };
   return {
     state: LoadingState.Done,
     series,
-    timeRange: { from: dateTime(0), to: dateTime(120_000), raw: { from: dateTime(0), to: dateTime(120_000) } },
+    timeRange,
+    request: { targets: PILOT_REFS.map((refId) => ({ refId })) } as never,
   };
 }
 

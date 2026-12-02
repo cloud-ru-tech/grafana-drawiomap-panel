@@ -3,7 +3,7 @@ import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { useStyles2, useTheme2 } from '@grafana/ui';
 import { STATUS_SEVERITY, type StatusView } from '../binding/status';
-import { NO_DATA_TEXT, QUERY_FAILED } from '../binding/statusV4';
+import { LOADING_DATA, NO_DATA_TEXT, QUERY_FAILED } from '../binding/statusV4';
 import { STALE_MARKER, statusColor } from '../binding/color';
 import type { PatchMap } from '../types';
 
@@ -64,18 +64,20 @@ const STALE_TEXT = 'Stale';
  * The row text is `<text> · <refId>: <n> cells`. A status with no value text ("–") gives its reason as the text.
  * A stale status gives "Stale", not its last value text, so all stale cells of a refId share one row (A10).
  * The order is worst first, then the most cells first. `failedLabel` names the datasource of a failed query in place
- * of "Query failed".
+ * of "Query failed". No rows when "Loading data" is the only reason (the first load).
  */
 export function bandRowsV4(patches: PatchMap, failedLabel?: (refId: string) => string | undefined): BandRowV4[] {
   const groups = new Map<
     string,
     { label: string; refId: string; severity: StatusView['state']; cellIds: Set<string> }
   >();
+  let onlyLoading = true;
   for (const { cellId, statusView: status } of patches.values()) {
     if (!status || status.severity === 'normal') {
       continue;
     }
     const { severity } = status;
+    onlyLoading &&= status.reason === LOADING_DATA && severity !== 'stale';
     const reason = (status.reason === QUERY_FAILED && failedLabel?.(status.refId)) || status.reason;
     const label =
       severity === 'stale' ? STALE_TEXT : status.text && status.text !== NO_DATA_TEXT ? status.text : reason;
@@ -84,6 +86,11 @@ export function bandRowsV4(patches: PatchMap, failedLabel?: (refId: string) => s
     const group = groups.get(key) ?? { label, refId, severity, cellIds: new Set<string>() };
     groups.set(key, group);
     group.cellIds.add(cellId);
+  }
+  // The first load: the grey cells, the loading bar of Grafana and the hover card show it. A band would push the
+  // diagram down and move it up again when the data comes.
+  if (onlyLoading) {
+    return [];
   }
   return [...groups.values()]
     .sort((a, b) => STATUS_SEVERITY[a.severity] - STATUS_SEVERITY[b.severity] || b.cellIds.size - a.cellIds.size)

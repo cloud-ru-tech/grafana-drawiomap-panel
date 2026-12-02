@@ -473,7 +473,7 @@ A port cell can bind a class itself. A port with `bind` and its own `port` reads
 
 ### The match report
 
-On each bind the panel collects a **report**. In view mode the warning badge in the corner shows the number of grouped causes. Its tooltip uses the same cause text and short use names as the editor.
+On each bind the panel collects a **report**. In view mode the warning badge in the corner shows the number of grouped causes. A query that has no result yet (**Loading data**) is not a warning. Its tooltip uses the same cause text and short use names as the editor.
 
 Move the pointer on the badge (or focus it with Tab) to show one short line for each warning. Click or tap the badge (or press Enter) to pin the list of the warnings. In the list, a warning that has details is a button with ▸: click it to show the details below it. ✕, Esc or a click outside the list closes it.
 

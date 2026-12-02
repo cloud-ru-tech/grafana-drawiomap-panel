@@ -24,6 +24,7 @@ import baseConfig from './.config/playwright.config';
 const chromium = baseConfig.projects!.find((p) => p.name === 'chromium')!;
 const MATRIX_SPECS = [
   'color',
+  'draw-before-data',
   'editor',
   'editor-refresh',
   'no-drawio',

@@ -59,6 +59,7 @@ import { linkWidthRange } from '../binding/linkWidth';
 import type { Box } from '../legend/position';
 import { useShiftHeld } from '../interact/useShiftHeld';
 import { canFitGridHeight, fitGridHeight, freeRows, useDashboardEditing } from '../stage/gridHeight';
+import { beforeFirstResult } from '../stage/drawBeforeData';
 import { CornerControls, cornerRowHeight } from './CornerControls';
 import { Legend } from '../legend/Legend';
 import { buildLegendV4 } from '../legend/model';
@@ -202,6 +203,8 @@ function statusFields(bound: BindResultV4): Map<string, Field> {
 }
 
 export function DrawioMapPanel(props: PanelProps<Options>) {
+  // before the first result of a panel that "Draw before data" opened: the placeholder data reads as loading
+  const data = beforeFirstResult(props.onOptionsChange, props.data);
   const session = usePanelEditing(props.id);
   const editing = session !== '';
   const [popup, setPopup] = useState(false);
@@ -228,12 +231,12 @@ export function DrawioMapPanel(props: PanelProps<Options>) {
   return (
     <>
       <div style={{ width: props.width, height: props.height }}>
-        <DrawioMapPanelView {...props} editing={editing} onEditBindings={openPopup} />
+        <DrawioMapPanelView {...props} data={data} editing={editing} onEditBindings={openPopup} />
       </div>
       {editing && popup ? (
         <LazyBindingsPopup
           options={props.options}
-          data={props.data}
+          data={data}
           timeZone={props.timeZone}
           fieldConfig={props.fieldConfig}
           replaceVariables={props.replaceVariables}
@@ -339,7 +342,10 @@ function DrawioMapPanelView(props: ViewProps) {
     // not one line of the same error for each refId.
     const failed = failedQueries(bound.report, data);
     const failures = groupQueryFailures(failed, describeQueries(data.request, datasourceName, replaceVariables));
-    const rest = otherEntries(bound.report, failed).filter((entry) => entry.kind !== 'unmeasured-link');
+    // A query with no result yet (the first load) is not a warning: the grey cells and the hover card show it.
+    const rest = otherEntries(bound.report, failed).filter(
+      (entry) => entry.kind !== 'unmeasured-link' && !(entry.kind === 'query-unavailable' && entry.state === 'loading')
+    );
     const warnings = [
       ...failures.map(failureText),
       ...groupReport(rest, validated.parsed.config).map((row) => reportGroupLine(row, true)),

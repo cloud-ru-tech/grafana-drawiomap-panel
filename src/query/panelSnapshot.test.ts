@@ -22,6 +22,20 @@ describe('panelSnapshot keeps the last good data while the panel loads', () => {
     expect(panelSnapshot(data(LoadingState.NotStarted, []), 'D', at(5))).toEqual({ state: 'loading' });
   });
 
+  it('reports empty for the placeholder of scenes (state Done, no request, no series): a panel with no queries', () => {
+    // the panel boundary (beforeFirstResult) gives NotStarted instead, only for a panel that waits for its first result
+    expect(panelSnapshot(data(LoadingState.Done, []), 'D', at(5))).toEqual({
+      state: 'empty',
+      fetchedAt: 5,
+      fromCache: false,
+    });
+  });
+
+  it('reports empty for a real Done with a request and no series', () => {
+    const done = data(LoadingState.Done, [], { request: { targets: [{ refId: 'D' }] } as never });
+    expect(panelSnapshot(done, 'D', at(5))).toEqual({ state: 'empty', fetchedAt: 5, fromCache: false });
+  });
+
   it('keeps the previous frames of the target as ready data during a refresh', () => {
     expect(panelSnapshot(data(LoadingState.Loading), 'D', at(5))).toEqual({
       state: 'ready',

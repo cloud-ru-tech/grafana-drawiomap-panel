@@ -22,6 +22,8 @@ import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { bindV4, type PatchV4 } from './bindV4';
 import { bindContextFor } from './context';
 import type { ReportEntry } from './report';
+import { beforeFirstResult } from '../stage/drawBeforeData';
+import { openedPanelKey } from '../stage/testScene';
 
 const theme = createTheme();
 const ctx = bindContextFor({ theme, replaceVariables: (s) => s, timeZone: 'utc', linkWidth: { min: 2, max: 10 } });
@@ -1552,5 +1554,53 @@ describe('bindV4: capacity from the end (S5, I14, I25)', () => {
     const r = run(hostConfig({ link: cls }), all, [...frames, speed], { xml: compressed });
     expect(r.capacity.get('l')?.a2b).toEqual({ amount: 1e9, source: 'series' });
     expect(entries(r.report, 'no-edge-ends')).toEqual([]);
+  });
+});
+
+describe('bindV4: the placeholder data of scenes before the first query result', () => {
+  const config = hostConfig({
+    host: { ...HOST, missing: 'down' },
+    lan: { match: { key: 'name' }, up: 'tx', down: 'rx' },
+  });
+  const cells: Cell[] = [
+    ['a', { bind: 'host', key: 'a' }],
+    ['l', { bind: 'lan', key: 'sw-a', cap: '1G' }, true],
+  ];
+  const index = indexOf(cells);
+  const validated = validateConfig(config);
+  // the `emptyPanelData` of scenes: state Done, no request, no series
+  const placeholder = (): PanelData => ({ state: LoadingState.Done, series: [], timeRange: range() });
+
+  it('reads as loading, never down, for a panel that Draw before data opened, until its first result', () => {
+    const key = openedPanelKey();
+    const pre = bindV4({ index, validated, data: beforeFirstResult(key, placeholder()), ctx });
+    expect(patch(pre, 'a').statusView).toMatchObject({ state: 'missing', reason: 'Loading data' });
+    expect(patch(pre, 'l').link?.a2b).toMatchObject({ status: 'nodata', label: 'no data' });
+    expect(patch(pre, 'l').link?.b2a).toMatchObject({ status: 'nodata', label: 'no data' });
+    expect(entries(pre.report, 'query-unavailable')).toEqual([
+      { kind: 'query-unavailable', refId: 'up', state: 'loading', message: 'Loading data' },
+      { kind: 'query-unavailable', refId: 'tx', state: 'loading', message: 'Loading data' },
+      { kind: 'query-unavailable', refId: 'rx', state: 'loading', message: 'Loading data' },
+    ]);
+    expect(entries(pre.report, 'no-series')).toEqual([]);
+    expect(entries(pre.report, 'unknown-ref')).toEqual([]);
+
+    // the first result (a real Done has a request) ends the wait: missing: down reports down
+    const realDone = panelData([], { refs: ['up', 'tx', 'rx'] });
+    const done = bindV4({ index, validated, data: beforeFirstResult(key, realDone), ctx });
+    expect(patch(done, 'a').statusView).toMatchObject({ state: 'down', reason: 'No data' });
+    expect(entries(done.report, 'no-series')).toHaveLength(3);
+    // after it, the placeholder (for example: all queries removed) is no data again
+    const later = placeholder();
+    expect(beforeFirstResult(key, later)).toBe(later);
+  });
+
+  it('stays "no data" (down for missing: down, as before) for a panel that it did not open: no queries, option off', () => {
+    const data = placeholder();
+    expect(beforeFirstResult(() => {}, data)).toBe(data);
+    expect(beforeFirstResult(undefined, data)).toBe(data);
+    const r = bindV4({ index, validated, data, ctx });
+    expect(patch(r, 'a').statusView).toMatchObject({ state: 'down', reason: 'No data' });
+    expect(entries(r.report, 'query-unavailable')).toEqual([]);
   });
 });

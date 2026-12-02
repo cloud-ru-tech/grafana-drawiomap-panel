@@ -51,6 +51,8 @@ function valueStatus(series: Series, { refId, theme, timeZone }: StatusOptions):
  */
 /** The reason of a status whose query failed: the status band names the datasource in place of it. */
 export const QUERY_FAILED = 'Query failed';
+/** The reason of a status whose query has no result yet (the first load): the status band does not show it alone. */
+export const LOADING_DATA = 'Loading data';
 
 export function statusOfUse(snapshot: QuerySnapshot, series: Series[], opts: StatusOptions): StatusV4 {
   const noValue = (reason: string, state: 'missing' | 'down' = 'missing'): StatusV4 => ({
@@ -67,7 +69,7 @@ export function statusOfUse(snapshot: QuerySnapshot, series: Series[], opts: Sta
       return noValue('Unsupported data');
     case 'idle':
     case 'loading':
-      return noValue('Loading data');
+      return noValue(LOADING_DATA);
   }
   if (!series.length) {
     return noValue('No data', opts.missing === 'down' ? 'down' : 'missing');
