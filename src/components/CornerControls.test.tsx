@@ -2,8 +2,9 @@ import React from 'react';
 import { createTheme } from '@grafana/data';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CornerControls } from './CornerControls';
-import { panelWarning } from '../stage/warningCells';
+import { CornerControls, LIST_FADED } from './CornerControls';
+import { WarningList } from './WarningList';
+import { panelWarning, type WarningItem } from '../stage/warningCells';
 
 vi.mock('@grafana/ui', () => ({
   useTheme2: () => createTheme(),
@@ -150,5 +151,77 @@ describe('the warning badge tooltip', () => {
     fireEvent.click(badge);
     fireEvent.pointerDown(document.body);
     expect(list()).toBeNull();
+  });
+});
+
+describe('the warning list highlight', () => {
+  const last = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)?.[0];
+  const cellWarning = (text: string, cells: string[]): WarningItem => ({ text, cells });
+  const list = (warnings: WarningItem[], onHighlight: (cells: readonly string[] | null) => void) => (
+    <WarningList warnings={warnings} onClose={() => {}} onHighlight={onHighlight} />
+  );
+  const rows = () => screen.getAllByTestId('dmap-warning-item');
+
+  it('a leave of the row itself clears, also when the pointer stays in the list (the gap between rows)', () => {
+    const onHighlight = vi.fn();
+    render(
+      list(
+        [cellWarning('n: 2 cells have no series', ['a', 'b']), panelWarning('up: 4 series select no cell')],
+        onHighlight
+      )
+    );
+    fireEvent.pointerEnter(rows()[0]);
+    expect(last(onHighlight)).toEqual(['a', 'b']);
+    fireEvent.pointerLeave(rows()[0]);
+    expect(last(onHighlight)).toBeNull();
+    // a panel-level row lights nothing
+    const calls = onHighlight.mock.calls.length;
+    fireEvent.pointerEnter(rows()[1]);
+    expect(onHighlight).toHaveBeenCalledTimes(calls);
+  });
+
+  it('a refresh that swaps the cells of the focused row lights the new cells; a row that goes clears', () => {
+    const onHighlight = vi.fn();
+    const view = render(list([cellWarning('n: 1 cell has no series', ['a']), panelWarning('p')], onHighlight));
+    act(() => rows()[0].focus());
+    expect(last(onHighlight)).toEqual(['a']);
+    view.rerender(list([cellWarning('n: 1 cell has no series', ['b']), panelWarning('p')], onHighlight));
+    expect(last(onHighlight)).toEqual(['b']);
+    expect(document.activeElement).toBe(rows()[0]);
+    // the warning goes, the panel-level warning stays: the light goes
+    view.rerender(list([panelWarning('p')], onHighlight));
+    expect(last(onHighlight)).toBeNull();
+  });
+
+  it('the pinned list fades while a row with cells is lit; a row with no cells does not fade it', () => {
+    const onHighlight = vi.fn();
+    render(
+      <CornerControls
+        bandHeight={0}
+        zoomed={false}
+        editing={false}
+        width={600}
+        warnings={[cellWarning('n: 1 cell has no series', ['a']), panelWarning('p')]}
+        onHighlight={onHighlight}
+        onReset={() => {}}
+        onEditBindings={() => {}}
+        onRowHeight={() => {}}
+      />
+    );
+    fireEvent.click(screen.getByTestId('dmap-warning-badge'));
+    const box = () => screen.getByTestId('dmap-warning-list');
+    expect(box().classList.contains(LIST_FADED)).toBe(false);
+    fireEvent.pointerEnter(rows()[0]);
+    expect(box().classList.contains(LIST_FADED)).toBe(true);
+    expect(last(onHighlight)).toEqual(['a']);
+    fireEvent.pointerLeave(rows()[0]);
+    expect(box().classList.contains(LIST_FADED)).toBe(false);
+    fireEvent.pointerEnter(rows()[1]);
+    expect(box().classList.contains(LIST_FADED)).toBe(false);
+    fireEvent.pointerLeave(rows()[1]);
+    act(() => rows()[0].focus());
+    expect(box().classList.contains(LIST_FADED)).toBe(true);
+    act(() => rows()[0].blur());
+    expect(box().classList.contains(LIST_FADED)).toBe(false);
   });
 });

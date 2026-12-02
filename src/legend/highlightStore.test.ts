@@ -23,9 +23,26 @@ describe('createHighlightStore', () => {
     store.setRows(marks);
     expect(listener).toHaveBeenCalledTimes(2);
     const cells = ['b'];
-    store.setWarning(cells);
-    expect(store.get()).toEqual({ legend: ids, rows: marks, warning: cells });
-    store.setWarning(cells);
+    store.setWarning('list', cells);
+    expect(store.get()).toEqual({ legend: ids, rows: marks, warning: { owner: 'list', cells } });
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  it('a warning light clears only for the list that lit it', () => {
+    const store = createHighlightStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.setWarning('list', ['a']);
+    // the band clears its own light: the light of the warning list stays
+    store.setWarning('band', null);
+    expect(store.get().warning).toEqual({ owner: 'list', cells: ['a'] });
+    expect(listener).toHaveBeenCalledTimes(1);
+    // the band lights: it takes the light; the list clear then does nothing
+    store.setWarning('band', ['b']);
+    store.setWarning('list', null);
+    expect(store.get().warning).toEqual({ owner: 'band', cells: ['b'] });
+    store.setWarning('band', null);
+    expect(store.get().warning).toBeNull();
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
@@ -33,7 +50,7 @@ describe('createHighlightStore', () => {
     const store = createHighlightStore();
     store.setLegend(['a']);
     store.setRows({ members: ['a'], hits: ['a'] });
-    store.setWarning(['a']);
+    store.setWarning('list', ['a']);
     const listener = vi.fn();
     store.subscribe(listener);
     store.clear();

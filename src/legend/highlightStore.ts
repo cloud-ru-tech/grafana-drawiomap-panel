@@ -5,16 +5,23 @@ export interface HighlightState {
   legend: string[] | null;
   /** The marks of the active legend row of the diagram; null: no row. */
   rows: RowMarks | null;
-  /** The cells of the warning row or the status band row under the pointer or with the focus; null: no row. */
-  warning: readonly string[] | null;
+  /**
+   * The cells of the warning row or the status band row under the pointer or with the focus, and the list that lit
+   * them; null: no row.
+   */
+  warning: { owner: WarningOwner; cells: readonly string[] } | null;
 }
+
+/** The list that lights a warning: the pinned warning list or the status band. */
+export type WarningOwner = 'list' | 'band';
 
 export interface HighlightStore {
   /** The same object until a change. */
   get(): HighlightState;
   setLegend(ids: string[] | null): void;
   setRows(marks: RowMarks | null): void;
-  setWarning(cells: readonly string[] | null): void;
+  /** Lights `cells` for `owner`. null clears the light only when `owner` lit it: one list does not clear the other. */
+  setWarning(owner: WarningOwner, cells: readonly string[] | null): void;
   /** Sets all to null. */
   clear(): void;
   /** Calls `listener` after each change. Returns the unsubscribe. */
@@ -41,7 +48,13 @@ export function createHighlightStore(): HighlightStore {
     get: () => state,
     setLegend: (legend) => set({ ...state, legend }),
     setRows: (rows) => set({ ...state, rows }),
-    setWarning: (warning) => set({ ...state, warning }),
+    setWarning: (owner, cells) => {
+      if (cells) {
+        set({ ...state, warning: { owner, cells } });
+      } else if (state.warning?.owner === owner) {
+        set({ ...state, warning: null });
+      }
+    },
     clear: () => set({ legend: null, rows: null, warning: null }),
     subscribe(listener) {
       listeners.add(listener);

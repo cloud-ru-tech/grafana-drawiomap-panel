@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { css, cx } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { useStyles2, useTheme2 } from '@grafana/ui';
@@ -6,6 +6,7 @@ import { STATUS_SEVERITY, type StatusView } from '../binding/status';
 import { LOADING_DATA, NO_DATA_TEXT, QUERY_FAILED } from '../binding/statusV4';
 import { STALE_MARKER, statusColor } from '../binding/color';
 import type { PatchMap } from '../types';
+import { useRowHighlight } from './rowHighlight';
 
 /** Height of one band row in px. The panel computes the band height from it before it renders. */
 export const BAND_ROW = 20;
@@ -177,6 +178,9 @@ interface Props {
   onHighlight?: (cells: readonly string[] | null) => void;
 }
 
+/** The key of a band row: its severity and its text (the text names the query). */
+const bandKey = (r: BandRowV4) => `${r.severity}\n${r.text}`;
+
 /** One row per band row of `bandRowsV4`: the marker in the theme colour of its severity and the row text. */
 export const StatusBand = React.forwardRef<HTMLElement, Props>(function StatusBand(
   { rowsV4, layout, expanded, onToggle, staleColor, onHighlight },
@@ -184,15 +188,13 @@ export const StatusBand = React.forwardRef<HTMLElement, Props>(function StatusBa
 ) {
   const styles = useStyles2(getStyles);
   const theme = useTheme2();
-  // the band goes (no cause left, or a new diagram): React sends no leave or blur for the rows that it removes
   const shown = layout.height > 0;
-  useEffect(() => {
-    if (shown) {
-      return () => onHighlight?.(null);
-    }
-    return undefined;
-  }, [shown, onHighlight]);
-  const clear = () => onHighlight?.(null);
+  // the shown causes: the band that goes (no cause left, or a new diagram) has no row left, so its light clears
+  const causes = shown ? rowsV4.slice(0, layout.causes) : [];
+  const handlers = useRowHighlight(
+    causes.map((r) => ({ key: bandKey(r), cells: r.cellIds })),
+    onHighlight
+  );
   if (!layout.height) {
     return null;
   }
@@ -205,19 +207,17 @@ export const StatusBand = React.forwardRef<HTMLElement, Props>(function StatusBa
       aria-label="Status summary"
       data-testid="dmap-status-band"
     >
-      <ul className={styles.list} onPointerLeave={clear}>
-        {rowsV4.slice(0, layout.causes).map((r) => (
+      <ul className={styles.list}>
+        {causes.map((r) => (
           <li
-            key={`${r.severity}\n${r.text}`}
+            key={bandKey(r)}
             className={cx(styles.row, onHighlight && styles.lit, 'dmap-status-summary')}
             title={r.text}
             data-dmap-state={r.severity}
             data-dmap-count={r.count}
             // a tab stop: the focus lights the cells of the row, as a hover does
             tabIndex={onHighlight ? 0 : undefined}
-            onPointerEnter={() => onHighlight?.(r.cellIds.length ? r.cellIds : null)}
-            onFocus={() => onHighlight?.(r.cellIds.length ? r.cellIds : null)}
-            onBlur={clear}
+            {...handlers(bandKey(r))}
           >
             <span className={styles.state} style={{ color: statusColor({ state: r.severity }, theme, staleColor) }}>
               {marker(r.severity)}

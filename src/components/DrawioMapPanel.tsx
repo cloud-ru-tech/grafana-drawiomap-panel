@@ -421,6 +421,11 @@ function DrawioMapPanelView(props: ViewProps) {
   // symbol). They are not state: a hover writes the store, and only the highlight effect below reads it, so a hover
   // does not render the view.
   const [highlight] = useState(createHighlightStore);
+  // the warning list and the status band light their cells each for its own: one does not clear the other
+  const [lightWarning] = useState(() => ({
+    list: (cells: readonly string[] | null) => highlight.setWarning('list', cells),
+    band: (cells: readonly string[] | null) => highlight.setWarning('band', cells),
+  }));
   const legendRef = useRef<HTMLElement>(null);
   // The last data timestamp shares the bottom row with the legend: it reads the box of the legend at its corner.
   const [legendBox, setLegendBox] = useState<Box | null>(null);
@@ -478,7 +483,7 @@ function DrawioMapPanelView(props: ViewProps) {
         const { legend, rows, warning } = highlight.get();
         // a warning row or a band row (the pointer is on the list or the band, not on the map): every other cell dims
         if (warning) {
-          highlightCells(root, stage.index, [...stage.index.keys()], warning.length ? [...warning] : null);
+          highlightCells(root, stage.index, [...stage.index.keys()], [...warning.cells]);
         } else if (rows) {
           highlightCells(root, stage.index, rows.members, rows.hits);
         } else {
@@ -643,7 +648,7 @@ function DrawioMapPanelView(props: ViewProps) {
         expanded={bandExpanded}
         onToggle={() => setBandExpanded((v) => !v)}
         staleColor={staleColor}
-        onHighlight={highlight.setWarning}
+        onHighlight={lightWarning.band}
       />
       <div
         ref={attachStage}
@@ -679,7 +684,7 @@ function DrawioMapPanelView(props: ViewProps) {
         editing={editing}
         width={width}
         warnings={warnings}
-        onHighlight={highlight.setWarning}
+        onHighlight={lightWarning.list}
         onReset={resetView}
         onRowHeight={setCornerRow}
         fitRows={canFit ? fitRows : 0}

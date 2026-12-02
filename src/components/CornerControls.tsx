@@ -1,6 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
-import type { GrafanaTheme2 } from '@grafana/data';
+import { colorManipulator, type GrafanaTheme2 } from '@grafana/data';
 import { Button, IconButton, useStyles2, useTheme2 } from '@grafana/ui';
 import { SandboxPortal } from '../util/sandboxHost';
 import { inPortalControl, TooltipBox } from '../visuals/ChartHover';
@@ -46,7 +46,28 @@ const getPinnedStyles = (theme: GrafanaTheme2) => ({
     margin-top: ${theme.spacing(0.75)};
     color: ${theme.colors.text.secondary};
   `,
+  /*
+   * A row with cells has the pointer or the focus: the lit cells under the list show through. A halo in the colour of
+   * the list keeps the text readable on the diagram. The fade comes in a short time and goes at once.
+   */
+  faded: css`
+    background: ${colorManipulator.alpha(theme.components.tooltip.background, 0.2)};
+    box-shadow: none;
+    text-shadow:
+      0 0 2px ${theme.components.tooltip.background},
+      0 0 4px ${theme.components.tooltip.background},
+      0 0 6px ${theme.components.tooltip.background};
+    transition:
+      background-color 120ms ease-out,
+      box-shadow 120ms ease-out;
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  `,
 });
+
+/** The class of the pinned list while a row with cells lights them (the list fades). */
+export const LIST_FADED = 'dmap-warning-list-faded';
 
 const styles = {
   // The top-left stack: the reset button and the warning badge in one row.
@@ -147,6 +168,15 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
   // A click, a tap or Enter on the badge pins the list of the warnings, with their details on demand.
   const [pinned, setPinned] = useState<{ x: number; y: number; height: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // a row with cells lights them: the list fades so that the cells under it show; a row with no cells does not fade it
+  const [faded, setFaded] = useState(false);
+  const highlightRow = useCallback(
+    (cells: readonly string[] | null) => {
+      setFaded(!!cells?.length);
+      onHighlight?.(cells);
+    },
+    [onHighlight]
+  );
   const closeList = useCallback((focusBadge: boolean) => {
     setPinned(null);
     if (focusBadge) {
@@ -337,7 +367,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
             y={pinned.y}
             anchorHeight={pinned.height}
             live={false}
-            className={cx(tipStyles.tip, pinnedStyles.box)}
+            className={cx(tipStyles.tip, pinnedStyles.box, faded && [pinnedStyles.faded, LIST_FADED])}
             testId="dmap-warning-list"
             control
           >
@@ -346,7 +376,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
                 warnings={warnings}
                 headingId={`${tipId}-list`}
                 onClose={() => closeList(true)}
-                onHighlight={onHighlight}
+                onHighlight={highlightRow}
               />
             </div>
           </TooltipBox>

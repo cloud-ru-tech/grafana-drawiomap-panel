@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { css, cx } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { IconButton, useStyles2 } from '@grafana/ui';
+import { useRowHighlight } from './rowHighlight';
 import type { WarningItem } from '../stage/warningCells';
 
 /** A warning text: the first line is the short line, the lines after it are the details. */
@@ -90,10 +91,14 @@ export function WarningList({
   onHighlight?: (cells: readonly string[] | null) => void;
 }) {
   const styles = useStyles2(getStyles);
-  // the list closes (the badge goes, or Esc): React sends no leave or blur for the rows that it removes
-  useEffect(() => () => onHighlight?.(null), [onHighlight]);
-  const light = (cells: readonly string[]) => onHighlight?.(cells.length ? cells : null);
-  const clear = () => onHighlight?.(null);
+  const rows = warnings.map(({ text, cells }, i) => {
+    const { summary, details } = splitWarning(text);
+    // the short line as the key, so a warning that moves keeps its element (and its focus); the index for a repeat
+    const key =
+      warnings.findIndex((w) => splitWarning(w.text).summary === summary) === i ? summary : `${summary}\n${i}`;
+    return { key, summary, details, cells };
+  });
+  const handlers = useRowHighlight(rows, onHighlight);
   // the open warnings by their short line: a refresh that adds or removes a warning keeps each one open or closed
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (summary: string) =>
@@ -112,19 +117,13 @@ export function WarningList({
         </span>
         <IconButton name="times" size="sm" aria-label="Close" onClick={onClose} data-testid="dmap-warning-close" />
       </div>
-      <ul className={styles.list} onPointerLeave={clear}>
-        {warnings.map(({ text, cells }, i) => {
-          const { summary, details } = splitWarning(text);
-          // the short line as the key, so a warning that moves keeps its element (and its focus); the index for a repeat
-          const key =
-            warnings.findIndex((w) => splitWarning(w.text).summary === summary) === i ? summary : `${summary}\n${i}`;
+      <ul className={styles.list}>
+        {rows.map(({ key, summary, details, cells }) => {
           const row = {
             className: cells.length ? cx(styles.item, styles.withCells) : styles.item,
             'data-testid': 'dmap-warning-item',
             'data-dmap-cells': cells.length || undefined,
-            onPointerEnter: () => light(cells),
-            onFocus: () => light(cells),
-            onBlur: clear,
+            ...handlers(key),
           };
           if (!details.length) {
             return (
