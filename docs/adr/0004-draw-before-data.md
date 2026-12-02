@@ -35,30 +35,40 @@ query finishes. Grafana gives panel plugins no public API, no builder method, an
 2. Mutating `SceneQueryRunner` state (`setState({ _hasFetchedData: true })`) through `window.__grafanaSceneContext`.
 3. A query-side trick (a fast extra query or a companion streaming datasource plugin).
 4. DOM injection of the SVG from `src/module.ts` outside the React panel component.
-5. A guarded per-instance `isDataReadyToDisplay` override on each panel's outer data provider, triggered from
-   `setMigrationHandler`'s `shouldMigrate` callback, paired with a panel-side loading rule for `emptyPanelData` and a
-   **Draw before data** panel option.
+5. A guarded per-instance `isDataReadyToDisplay` override on each panel's outer data provider, triggered from both
+   `setMigrationHandler` callbacks (`onPanelMigration` and `shouldMigrate`), paired with a panel-side loading rule for
+   `emptyPanelData` and a **Draw before data** panel option.
 
 ## Decision outcome
 
 Option 5.
 
 - **Panel option:** add `drawBeforeData` (boolean, category `['View']`, default `true`, `undefined` means on).
-- **Trigger:** hook into `shouldMigrate` in `src/module.ts`. Scenes calls `shouldMigrate` from `VizPanel._pluginLoaded`
-  for each panel when the plugin loads, before the first query result opens the gate. Its boolean return value stays
-  unchanged.
+- **Trigger:** hook into both callbacks of `setMigrationHandler` (`onPanelMigration` and `shouldMigrate`) in
+  `src/module.ts`. Scenes calls `shouldMigrate` from `VizPanel._pluginLoaded` only when the saved `pluginVersion` equals
+  the current version, and calls `onPanelMigration` otherwise, in both cases before the first query result opens the
+  gate. Their return values stay unchanged.
 - **Scene lookup:** read `window.__grafanaSceneContext` (the same internal global that `src/stage/gridHeight.ts` uses)
-  and walk the scene graph with host methods (`forEachChild`), never with plugin-local scenes classes or `instanceof`.
-  Match panels by `state.pluginId === 'simnv-drawiomap-panel'`.
-- **Instance patch:** when a matching panel does not have `drawBeforeData === false`, install an own-property
-  `isDataReadyToDisplay = () => true` on that panel's own outer data provider (`state.$data`, normally a
-  `SceneDataTransformer`), tracked idempotently with a `WeakSet` or `WeakMap`, and then call `panel.forceRender()`.
-  Never patch a prototype, never patch a shared upstream provider, never set `_hasFetchedData`, and never run or change
-  queries.
-- **Fail-safe rules:** use structural shape checks only, with no Grafana version list. Wrap every global access,
-  traversal, property write and render trigger in `try/catch`. On any unexpected shape, do nothing so Grafana falls back
-  to its normal loading behaviour. In the frontend sandbox, try anyway: if the membrane blocks or shadows the write,
-  nothing breaks.
+  and walk the scene graph with each host object's own `forEachChild` method (no plugin-local scenes classes or
+  `instanceof`), bounded by a visited `WeakSet`, depth 32 and 5000 nodes. Match `VizPanel` instances by
+  `state.pluginId === 'simnv-drawiomap-panel'` and a `forceRender` method. The temporary migration model shares the
+  `VizPanel`'s `state.options` object, so reference equality identifies the waiting panel.
+- **Timing:** scan immediately when the callback runs. If the panel is not yet found (the global is unset, or still
+  points to the previous dashboard because child panels activate before the parent scene), scan again on bounded timers
+  at 0, 16, 48, 96, 160, 240 and 400 ms. Stop when the panel is found, when a new root does not hold it, or after the
+  7th timer scan. No timer stays active.
+- **Instance patch:** when the matching panel has `options.drawBeforeData !== false`, install an own-property
+  `isDataReadyToDisplay = () => true` via `Object.defineProperty` on that panel's own outer data provider
+  (`state.$data`), and then call `panel.forceRender()`. No restore is needed because the runner gate stays open after
+  the first result. Never patch a prototype, never patch a shared upstream provider, never set `_hasFetchedData`, and
+  never run or change queries.
+- **Fail-safe rules:** use structural shape checks only, with no Grafana version list. Patch only a provider whose
+  `parent` is this panel and that looks like a transformer (`transformations` array plus its own `$data` child) or a
+  runner (`queries` array plus `runQueries`). Skip a provider that already has an own `isDataReadyToDisplay`, a
+  non-extensible provider, a gate that is already open, and unknown shapes such as `DataProviderSharer` or
+  `DataProviderProxy`. Wrap every global access, traversal (per node), property write and render trigger in
+  `try/catch`. On any unexpected shape, do nothing so Grafana falls back to its normal loading behaviour. In the
+  frontend sandbox, try anyway: if the membrane blocks or shadows the write, nothing breaks.
 - **Panel-side loading rule:** when the gate opens before the runner emits data, `VizPanel.applyFieldConfig(undefined)`
   passes `emptyPanelData` (`state: Done`, `series: []`, `request: undefined`). `panelSnapshot`
   (`src/query/panelSnapshot.ts`) reads `state === Done && !request && !series.length` as `{ state: 'loading' }`. Bound
@@ -91,28 +101,36 @@ Option 5.
 - Good: all native Grafana query, transform, field config, inspect and alerting features work without change.
 - Good: failures degrade silently to Grafana's normal loading bar, and users can turn the option off per panel.
 - Bad: depends on undocumented Grafana and `@grafana/scenes` internals (`window.__grafanaSceneContext`, `state.$data`,
-  `isDataReadyToDisplay`, `forceRender`, and `shouldMigrate` call timing).
+  `isDataReadyToDisplay`, `forceRender`, and migration callback timing).
 - Bad: best-effort only. A future Grafana release can change those internals and silently revert to normal loading until
   the patch is updated.
+- Upstream path: [grafana/scenes#1724](https://github.com/grafana/scenes/issues/1724) asks for an official `PanelPlugin`
+  opt-in (`setRenderBeforeData`). When that ships in every supported Grafana version, this internal patch can retire.
 
 ## Grafana upgrade checklist
 
-Check these files in Grafana and `@grafana/scenes` on each supported Grafana upgrade:
+Check these files in `@grafana/scenes` and Grafana on each supported Grafana upgrade:
 
-1. `VizPanelRenderer.tsx` (`@grafana/scenes`): confirm `isReadyToRender` still checks
-   `dataObject.isDataReadyToDisplay()` and no new gate hides `<PanelComponent />`.
-2. `SceneQueryRunner.isDataReadyToDisplay` (`SceneQueryRunner.ts` in `@grafana/scenes`): confirm readiness still depends
-   on `_hasFetchedData` and that `setContainerWidth()` and `onDataReceived()` still behave as expected when the outer
-   provider overrides `isDataReadyToDisplay`.
-3. `SceneDataTransformer` (`SceneDataTransformer.ts` in `@grafana/scenes`): confirm it remains the panel's outer
-   `state.$data` provider and delegates `isDataReadyToDisplay()` to its source.
-4. `DashboardScene` global (`DashboardScene.tsx` in Grafana): confirm `window.__grafanaSceneContext` is still set on
-   dashboard activation and exposes `forEachChild` across the panel tree.
-5. `VizPanel._pluginLoaded` (`VizPanel.tsx` in `@grafana/scenes`): confirm `plugin.shouldMigrate` still runs for each
-   panel at plugin load before the gate opens, and confirm `applyFieldConfig(undefined)` still returns `emptyPanelData`
-   with `state: Done`, `series: []` and `request: undefined`.
+1. `components/VizPanel/VizPanel.tsx` (`@grafana/scenes`): confirm `_pluginLoaded` still calls `shouldMigrate` or
+   `onPanelMigration` before the gate opens, the temporary model still shares `state.options`, `forceRender` still
+   triggers a render, and `applyFieldConfig(undefined)` still returns `emptyPanelData` (`state: Done`, `series: []`,
+   `request: undefined`).
+2. `components/VizPanel/VizPanelRenderer.tsx` (`@grafana/scenes`): confirm `isReadyToRender` still checks
+   `isDataReadyToDisplay()` on `sceneGraph.getData(model)` and no new gate hides `<PanelComponent />`.
+3. `querying/SceneDataTransformer.ts` and `querying/SceneQueryRunner.ts` (`@grafana/scenes`): confirm
+   `SceneDataTransformer` stays the outer `state.$data` provider and delegates `isDataReadyToDisplay()` to its source,
+   and confirm `SceneQueryRunner` readiness still depends on `_hasFetchedData` without breaking `setContainerWidth()` or
+   `onDataReceived()`.
+4. `core/SceneObjectBase.tsx` (`@grafana/scenes`): confirm `forEachChild` and `parent` still expose the scene tree and
+   provider ownership.
+5. `dashboard-scene/scene/DashboardScene.tsx` (Grafana): confirm `window.__grafanaSceneContext` is still set on
+   activation and restored on deactivation.
+6. `dashboard-scene/utils/createPanelDataProvider.ts` (Grafana): confirm it still wraps the runner in a
+   `SceneDataTransformer`.
+7. `dashboard-scene/saving/DashboardSceneChangeTracker.ts` (Grafana): confirm a `_renderCounter`-only update from
+   `forceRender()` is still excluded from dirty tracking.
 
 ## More information
 
 `docs/guide/zoom.md`, "Draw before data". `src/query/panelSnapshot.ts`, `src/stage/drawBeforeData.ts`, `src/module.ts`,
-`tests/draw-before-data.spec.ts`.
+`tests/draw-before-data.spec.ts`. Upstream feature request: https://github.com/grafana/scenes/issues/1724.

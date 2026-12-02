@@ -66,6 +66,7 @@
       "options": {
         "config": {
           "version": 4,
+          "freshness": "5m",
           "classes": {
             "host": {
               "match": {
@@ -148,6 +149,7 @@
         "drawBeforeData": false,
         "config": {
           "version": 4,
+          "freshness": "5m",
           "classes": {
             "host": {
               "match": {
