@@ -98,4 +98,70 @@ describe('useFollowViewport', () => {
     frame.mockRestore();
     panel.remove();
   });
+
+  /** requestAnimationFrame that keeps the callbacks until `run`; cancelAnimationFrame drops one. */
+  function frames() {
+    const queue = new Map<number, FrameRequestCallback>();
+    let id = 0;
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      queue.set(++id, cb);
+      return id;
+    });
+    const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((n) => void queue.delete(n));
+    return {
+      pending: () => queue.size,
+      run: () => {
+        const list = [...queue.values()];
+        queue.clear();
+        list.forEach((cb) => cb(0));
+      },
+      restore: () => {
+        raf.mockRestore();
+        caf.mockRestore();
+      },
+    };
+  }
+
+  it('a band change while a frame is pending, then the unmount: the frame writes nothing after the unmount', () => {
+    const panel = tallPanel();
+    const f = frames();
+    const { rerender, unmount } = renderHook(({ band }) => useFollowViewport(panel, band), {
+      initialProps: { band: 0 },
+    });
+    window.dispatchEvent(new Event('resize'));
+    expect(f.pending()).toBe(1);
+    rerender({ band: 24 });
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('76px');
+    unmount();
+    expect(f.pending()).toBe(0);
+    // the panel moves after the unmount; a frame that ran now would write the offsets again
+    panel.getBoundingClientRect = () => new DOMRect(0, -200, 600, 1020);
+    f.run();
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('');
+    expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('');
+    f.restore();
+    panel.remove();
+  });
+
+  it('a band change while a frame is pending, then a new panel element: the old element gets no offsets again', () => {
+    const first = tallPanel();
+    const second = tallPanel();
+    const f = frames();
+    const { rerender, unmount } = renderHook(({ panel, band }) => useFollowViewport(panel, band), {
+      initialProps: { panel: first, band: 0 },
+    });
+    window.dispatchEvent(new Event('resize'));
+    rerender({ panel: first, band: 24 });
+    rerender({ panel: second, band: 24 });
+    expect(first.style.getPropertyValue(FOLLOW_TOP)).toBe('');
+    expect(second.style.getPropertyValue(FOLLOW_TOP)).toBe('76px');
+    first.getBoundingClientRect = () => new DOMRect(0, -200, 600, 1020);
+    f.run();
+    expect(first.style.getPropertyValue(FOLLOW_TOP)).toBe('');
+    expect(second.style.getPropertyValue(FOLLOW_TOP)).toBe('76px');
+    unmount();
+    f.restore();
+    first.remove();
+    second.remove();
+  });
 });

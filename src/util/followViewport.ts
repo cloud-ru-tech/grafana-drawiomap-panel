@@ -142,16 +142,22 @@ export function useFollowViewport(panel: HTMLElement | null, bandHeight: number)
   // the height of the band: a change computes the offsets again, it does not set up the listeners again
   const band = useRef(bandHeight);
   // computes the offsets now; null with no panel
-  const compute = useRef<(() => void) | null>(null);
+  const computeNow = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     if (!panel) {
       return;
     }
+    // the pending frame; it is cancelled at the cleanup
     let frame: number | undefined;
+    // the cleanup ran (unmount, or a new panel element): a late callback writes nothing on this element
+    let disposed = false;
     let last = '';
     let clips = scrollingAncestors(panel);
     let inView = true;
     const write = (top: number, bottom: number, visible?: number) => {
+      if (disposed) {
+        return;
+      }
       const key = `${top}|${bottom}|${visible}`;
       if (key === last) {
         return;
@@ -165,17 +171,23 @@ export function useFollowViewport(panel: HTMLElement | null, bandHeight: number)
         panel.style.setProperty(FOLLOW_VISIBLE, `${visible}px`);
       }
     };
-    const update = () => {
-      frame = undefined;
-      if (!inView) {
+    // computes the offsets now; it leaves a pending frame as it is (the cleanup cancels it)
+    const compute = () => {
+      if (disposed || !inView) {
         return;
       }
       const r = panel.getBoundingClientRect();
       const { top, bottom, visible } = followOffsets(r, visibleSpan(panel, clips, r), band.current);
       write(top, bottom, visible);
     };
+    const onFrame = () => {
+      frame = undefined;
+      compute();
+    };
     const schedule = () => {
-      frame ??= requestAnimationFrame(update);
+      if (!disposed) {
+        frame ??= requestAnimationFrame(onFrame);
+      }
     };
     // only a scroll of the page or of an element around the panel moves it: not a scroll inside the legend, a card,
     // or a dialog
@@ -207,8 +219,8 @@ export function useFollowViewport(panel: HTMLElement | null, bandHeight: number)
         : undefined;
     io?.observe(panel);
     // before the paint: the items show at their place in the visible part from the first frame
-    update();
-    compute.current = update;
+    compute();
+    computeNow.current = compute;
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('resize', schedule);
@@ -226,8 +238,10 @@ export function useFollowViewport(panel: HTMLElement | null, bandHeight: number)
       }
     }
     return () => {
+      disposed = true;
       if (frame !== undefined) {
         cancelAnimationFrame(frame);
+        frame = undefined;
       }
       io?.disconnect();
       ro?.disconnect();
@@ -239,12 +253,12 @@ export function useFollowViewport(panel: HTMLElement | null, bandHeight: number)
       panel.style.removeProperty(FOLLOW_TOP);
       panel.style.removeProperty(FOLLOW_BOTTOM);
       panel.style.removeProperty(FOLLOW_VISIBLE);
-      compute.current = null;
+      computeNow.current = null;
     };
   }, [panel]);
   // a new height of the band (the first data brings it): new offsets before the paint, with no frame without them
   useLayoutEffect(() => {
     band.current = bandHeight;
-    compute.current?.();
+    computeNow.current?.();
   }, [bandHeight]);
 }
