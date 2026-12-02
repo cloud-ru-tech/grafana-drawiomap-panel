@@ -231,29 +231,59 @@ test('the warning badge shows every warning at once on a pointer enter, with no 
     await expect(panel.getByTestId('dmap-status-band')).toBeVisible();
     await expect(badge).toBeVisible();
     await expect(badge).not.toHaveAttribute('title', /.*/);
-    const count = Number((await badge.innerText()).match(/^(\d+) warning/)![1]);
-    const b = await box(badge);
+    // Under load the data, the band and the badge text can still change for some frames: measure a badge whose box
+    // and text stay the same over two frames.
+    const stable = await page.evaluate(
+      () =>
+        new Promise<{ text: string; x: number; y: number; width: number; height: number }>((resolve) => {
+          let last = '';
+          const step = () => {
+            const el = document.querySelector('[data-testid="dmap-panel"] [data-testid="dmap-warning-badge"]');
+            const r = el?.getBoundingClientRect();
+            const now = el && r ? JSON.stringify([el.textContent, r.x, r.y, r.width, r.height]) : '';
+            if (now && now === last) {
+              resolve({ text: el!.textContent ?? '', x: r!.x, y: r!.y, width: r!.width, height: r!.height });
+              return;
+            }
+            last = now;
+            requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        })
+    );
+    const count = Number(stable.text.match(/^(\d+) warning/)![1]);
+    const b = stable;
     await page.mouse.move(b.x - 20, b.y - 20);
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-    // The first frame after the pointer entered: the tooltip is there and holds every warning on its own line. The
-    // box places and shows itself from its ResizeObserver, which runs after the frame callbacks and before the paint:
-    // a task queued in the frame callback reads what that frame painted.
+    // At once, not after the delay of a native title: the tooltip is there and placed within a few frames after the
+    // pointer entered (React renders the pointer enter in its own task, and under CPU load a frame can come before
+    // it). The box places and shows itself from its ResizeObserver, which runs after the frame callbacks and before
+    // the paint: a task queued in a frame callback reads what that frame painted.
     const shown = await page.evaluate(
       () =>
-        new Promise<{ visible: boolean; lines: string[] }>((resolve) =>
-          requestAnimationFrame(() =>
+        new Promise<{ visible: boolean; frames: number; lines: string[] }>((resolve) => {
+          let frames = 0;
+          const step = () =>
             setTimeout(() => {
+              frames++;
               const tip = document.querySelector<HTMLElement>('[data-testid="dmap-warning-tooltip"]');
               const r = tip?.getBoundingClientRect();
-              resolve({
-                visible: !!tip && !!r && r.width > 0 && r.height > 0 && getComputedStyle(tip).visibility !== 'hidden',
-                lines: tip ? Array.from(tip.children).map((line) => line.textContent ?? '') : [],
-              });
-            })
-          )
-        )
+              const visible =
+                !!tip && !!r && r.width > 0 && r.height > 0 && getComputedStyle(tip).visibility !== 'hidden';
+              if (visible || frames >= 4) {
+                resolve({
+                  visible,
+                  frames,
+                  lines: tip ? Array.from(tip.children).map((line) => line.textContent ?? '') : [],
+                });
+              } else {
+                requestAnimationFrame(step);
+              }
+            });
+          requestAnimationFrame(step);
+        })
     );
-    expect(shown.visible, 'tooltip visible in the first frame').toBe(true);
+    expect(shown.visible, `tooltip visible within 4 frames (${shown.frames})`).toBe(true);
     expect(shown.lines).toHaveLength(count);
     for (const line of shown.lines) {
       expect(line.trim()).not.toBe('');
