@@ -66,7 +66,7 @@ test('draws the diagram with grey loading cells before a slow query returns, and
 
     // Hover card shows "Loading data" before the first result.
     await onCell.hover();
-    await expect(onPanel.locator.getByRole('tooltip')).toContainText('Loading data');
+    await expect(page.getByRole('tooltip', { name: 'rtr-a' })).toContainText('Loading data');
     await page.mouse.move(1, 1);
 
     // Option off: nothing of the panel is drawn before the first query result.
