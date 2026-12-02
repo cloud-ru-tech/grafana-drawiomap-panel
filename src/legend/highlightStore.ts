@@ -6,10 +6,10 @@ export interface HighlightState {
   /** The marks of the active legend row of the diagram; null: no row. */
   rows: RowMarks | null;
   /**
-   * The cells of the warning row or the status band row under the pointer or with the focus, and the list that lit
-   * them; null: no row.
+   * The last claim of a warning row or a status band row (a pointer enter or a focus): the list of the row, the token
+   * of the claim and the cells of the row now (empty: a row that lights nothing); null: no row.
    */
-  warning: { owner: WarningOwner; cells: readonly string[] } | null;
+  warning: { owner: WarningOwner; token: number; cells: readonly string[] } | null;
 }
 
 /** The list that lights a warning: the pinned warning list or the status band. */
@@ -20,13 +20,23 @@ export interface HighlightStore {
   get(): HighlightState;
   setLegend(ids: string[] | null): void;
   setRows(marks: RowMarks | null): void;
-  /** Lights `cells` for `owner`. null clears the light only when `owner` lit it: one list does not clear the other. */
-  setWarning(owner: WarningOwner, cells: readonly string[] | null): void;
+  /**
+   * A pointer enter or a focus on a row of `owner`: the row takes the warning light from any row before it, also
+   * from the same row. Returns the token of this claim.
+   */
+  claimWarning(owner: WarningOwner, cells: readonly string[]): number;
+  /** The cells of the row of claim `token` changed (a refresh): only the last claim writes the light. */
+  updateWarning(token: number, cells: readonly string[]): void;
+  /** The row of claim `token` lost the pointer or the focus, or went: only the last claim clears the light. */
+  releaseWarning(token: number): void;
   /** Sets all to null. */
   clear(): void;
   /** Calls `listener` after each change. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
 }
+
+const sameCells = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, i) => id === b[i]);
 
 /**
  * The legend and warning highlight of one panel, outside React state: a hover writes it, and only the highlight effect reads it,
@@ -35,6 +45,7 @@ export interface HighlightStore {
 export function createHighlightStore(): HighlightStore {
   let state: HighlightState = { legend: null, rows: null, warning: null };
   const listeners = new Set<() => void>();
+  let token = 0;
   const set = (next: HighlightState) => {
     if (next.legend === state.legend && next.rows === state.rows && next.warning === state.warning) {
       return;
@@ -48,10 +59,19 @@ export function createHighlightStore(): HighlightStore {
     get: () => state,
     setLegend: (legend) => set({ ...state, legend }),
     setRows: (rows) => set({ ...state, rows }),
-    setWarning: (owner, cells) => {
-      if (cells) {
-        set({ ...state, warning: { owner, cells } });
-      } else if (state.warning?.owner === owner) {
+    claimWarning: (owner, cells) => {
+      token += 1;
+      set({ ...state, warning: { owner, token, cells } });
+      return token;
+    },
+    updateWarning: (claim, cells) => {
+      const warning = state.warning;
+      if (warning?.token === claim && !sameCells(warning.cells, cells)) {
+        set({ ...state, warning: { ...warning, cells } });
+      }
+    },
+    releaseWarning: (claim) => {
+      if (state.warning?.token === claim) {
         set({ ...state, warning: null });
       }
     },

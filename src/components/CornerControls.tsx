@@ -1,4 +1,12 @@
-import React, { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { css, cx } from '@emotion/css';
 import { colorManipulator, type GrafanaTheme2 } from '@grafana/data';
 import { Button, IconButton, useStyles2, useTheme2 } from '@grafana/ui';
@@ -7,6 +15,7 @@ import { inPortalControl, TooltipBox } from '../visuals/ChartHover';
 import { getTipStyles, useAnchoredTip } from './anchoredTip';
 import { splitWarning, WarningList } from './WarningList';
 import type { WarningItem } from '../stage/warningCells';
+import type { RowLight } from './rowHighlight';
 import { followTop } from '../util/followViewport';
 
 /** Heights in px of the items in the top-left row. */
@@ -65,6 +74,9 @@ const getPinnedStyles = (theme: GrafanaTheme2) => ({
     }
   `,
 });
+
+const noSubscribe = () => () => {};
+const notLit = () => false;
 
 /** The class of the pinned list while a row with cells lights them (the list fades). */
 export const LIST_FADED = 'dmap-warning-list-faded';
@@ -130,8 +142,8 @@ interface Props {
   width: number;
   /** The warnings of the badge, each with the cells that it is about. */
   warnings: readonly WarningItem[];
-  /** A row of the pinned list under the pointer or with the focus: its cells, or null. */
-  onHighlight?: (cells: readonly string[] | null) => void;
+  /** The warning light of the rows of the pinned list: a row with cells lights them on the map. */
+  light?: RowLight;
   onReset: () => void;
   onEditBindings: () => void;
   /** The drawn height of the row in px, also when it wraps to more lines; 0 when there is no row or no layout. */
@@ -150,7 +162,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
     editing,
     width,
     warnings,
-    onHighlight,
+    light,
     onReset,
     onEditBindings,
     onRowHeight,
@@ -169,14 +181,8 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
   const [pinned, setPinned] = useState<{ x: number; y: number; height: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // a row with cells lights them: the list fades so that the cells under it show; a row with no cells does not fade it
-  const [faded, setFaded] = useState(false);
-  const highlightRow = useCallback(
-    (cells: readonly string[] | null) => {
-      setFaded(!!cells?.length);
-      onHighlight?.(cells);
-    },
-    [onHighlight]
-  );
+  // (the light of the store, not of the last row event: a band row that takes the light ends the fade)
+  const faded = useSyncExternalStore(light?.subscribe ?? noSubscribe, light?.lit ?? notLit);
   const closeList = useCallback((focusBadge: boolean) => {
     setPinned(null);
     if (focusBadge) {
@@ -376,7 +382,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
                 warnings={warnings}
                 headingId={`${tipId}-list`}
                 onClose={() => closeList(true)}
-                onHighlight={highlightRow}
+                light={light}
               />
             </div>
           </TooltipBox>

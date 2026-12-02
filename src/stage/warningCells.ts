@@ -9,12 +9,25 @@ import { entryTarget, type ReportGroup } from './reportView';
  * cells: its row in the warning list lights nothing on the map.
  */
 export interface WarningItem {
+  /**
+   * The identity of the warning across a refresh: not its text, which has counts. The list keeps the row (its focus
+   * and its light) while the key stays.
+   */
+  key: string;
   text: string;
   cells: readonly string[];
 }
 
-/** A warning about the whole panel: no cells. */
-export const panelWarning = (text: string): WarningItem => ({ text, cells: [] });
+/** A warning about the whole panel: no cells. The key is the text, or `key` when the text has a count. */
+export const panelWarning = (text: string, key = text): WarningItem => ({
+  key: JSON.stringify(['panel', key]),
+  text,
+  cells: [],
+});
+
+/** The key of a failed query group: its datasource and its cause (not the count of its queries). */
+export const failureKey = (failure: QueryFailure): string =>
+  JSON.stringify(['failure', failure.datasource, failure.cause]);
 
 /** The cells that bind a query of `refIds` (any use: status, text, rows, charts, link halves, capacity). */
 export function cellsOfRefIds(uses: ReadonlyMap<string, readonly Use[]>, refIds: ReadonlySet<string>): string[] {

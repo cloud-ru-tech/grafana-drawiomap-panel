@@ -3,6 +3,9 @@ import { createTheme } from '@grafana/data';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CornerControls, LIST_FADED } from './CornerControls';
+import { createHighlightStore } from '../legend/highlightStore';
+import { rowLight } from './rowHighlight';
+import { StatusBand, bandLayout, type BandRowV4 } from './StatusBand';
 import { WarningList } from './WarningList';
 import { panelWarning, type WarningItem } from '../stage/warningCells';
 
@@ -23,7 +26,7 @@ const corner = (warnings: string[]) => (
     zoomed={false}
     editing={false}
     width={600}
-    warnings={warnings.map(panelWarning)}
+    warnings={warnings.map((w) => panelWarning(w))}
     onReset={() => {}}
     onEditBindings={() => {}}
     onRowHeight={() => {}}
@@ -155,54 +158,151 @@ describe('the warning badge tooltip', () => {
 });
 
 describe('the warning list highlight', () => {
-  const last = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)?.[0];
-  const cellWarning = (text: string, cells: string[]): WarningItem => ({ text, cells });
-  const list = (warnings: WarningItem[], onHighlight: (cells: readonly string[] | null) => void) => (
-    <WarningList warnings={warnings} onClose={() => {}} onHighlight={onHighlight} />
+  const item = (key: string, text: string, cells: string[]): WarningItem => ({ key, text, cells });
+  const setup = () => {
+    const store = createHighlightStore();
+    return { store, list: rowLight(store, 'list'), band: rowLight(store, 'band') };
+  };
+  const listOf = (warnings: WarningItem[], light: ReturnType<typeof rowLight>) => (
+    <WarningList warnings={warnings} onClose={() => {}} light={light} />
   );
   const rows = () => screen.getAllByTestId('dmap-warning-item');
+  /** A pointer move from one element to another one: React sends leave and enter only up to the shared parent. */
+  const move = (from: Element, to: Element) => fireEvent.pointerOut(from, { relatedTarget: to });
 
-  it('a leave of the row itself clears, also when the pointer stays in the list (the gap between rows)', () => {
-    const onHighlight = vi.fn();
-    render(
-      list(
-        [cellWarning('n: 2 cells have no series', ['a', 'b']), panelWarning('up: 4 series select no cell')],
-        onHighlight
-      )
-    );
+  it('a move from a row into the gap between rows (the list) clears the light', () => {
+    const { store, list } = setup();
+    render(listOf([item('a', 'n: 2 cells have no series', ['a', 'b']), panelWarning('up: 4 series')], list));
     fireEvent.pointerEnter(rows()[0]);
-    expect(last(onHighlight)).toEqual(['a', 'b']);
-    fireEvent.pointerLeave(rows()[0]);
-    expect(last(onHighlight)).toBeNull();
-    // a panel-level row lights nothing
-    const calls = onHighlight.mock.calls.length;
-    fireEvent.pointerEnter(rows()[1]);
-    expect(onHighlight).toHaveBeenCalledTimes(calls);
+    expect(store.get().warning?.cells).toEqual(['a', 'b']);
+    // the pointer is still on the list, in the margin above the next row
+    move(rows()[0], rows()[0].parentElement!);
+    expect(store.get().warning).toBeNull();
+    // a panel-level row takes the light and lights nothing
+    fireEvent.pointerEnter(rows()[0]);
+    move(rows()[0], rows()[1]);
+    expect(store.get().warning?.cells).toEqual([]);
   });
 
-  it('a refresh that swaps the cells of the focused row lights the new cells; a row that goes clears', () => {
-    const onHighlight = vi.fn();
-    const view = render(list([cellWarning('n: 1 cell has no series', ['a']), panelWarning('p')], onHighlight));
+  it('a count change (a new text, the same key) keeps the row, its focus and its light', () => {
+    const { store, list } = setup();
+    const view = render(listOf([item('k', 'n: 1 cell has no series', ['a'])], list));
+    const row = rows()[0];
+    act(() => row.focus());
+    expect(store.get().warning?.cells).toEqual(['a']);
+    view.rerender(listOf([item('k', 'n: 2 cells have no series', ['a', 'b'])], list));
+    expect(rows()[0]).toBe(row);
+    expect(document.activeElement).toBe(row);
+    expect(store.get().warning?.cells).toEqual(['a', 'b']);
+  });
+
+  it('rows with the same text: a row added before them or the removal of one keeps the focus and the light', () => {
+    const { store, list } = setup();
+    const first = item('k1', 'n: 1 cell has no series', ['a']);
+    const second = item('k2', 'n: 1 cell has no series', ['b']);
+    const view = render(listOf([first, second], list));
+    const row = rows()[1];
+    act(() => row.focus());
+    expect(store.get().warning?.cells).toEqual(['b']);
+    view.rerender(listOf([item('k0', 'm: 1 cell has no series', ['c']), first, second], list));
+    expect(document.activeElement).toBe(row);
+    expect(store.get().warning?.cells).toEqual(['b']);
+    view.rerender(listOf([second], list));
+    expect(rows()[0]).toBe(row);
+    expect(document.activeElement).toBe(row);
+    expect(store.get().warning?.cells).toEqual(['b']);
+  });
+
+  it('a refresh of the cells of the focused row lights the new cells; a row that goes clears', () => {
+    const { store, list } = setup();
+    const view = render(listOf([item('k', 'n: 1 cell has no series', ['a']), panelWarning('p')], list));
     act(() => rows()[0].focus());
-    expect(last(onHighlight)).toEqual(['a']);
-    view.rerender(list([cellWarning('n: 1 cell has no series', ['b']), panelWarning('p')], onHighlight));
-    expect(last(onHighlight)).toEqual(['b']);
-    expect(document.activeElement).toBe(rows()[0]);
-    // the warning goes, the panel-level warning stays: the light goes
-    view.rerender(list([panelWarning('p')], onHighlight));
-    expect(last(onHighlight)).toBeNull();
+    view.rerender(listOf([item('k', 'n: 1 cell has no series', ['b']), panelWarning('p')], list));
+    expect(store.get().warning?.cells).toEqual(['b']);
+    view.rerender(listOf([panelWarning('p')], list));
+    expect(store.get().warning).toBeNull();
+  });
+
+  describe('with the status band: the last pointer enter or focus has the light', () => {
+    const cause = (cellIds: string[]): BandRowV4 => ({
+      key: 'no-data-q',
+      text: `No data · q: ${cellIds.length} cells`,
+      refId: 'q',
+      count: cellIds.length,
+      severity: 'missing',
+      cellIds,
+    });
+    const both = (lights: ReturnType<typeof setup>, bandCells: string[], listCells: string[] = ['x']) => (
+      <>
+        <StatusBand
+          rowsV4={[cause(bandCells)]}
+          layout={bandLayout(1, 3, false, 600)}
+          expanded={false}
+          onToggle={() => {}}
+          light={lights.band}
+        />
+        <CornerControls
+          bandHeight={0}
+          zoomed={false}
+          editing={false}
+          width={600}
+          warnings={[item('k', 'n: 1 cell has no series', listCells)]}
+          light={lights.list}
+          onReset={() => {}}
+          onEditBindings={() => {}}
+          onRowHeight={() => {}}
+        />
+      </>
+    );
+    const bandRow = () => screen.getByTestId('dmap-status-band').querySelector<HTMLElement>('.dmap-status-summary')!;
+    const faded = () => screen.getByTestId('dmap-warning-list').classList.contains(LIST_FADED);
+
+    it('the pointer on a band row, then the focus on a list row: a band refresh does not take the light back', () => {
+      // (a focus on a band row closes the pinned list: the pointer is what stays on the band)
+      const lights = setup();
+      const view = render(both(lights, ['a']));
+      fireEvent.click(screen.getByTestId('dmap-warning-badge'));
+      fireEvent.pointerEnter(bandRow());
+      expect(lights.store.get().warning).toMatchObject({ owner: 'band', cells: ['a'] });
+      expect(faded()).toBe(false);
+      act(() => rows()[0].focus());
+      expect(lights.store.get().warning).toMatchObject({ owner: 'list', cells: ['x'] });
+      expect(faded()).toBe(true);
+      view.rerender(both(lights, ['b']));
+      expect(lights.store.get().warning).toMatchObject({ owner: 'list', cells: ['x'] });
+      expect(faded()).toBe(true);
+      // the same band row claims the light again, with unchanged cells: a new pointer enter on it
+      fireEvent.pointerLeave(bandRow());
+      fireEvent.pointerEnter(bandRow());
+      expect(lights.store.get().warning).toMatchObject({ owner: 'band', cells: ['b'] });
+      expect(faded()).toBe(false);
+    });
+
+    it('focus on a list row, then the pointer on a band row: a list refresh does not take the light back', () => {
+      const lights = setup();
+      const view = render(both(lights, ['a']));
+      fireEvent.click(screen.getByTestId('dmap-warning-badge'));
+      act(() => rows()[0].focus());
+      expect(faded()).toBe(true);
+      fireEvent.pointerEnter(bandRow());
+      expect(lights.store.get().warning).toMatchObject({ owner: 'band', cells: ['a'] });
+      expect(faded()).toBe(false);
+      view.rerender(both(lights, ['a'], ['y']));
+      expect(lights.store.get().warning).toMatchObject({ owner: 'band', cells: ['a'] });
+      expect(faded()).toBe(false);
+    });
   });
 
   it('the pinned list fades while a row with cells is lit; a row with no cells does not fade it', () => {
-    const onHighlight = vi.fn();
+    const { list } = setup();
     render(
       <CornerControls
         bandHeight={0}
         zoomed={false}
         editing={false}
         width={600}
-        warnings={[cellWarning('n: 1 cell has no series', ['a']), panelWarning('p')]}
-        onHighlight={onHighlight}
+        warnings={[item('k', 'n: 1 cell has no series', ['a']), panelWarning('p')]}
+        light={list}
         onReset={() => {}}
         onEditBindings={() => {}}
         onRowHeight={() => {}}
@@ -213,12 +313,9 @@ describe('the warning list highlight', () => {
     expect(box().classList.contains(LIST_FADED)).toBe(false);
     fireEvent.pointerEnter(rows()[0]);
     expect(box().classList.contains(LIST_FADED)).toBe(true);
-    expect(last(onHighlight)).toEqual(['a']);
-    fireEvent.pointerLeave(rows()[0]);
+    move(rows()[0], rows()[1]);
     expect(box().classList.contains(LIST_FADED)).toBe(false);
-    fireEvent.pointerEnter(rows()[1]);
-    expect(box().classList.contains(LIST_FADED)).toBe(false);
-    fireEvent.pointerLeave(rows()[1]);
+    move(rows()[1], rows()[0].parentElement!);
     act(() => rows()[0].focus());
     expect(box().classList.contains(LIST_FADED)).toBe(true);
     act(() => rows()[0].blur());

@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StatusView } from '../binding/status';
 import type { PatchMap, StatusV4Fields } from '../types';
 import { STALE_MARKER } from '../binding/color';
-import { BAND_ROW, bandLayout, bandRowsV4, StatusBand, type BandRowV4 } from './StatusBand';
+import { BAND_ROW, bandLayout, bandRowsV4, StatusBand } from './StatusBand';
+import { createHighlightStore } from '../legend/highlightStore';
+import { rowLight } from './rowHighlight';
 
 vi.mock('@grafana/ui', () => ({
   useTheme2: () => createTheme(),
@@ -89,7 +91,15 @@ describe('bandRowsV4', () => {
       ])
     );
     expect(rows).toEqual([
-      { text: 'Offline · scrape_up: 2 cells', refId: 'scrape_up', count: 2, severity: 'down', cellIds: ['n1', 'n2'] },
+      {
+        // the key has no count: a refresh that changes the count keeps the row
+        key: JSON.stringify(['down', 'Offline', 'scrape_up']),
+        text: 'Offline · scrape_up: 2 cells',
+        refId: 'scrape_up',
+        count: 2,
+        severity: 'down',
+        cellIds: ['n1', 'n2'],
+      },
     ]);
   });
   it('lists only the rows that are not normal, worst first, then the most cells first', () => {
@@ -187,69 +197,79 @@ describe('StatusBand', () => {
 });
 
 describe('StatusBand row highlight', () => {
-  const row = (text: string, cellIds: string[], severity: BandRowV4['severity'] = 'missing'): BandRowV4 => ({
-    text,
-    refId: 'q',
-    count: cellIds.length,
-    severity,
-    cellIds,
-  });
-  const band = (rows: BandRowV4[], onHighlight: (cells: readonly string[] | null) => void, causes = 3) => (
-    <StatusBand
-      rowsV4={rows}
-      layout={bandLayout(rows.length, causes, false, 600)}
-      expanded={false}
-      onToggle={() => {}}
-      onHighlight={onHighlight}
-    />
-  );
+  const setup = () => {
+    const store = createHighlightStore();
+    return { store, light: rowLight(store, 'band') };
+  };
+  const band = (patches: PatchMap, light: ReturnType<typeof rowLight>, maxRows = 3) => {
+    const rows = bandRowsV4(patches);
+    return (
+      <StatusBand
+        rowsV4={rows}
+        layout={bandLayout(rows.length, maxRows, false, 600)}
+        expanded={false}
+        onToggle={() => {}}
+        light={light}
+      />
+    );
+  };
   const items = () => [...screen.getByTestId('dmap-status-band').querySelectorAll<HTMLElement>('.dmap-status-summary')];
-  const last = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)?.[0];
+  const noData = (id: string): [string, ReturnType<typeof v4>] => [id, v4('q', 'missing', '–', 'No data')];
 
-  it('a leave of the row itself clears; a move from a cause onto the toggle clears', () => {
-    const onHighlight = vi.fn();
-    const rows = [
-      row('Offline · q: 1 cell', ['a'], 'down'),
-      row('No data · q: 1 cell', ['b']),
-      row('Stale', ['c']),
-      row('Stale · x', ['d']),
-    ];
-    render(band(rows, onHighlight, 2));
-    expect(screen.getByRole('button').textContent).toMatch(/more/);
+  it('a move from a cause onto the "+N more" row clears the light (a leave of the row, inside the band)', () => {
+    const { store, light } = setup();
+    render(
+      band(
+        patchesOf([
+          ['a', v4('q', 'down', 'Offline')],
+          noData('b'),
+          ['c', v4('r', 'warning', 'High')],
+          ['d', v4('s', 'warning', 'Low')],
+        ]),
+        light,
+        2
+      )
+    );
     const [first] = items();
     fireEvent.pointerEnter(first);
-    expect(last(onHighlight)).toEqual(['a']);
-    fireEvent.pointerLeave(first);
-    expect(last(onHighlight)).toBeNull();
-    fireEvent.pointerEnter(first);
-    expect(last(onHighlight)).toEqual(['a']);
-    // the pointer goes from the cause onto the "+N more" row: it leaves the cause
-    fireEvent.pointerLeave(first);
-    fireEvent.pointerEnter(screen.getByRole('button').parentElement!);
-    expect(last(onHighlight)).toBeNull();
+    expect(store.get().warning?.cells).toEqual(['a']);
+    // React sends the leave to the cause only, not to the list: the pointer stays in the band
+    fireEvent.pointerOut(first, { relatedTarget: screen.getByRole('button') });
+    expect(store.get().warning).toBeNull();
   });
 
-  it('a refresh that swaps the cells of the focused row (same text and count) lights the new cells', () => {
-    const onHighlight = vi.fn();
-    const view = render(band([row('No data · q: 1 cell', ['c0'])], onHighlight));
-    act(() => items()[0].focus());
-    expect(last(onHighlight)).toEqual(['c0']);
-    view.rerender(band([row('No data · q: 1 cell', ['c1'])], onHighlight));
-    expect(last(onHighlight)).toEqual(['c1']);
-    expect(document.activeElement).toBe(items()[0]);
+  it('a count change of the focused cause keeps the row, its focus and its light', () => {
+    const { store, light } = setup();
+    const view = render(band(patchesOf([noData('a')]), light));
+    const row = items()[0];
+    act(() => row.focus());
+    expect(store.get().warning?.cells).toEqual(['a']);
+    view.rerender(band(patchesOf([noData('a'), noData('b')]), light));
+    expect(items()[0]).toBe(row);
+    expect(row.textContent).toContain('2 cells');
+    expect(document.activeElement).toBe(row);
+    expect(store.get().warning?.cells).toEqual(['a', 'b']);
   });
 
-  it('a lit row that goes clears the light while another row stays; it does not light again when it comes back', () => {
-    const onHighlight = vi.fn();
-    const a = row('Offline · q: 1 cell', ['a'], 'down');
-    const b = row('No data · q: 1 cell', ['b']);
-    const view = render(band([a, b], onHighlight));
+  it('a refresh that swaps the cells of the focused cause lights the new cells', () => {
+    const { store, light } = setup();
+    const view = render(band(patchesOf([noData('c0'), ['c1', v4('q', 'down', 'Off')]]), light));
+    const row = items().find((r) => r.textContent!.includes('No data'))!;
+    act(() => row.focus());
+    expect(store.get().warning?.cells).toEqual(['c0']);
+    view.rerender(band(patchesOf([['c0', v4('q', 'down', 'Off')], noData('c1')]), light));
+    expect(store.get().warning?.cells).toEqual(['c1']);
+    expect(document.activeElement).toBe(row);
+  });
+
+  it('a lit cause that goes clears the light while another stays; it does not light again when it comes back', () => {
+    const { store, light } = setup();
+    const view = render(band(patchesOf([['a', v4('q', 'down', 'Off')], noData('b')]), light));
     fireEvent.pointerEnter(items()[0]);
-    expect(last(onHighlight)).toEqual(['a']);
-    view.rerender(band([b], onHighlight));
-    expect(last(onHighlight)).toBeNull();
-    const calls = onHighlight.mock.calls.length;
-    view.rerender(band([a, b], onHighlight));
-    expect(onHighlight).toHaveBeenCalledTimes(calls);
+    expect(store.get().warning?.cells).toEqual(['a']);
+    view.rerender(band(patchesOf([noData('b')]), light));
+    expect(store.get().warning).toBeNull();
+    view.rerender(band(patchesOf([['a', v4('q', 'down', 'Off')], noData('b')]), light));
+    expect(store.get().warning).toBeNull();
   });
 });

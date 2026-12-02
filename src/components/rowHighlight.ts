@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { HighlightStore, WarningOwner } from '../legend/highlightStore';
 
-/** A row that can light cells on the map: a stable key (it stays the same across a refresh) and its cells now. */
+/**
+ * A row that can light cells on the map: a stable key (it does not change with the count of cells, so a refresh keeps
+ * the row, its focus and its light) and its cells now.
+ */
 export interface LitRow {
   key: string;
   cells: readonly string[];
@@ -14,39 +18,95 @@ export interface RowHandlers {
   onBlur: () => void;
 }
 
+/** The warning light of one list (the warning list or the status band): see `HighlightStore.claimWarning`. */
+export interface RowLight {
+  claim(cells: readonly string[]): number;
+  update(token: number, cells: readonly string[]): void;
+  release(token: number): void;
+  /** True while a row of this list has the light and lights cells. */
+  lit(): boolean;
+  subscribe(listener: () => void): () => void;
+}
+
+/** The warning light of the rows of `owner`. */
+export function rowLight(store: HighlightStore, owner: WarningOwner): RowLight {
+  return {
+    claim: (cells) => store.claimWarning(owner, cells),
+    update: (token, cells) => store.updateWarning(token, cells),
+    release: (token) => store.releaseWarning(token),
+    lit: () => {
+      const warning = store.get().warning;
+      return warning?.owner === owner && warning.cells.length > 0;
+    },
+    subscribe: (listener) => store.subscribe(listener),
+  };
+}
+
 // cell ids are draw.io ids: they have no NUL character
 const SEP = '\u0000';
 
 /**
- * The row of the last pointer enter or focus lights its cells with `onHighlight`. The cells come from
- * the current rows, so a refresh that changes the cells of the active row lights the new cells. A row that goes (a
- * refresh, a new diagram, the list or the band closes) clears the light: React sends no leave or blur for a removed
- * element. A row with no cells lights nothing. `onHighlight(null)` comes only after a light of this hook.
+ * The rows of one list light their cells with `light`. A pointer enter or a focus on a row claims the light, also
+ * from a row of the other list: the last claim wins. A leave or a blur releases only the claim of its own row. The
+ * cells come from the current rows, so a refresh that changes the cells of the claimed row lights the new cells, but
+ * only while that claim is the last one. A row that goes (a refresh, a new diagram, the list or the band closes)
+ * releases its claim: React sends no leave or blur for a removed element. A row with no cells claims the light and
+ * lights nothing.
  */
-export function useRowHighlight(
-  rows: readonly LitRow[],
-  onHighlight?: (cells: readonly string[] | null) => void
-): (key: string) => RowHandlers {
-  // the row of the last pointer enter or focus; its leave or its blur clears it, the leave of another row does not
+export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key: string) => RowHandlers {
+  // the row of this list that holds a claim, and the token of that claim
+  const held = useRef<{ key: string; token: number } | null>(null);
+  // the same key, for the render: the cells of the claimed row now
   const [active, setActive] = useState<string | null>(null);
+  const row = active === null ? undefined : rows.find((r) => r.key === active);
   // a row that went: forget it, so that a new row with the same key does not light with no pointer or focus on it
-  if (active !== null && !rows.some((r) => r.key === active)) {
+  if (active !== null && !row) {
     setActive(null);
   }
-  const cells = active === null ? undefined : rows.find((r) => r.key === active)?.cells;
-  // one string for the cells: the effect runs only when the lit cells change, not on each render
-  const lit = cells?.length ? cells.join(SEP) : '';
+  // one string for the cells: the effect runs only when the cells change, not on each render
+  const cells = row ? row.cells.join(SEP) : '';
+  const present = row !== undefined;
   useEffect(() => {
-    if (!lit || !onHighlight) {
-      return undefined;
+    const claim = held.current;
+    if (!claim || !light) {
+      return;
     }
-    onHighlight(lit.split(SEP));
-    return () => onHighlight(null);
-  }, [lit, onHighlight]);
+    if (present) {
+      light.update(claim.token, cells ? cells.split(SEP) : []);
+    } else {
+      light.release(claim.token);
+      held.current = null;
+    }
+  }, [cells, present, light]);
+  // the list or the band goes: release its claim
+  useEffect(() => {
+    const claim = held;
+    return () => {
+      if (claim.current) {
+        light?.release(claim.current.token);
+        claim.current = null;
+      }
+    };
+  }, [light]);
+  const take = (key: string) => {
+    if (!light) {
+      return;
+    }
+    held.current = { key, token: light.claim(rows.find((r) => r.key === key)?.cells ?? []) };
+    setActive(key);
+  };
+  const drop = (key: string) => {
+    if (held.current?.key !== key) {
+      return;
+    }
+    light?.release(held.current.token);
+    held.current = null;
+    setActive(null);
+  };
   return (key) => ({
-    onPointerEnter: () => setActive(key),
-    onPointerLeave: () => setActive((k) => (k === key ? null : k)),
-    onFocus: () => setActive(key),
-    onBlur: () => setActive((k) => (k === key ? null : k)),
+    onPointerEnter: () => take(key),
+    onPointerLeave: () => drop(key),
+    onFocus: () => take(key),
+    onBlur: () => drop(key),
   });
 }

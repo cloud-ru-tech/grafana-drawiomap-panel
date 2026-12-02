@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { css, cx } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { IconButton, useStyles2 } from '@grafana/ui';
-import { useRowHighlight } from './rowHighlight';
+import { type RowLight, useRowHighlight } from './rowHighlight';
 import type { WarningItem } from '../stage/warningCells';
 
 /** A warning text: the first line is the short line, the lines after it are the details. */
@@ -74,38 +74,40 @@ const getStyles = (theme: GrafanaTheme2) => ({
  * The pinned list of the warning badge: one short line for each warning. A line with details is a disclosure button:
  * it opens the details below it (for a failed query: each query with its expression, and the error text).
  *
- * A warning about cells lights them on the map while the pointer is on its row or its row has the focus (`onHighlight`
- * with the cells; null when the pointer or the focus goes, and when the list closes). A row with no details is then a
- * tab stop. A panel-level warning lights nothing.
+ * A warning about cells lights them on the map while the pointer is on its row or its row has the focus (`light`, see
+ * `useRowHighlight`). A row with no details is then a tab stop. A panel-level warning lights nothing. The key of a
+ * warning, not its text, keeps its row across a refresh: the text has counts.
  */
 export function WarningList({
   warnings,
   headingId,
   onClose,
-  onHighlight,
+  light,
 }: {
   warnings: readonly WarningItem[];
   /** The id of the heading: the dialog that holds the list takes its name from it. */
   headingId?: string;
   onClose: () => void;
-  onHighlight?: (cells: readonly string[] | null) => void;
+  /** The warning light of the rows: a row with cells lights them on the map. */
+  light?: RowLight;
 }) {
   const styles = useStyles2(getStyles);
-  const rows = warnings.map(({ text, cells }, i) => {
+  // the key of each warning; an index among the warnings with the same key for a repeat
+  const seen = new Map<string, number>();
+  const rows = warnings.map(({ key: base, text, cells }) => {
     const { summary, details } = splitWarning(text);
-    // the short line as the key, so a warning that moves keeps its element (and its focus); the index for a repeat
-    const key =
-      warnings.findIndex((w) => splitWarning(w.text).summary === summary) === i ? summary : `${summary}\n${i}`;
-    return { key, summary, details, cells };
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return { key: n ? `${base}\n${n}` : base, summary, details, cells };
   });
-  const handlers = useRowHighlight(rows, onHighlight);
-  // the open warnings by their short line: a refresh that adds or removes a warning keeps each one open or closed
+  const handlers = useRowHighlight(rows, light);
+  // the open warnings by their key: a refresh that adds or removes a warning keeps each one open or closed
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (summary: string) =>
+  const toggle = (key: string) =>
     setOpen((s) => {
       const next = new Set(s);
-      if (!next.delete(summary)) {
-        next.add(summary);
+      if (!next.delete(key)) {
+        next.add(key);
       }
       return next;
     });
@@ -132,10 +134,10 @@ export function WarningList({
               </li>
             );
           }
-          const shown = open.has(summary);
+          const shown = open.has(key);
           return (
             <li key={key} {...row}>
-              <button type="button" className={styles.toggle} aria-expanded={shown} onClick={() => toggle(summary)}>
+              <button type="button" className={styles.toggle} aria-expanded={shown} onClick={() => toggle(key)}>
                 <span className={styles.marker} aria-hidden="true">
                   {shown ? '▾' : '▸'}
                 </span>

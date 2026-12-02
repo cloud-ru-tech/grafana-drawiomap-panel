@@ -38,7 +38,7 @@ import { DEFER_ABOVE, useStage } from '../stage/useStage';
 import { useStageLayout } from '../stage/useStageLayout';
 import { useStagePaint } from '../stage/useStagePaint';
 import { useBoundDiagram } from '../stage/useBoundDiagram';
-import { groupReport, reportGroupLine } from '../stage/reportView';
+import { groupKey, groupReport, reportGroupLine } from '../stage/reportView';
 import {
   describeQueries,
   failedLabels,
@@ -65,8 +65,9 @@ import { Legend } from '../legend/Legend';
 import { buildLegendV4 } from '../legend/model';
 import { highlightCells, LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';
 import { bindSymbolLegend } from '../legend/symbolRows';
-import { failureCells, groupCells, inIndex, panelWarning, type WarningItem } from '../stage/warningCells';
+import { failureCells, failureKey, groupCells, inIndex, panelWarning, type WarningItem } from '../stage/warningCells';
 import { createHighlightStore } from '../legend/highlightStore';
+import { rowLight } from './rowHighlight';
 import { currentAddress, subscribe } from '../editor/popup/popupBus';
 import { LazyBindingsPopup } from './LazyBindingsPopup';
 
@@ -349,14 +350,19 @@ function DrawioMapPanelView(props: ViewProps) {
     );
     // each warning with the cells that it is about: its row in the warning list lights them on the map
     const warnings: WarningItem[] = [
-      ...failures.map((f) => ({ text: failureText(f), cells: inIndex(failureCells(f, bound.uses), stage.index) })),
+      ...failures.map((f) => ({
+        key: failureKey(f),
+        text: failureText(f),
+        cells: inIndex(failureCells(f, bound.uses), stage.index),
+      })),
       ...groupReport(rest, validated.parsed.config).map((group) => ({
+        key: groupKey(group),
         text: reportGroupLine(group, true),
         cells: inIndex(groupCells(group, bound.uses), stage.index),
       })),
     ];
     if (legacyRules) {
-      warnings.unshift(panelWarning(legacyRulesWarning(legacyRules)));
+      warnings.unshift(panelWarning(legacyRulesWarning(legacyRules), 'legacy-rules'));
     }
     return {
       patches: patches as Map<string, CellPatch>,
@@ -421,11 +427,8 @@ function DrawioMapPanelView(props: ViewProps) {
   // symbol). They are not state: a hover writes the store, and only the highlight effect below reads it, so a hover
   // does not render the view.
   const [highlight] = useState(createHighlightStore);
-  // the warning list and the status band light their cells each for its own: one does not clear the other
-  const [lightWarning] = useState(() => ({
-    list: (cells: readonly string[] | null) => highlight.setWarning('list', cells),
-    band: (cells: readonly string[] | null) => highlight.setWarning('band', cells),
-  }));
+  // the warning list and the status band: the last pointer enter or focus on a row of either one has the light
+  const [lightWarning] = useState(() => ({ list: rowLight(highlight, 'list'), band: rowLight(highlight, 'band') }));
   const legendRef = useRef<HTMLElement>(null);
   // The last data timestamp shares the bottom row with the legend: it reads the box of the legend at its corner.
   const [legendBox, setLegendBox] = useState<Box | null>(null);
@@ -482,7 +485,7 @@ function DrawioMapPanelView(props: ViewProps) {
         frame = undefined;
         const { legend, rows, warning } = highlight.get();
         // a warning row or a band row (the pointer is on the list or the band, not on the map): every other cell dims
-        if (warning) {
+        if (warning?.cells.length) {
           highlightCells(root, stage.index, [...stage.index.keys()], [...warning.cells]);
         } else if (rows) {
           highlightCells(root, stage.index, rows.members, rows.hits);
@@ -604,7 +607,7 @@ function DrawioMapPanelView(props: ViewProps) {
     );
   }
 
-  const warnings = [...stage.warnings.map(panelWarning), ...result.warnings];
+  const warnings = [...stage.warnings.map((w) => panelWarning(w)), ...result.warnings];
   const rowHeight = Math.max(cornerRowHeight(panZoom.zoomed || editing, warnings.length), cornerRow);
   const corners = legendCorners(band.height, rowHeight, width);
   // a saved corner that this version does not know
@@ -648,7 +651,7 @@ function DrawioMapPanelView(props: ViewProps) {
         expanded={bandExpanded}
         onToggle={() => setBandExpanded((v) => !v)}
         staleColor={staleColor}
-        onHighlight={lightWarning.band}
+        light={lightWarning.band}
       />
       <div
         ref={attachStage}
@@ -684,7 +687,7 @@ function DrawioMapPanelView(props: ViewProps) {
         editing={editing}
         width={width}
         warnings={warnings}
-        onHighlight={lightWarning.list}
+        light={lightWarning.list}
         onReset={resetView}
         onRowHeight={setCornerRow}
         fitRows={canFit ? fitRows : 0}

@@ -6,7 +6,7 @@ import { STATUS_SEVERITY, type StatusView } from '../binding/status';
 import { LOADING_DATA, NO_DATA_TEXT, QUERY_FAILED } from '../binding/statusV4';
 import { STALE_MARKER, statusColor } from '../binding/color';
 import type { PatchMap } from '../types';
-import { useRowHighlight } from './rowHighlight';
+import { type RowLight, useRowHighlight } from './rowHighlight';
 
 /** Height of one band row in px. The panel computes the band height from it before it renders. */
 export const BAND_ROW = 20;
@@ -51,6 +51,8 @@ const marker = (state: StatusView['state']) => (state === 'stale' ? STALE_MARKER
 
 /** One row of the v4 band (spec 3.4). `text` is the full row text. */
 export interface BandRowV4 {
+  /** The identity of the cause across a refresh: its severity, label and query, not its count. */
+  key: string;
   text: string;
   refId: string;
   count: number;
@@ -98,6 +100,7 @@ export function bandRowsV4(patches: PatchMap, failedLabel?: (refId: string) => s
   return [...groups.values()]
     .sort((a, b) => STATUS_SEVERITY[a.severity] - STATUS_SEVERITY[b.severity] || b.cellIds.size - a.cellIds.size)
     .map(({ label, refId, severity, cellIds }) => ({
+      key: JSON.stringify([severity, label, refId]),
       text: `${label} · ${refId}: ${cells(cellIds.size)}`,
       refId,
       count: cellIds.size,
@@ -175,15 +178,12 @@ interface Props {
   /** The resolved **Stale colour** of the panel; the palette orange when absent. */
   staleColor?: string;
   /** A row under the pointer or with the focus: its cells, or null. */
-  onHighlight?: (cells: readonly string[] | null) => void;
+  light?: RowLight;
 }
-
-/** The key of a band row: its severity and its text (the text names the query). */
-const bandKey = (r: BandRowV4) => `${r.severity}\n${r.text}`;
 
 /** One row per band row of `bandRowsV4`: the marker in the theme colour of its severity and the row text. */
 export const StatusBand = React.forwardRef<HTMLElement, Props>(function StatusBand(
-  { rowsV4, layout, expanded, onToggle, staleColor, onHighlight },
+  { rowsV4, layout, expanded, onToggle, staleColor, light },
   ref
 ) {
   const styles = useStyles2(getStyles);
@@ -192,8 +192,8 @@ export const StatusBand = React.forwardRef<HTMLElement, Props>(function StatusBa
   // the shown causes: the band that goes (no cause left, or a new diagram) has no row left, so its light clears
   const causes = shown ? rowsV4.slice(0, layout.causes) : [];
   const handlers = useRowHighlight(
-    causes.map((r) => ({ key: bandKey(r), cells: r.cellIds })),
-    onHighlight
+    causes.map((r) => ({ key: r.key, cells: r.cellIds })),
+    light
   );
   if (!layout.height) {
     return null;
@@ -210,14 +210,14 @@ export const StatusBand = React.forwardRef<HTMLElement, Props>(function StatusBa
       <ul className={styles.list}>
         {causes.map((r) => (
           <li
-            key={bandKey(r)}
-            className={cx(styles.row, onHighlight && styles.lit, 'dmap-status-summary')}
+            key={r.key}
+            className={cx(styles.row, light && styles.lit, 'dmap-status-summary')}
             title={r.text}
             data-dmap-state={r.severity}
             data-dmap-count={r.count}
             // a tab stop: the focus lights the cells of the row, as a hover does
-            tabIndex={onHighlight ? 0 : undefined}
-            {...handlers(bandKey(r))}
+            tabIndex={light ? 0 : undefined}
+            {...handlers(r.key)}
           >
             <span className={styles.state} style={{ color: statusColor({ state: r.severity }, theme, staleColor) }}>
               {marker(r.severity)}

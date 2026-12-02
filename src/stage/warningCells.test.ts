@@ -61,7 +61,11 @@ describe('the cells of a warning', () => {
     ] as ReportEntry[]) {
       expect(groupCells(group(entry), uses), entry.kind).toEqual([]);
     }
-    expect(panelWarning('The panel ignores 1 rule')).toEqual({ text: 'The panel ignores 1 rule', cells: [] });
+    expect(panelWarning('The panel ignores 1 rule', 'legacy-rules')).toEqual({
+      key: JSON.stringify(['panel', 'legacy-rules']),
+      text: 'The panel ignores 1 rule',
+      cells: [],
+    });
   });
 
   it('keeps only the cells of the diagram, each one time', () => {

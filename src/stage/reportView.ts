@@ -154,6 +154,15 @@ export function groupReport(entries: readonly ReportEntry[], config?: ConfigV4 |
   return [...groups.values()].sort((a, b) => priority(a) - priority(b));
 }
 
+/**
+ * A key of a group that stays the same across a refresh: the kind, the class and the cause of its first entry, not
+ * its cells (their count is in the line of the group). Two groups can share it: give each one an index then.
+ */
+export function groupKey(group: ReportGroup): string {
+  const first = group.entries[0];
+  return JSON.stringify([first.kind, group.cls ?? null, causeOf(first)]);
+}
+
 function causeOf(entry: ReportEntry): unknown {
   switch (entry.kind) {
     case 'unmeasured-link':
