@@ -1,11 +1,21 @@
-import React, { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { css, cx } from '@emotion/css';
-import type { GrafanaTheme2 } from '@grafana/data';
+import { colorManipulator, type GrafanaTheme2 } from '@grafana/data';
 import { Button, IconButton, useStyles2, useTheme2 } from '@grafana/ui';
 import { SandboxPortal } from '../util/sandboxHost';
 import { inPortalControl, TooltipBox } from '../visuals/ChartHover';
 import { getTipStyles, useAnchoredTip } from './anchoredTip';
 import { splitWarning, WarningList } from './WarningList';
+import type { WarningItem } from '../stage/warningCells';
+import type { RowLight } from './rowHighlight';
 import { followTop } from '../util/followViewport';
 
 /** Heights in px of the items in the top-left row. */
@@ -45,7 +55,31 @@ const getPinnedStyles = (theme: GrafanaTheme2) => ({
     margin-top: ${theme.spacing(0.75)};
     color: ${theme.colors.text.secondary};
   `,
+  /*
+   * A row with cells has the pointer or the focus: the lit cells under the list show through. A halo in the colour of
+   * the list keeps the text readable on the diagram. The fade comes in a short time and goes at once.
+   */
+  faded: css`
+    background: ${colorManipulator.alpha(theme.components.tooltip.background, 0.2)};
+    box-shadow: none;
+    text-shadow:
+      0 0 2px ${theme.components.tooltip.background},
+      0 0 4px ${theme.components.tooltip.background},
+      0 0 6px ${theme.components.tooltip.background};
+    transition:
+      background-color 120ms ease-out,
+      box-shadow 120ms ease-out;
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  `,
 });
+
+const noSubscribe = () => () => {};
+const notLit = () => false;
+
+/** The class of the pinned list while a row with cells lights them (the list fades). */
+export const LIST_FADED = 'dmap-warning-list-faded';
 
 const styles = {
   // The top-left stack: the reset button and the warning badge in one row.
@@ -106,7 +140,10 @@ interface Props {
   editing: boolean;
   /** The panel width in px: a narrow panel (a phone in panel edit) gets the icon of the button only. */
   width: number;
-  warnings: string[];
+  /** The warnings of the badge, each with the cells that it is about. */
+  warnings: readonly WarningItem[];
+  /** The warning light of the rows of the pinned list: a row with cells lights them on the map. */
+  light?: RowLight;
   onReset: () => void;
   onEditBindings: () => void;
   /** The drawn height of the row in px, also when it wraps to more lines; 0 when there is no row or no layout. */
@@ -119,7 +156,19 @@ interface Props {
 
 /** The top-left row holds the reset button, the warning badge and, in panel edit, the "Edit bindings" button. */
 export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerControls(
-  { bandHeight, zoomed, editing, width, warnings, onReset, onEditBindings, onRowHeight, fitRows = 0, onFitHeight },
+  {
+    bandHeight,
+    zoomed,
+    editing,
+    width,
+    warnings,
+    light,
+    onReset,
+    onEditBindings,
+    onRowHeight,
+    fitRows = 0,
+    onFitHeight,
+  },
   ref
 ) {
   const theme = useTheme2();
@@ -131,6 +180,9 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
   // A click, a tap or Enter on the badge pins the list of the warnings, with their details on demand.
   const [pinned, setPinned] = useState<{ x: number; y: number; height: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // a row with cells lights them: the list fades so that the cells under it show; a row with no cells does not fade it
+  // (the light of the store, not of the last row event: a band row that takes the light ends the fade)
+  const faded = useSyncExternalStore(light?.subscribe ?? noSubscribe, light?.lit ?? notLit);
   const closeList = useCallback((focusBadge: boolean) => {
     setPinned(null);
     if (focusBadge) {
@@ -197,7 +249,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
       window.removeEventListener('resize', onResize);
     };
   }, [isPinned, closeList]);
-  const hasDetails = warnings.some((w) => splitWarning(w).details.length > 0);
+  const hasDetails = warnings.some((w) => splitWarning(w.text).details.length > 0);
   const badgeProps = {
     ...tipProps,
     role: 'button',
@@ -321,12 +373,17 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
             y={pinned.y}
             anchorHeight={pinned.height}
             live={false}
-            className={cx(tipStyles.tip, pinnedStyles.box)}
+            className={cx(tipStyles.tip, pinnedStyles.box, faded && [pinnedStyles.faded, LIST_FADED])}
             testId="dmap-warning-list"
             control
           >
             <div ref={listRef} role="dialog" aria-labelledby={`${tipId}-list`} tabIndex={-1}>
-              <WarningList warnings={warnings} headingId={`${tipId}-list`} onClose={() => closeList(true)} />
+              <WarningList
+                warnings={warnings}
+                headingId={`${tipId}-list`}
+                onClose={() => closeList(true)}
+                light={light}
+              />
             </div>
           </TooltipBox>
         </SandboxPortal>
@@ -344,7 +401,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
           >
             {warnings.map((warning, i) => (
               <div key={i} className={warningStyles.line}>
-                {splitWarning(warning).summary}
+                {splitWarning(warning.text).summary}
               </div>
             ))}
             {hasDetails ? (

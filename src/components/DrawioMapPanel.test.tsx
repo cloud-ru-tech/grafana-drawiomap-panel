@@ -27,6 +27,7 @@ import type { Options } from '../types';
 import type { ConfigV4 } from '../model/v4';
 import { demoConfigV4 } from '../fixtures/demo-config';
 import { openedPanelKey } from '../stage/testScene';
+import { LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';
 
 /** Count the binds, patch applications and view renders of the panel. */
 const work = vi.hoisted(() => ({ applied: [] as unknown[], binds: 0, viewRenders: 0, panelStage: 'dmap-stage' }));
@@ -1336,6 +1337,81 @@ describe('DrawioMapPanel live zoom', () => {
   });
 });
 
+describe('DrawioMapPanel warning and band highlight', () => {
+  const stageSvg = (container: HTMLElement) => container.querySelector('[data-testid="dmap-stage"] svg')!;
+  const isHit = (container: HTMLElement, id: string) =>
+    container.querySelector(`[data-cell-id="${id}"]`)!.classList.contains(LEGEND_HIT);
+  const isDimmed = (container: HTMLElement, id: string) => {
+    const g = container.querySelector(`[data-cell-id="${id}"]`)!;
+    return g.classList.contains(LEGEND_MEMBER) && !g.classList.contains(LEGEND_HIT);
+  };
+  const active = (container: HTMLElement) => stageSvg(container).classList.contains(LEGEND_ACTIVE);
+
+  it('a warning row lights its cells and dims the others; leave, blur and close clear; a panel-level row lights nothing', async () => {
+    // node-up matches on an attribute that no cell has: one warning about the node-up cells; the old rules: panel-level
+    const config = withClass('node-up', { match: { absent: 'job' } });
+    const { container } = render(
+      <DrawioMapPanel {...props({ options: { ...options, config, rules: [{ name: 'old' }] } as Options })} />
+    );
+    fireEvent.click(await screen.findByTestId('dmap-warning-badge'));
+    const rows = await screen.findAllByTestId('dmap-warning-item');
+    const cellRow = rows.find((r) => r.textContent!.includes('no attribute `absent`'))!;
+    const panelRow = rows.find((r) => r.textContent!.includes('rule of version 1'))!;
+    expect(Number(cellRow.getAttribute('data-dmap-cells'))).toBeGreaterThan(0);
+    expect(cellRow.getAttribute('tabindex')).toBe('0');
+    expect(panelRow.hasAttribute('data-dmap-cells')).toBe(false);
+    expect(panelRow.hasAttribute('tabindex')).toBe(false);
+
+    fireEvent.pointerEnter(cellRow);
+    await waitFor(() => expect(active(container)).toBe(true));
+    expect(isHit(container, 'pg-node~isp-a')).toBe(true);
+    expect(isHit(container, 'pg-node~net-a')).toBe(true);
+    // not a node-up cell: it dims, also with no legend entry under the pointer
+    expect(isDimmed(container, 'pg-node~rtr-a')).toBe(true);
+    fireEvent.pointerLeave(cellRow);
+    await waitFor(() => expect(active(container)).toBe(false));
+
+    // a panel-level row lights and dims nothing
+    fireEvent.pointerEnter(panelRow);
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    expect(active(container)).toBe(false);
+    expect(container.querySelector(`.${LEGEND_MEMBER}`)).toBeNull();
+
+    // the keyboard: the focus on the row lights, the blur clears
+    fireEvent.focus(cellRow);
+    await waitFor(() => expect(active(container)).toBe(true));
+    fireEvent.blur(cellRow);
+    await waitFor(() => expect(active(container)).toBe(false));
+
+    // the list closes while a row is lit: the highlight goes with it
+    fireEvent.pointerEnter(cellRow);
+    await waitFor(() => expect(active(container)).toBe(true));
+    fireEvent.click(screen.getByTestId('dmap-warning-close'));
+    await waitFor(() => expect(screen.queryByTestId('dmap-warning-list')).toBeNull());
+    await waitFor(() => expect(active(container)).toBe(false));
+  });
+
+  it('a status band row lights the cells of its row on hover and focus', async () => {
+    const { container } = render(<DrawioMapPanel {...props()} />);
+    const row = await waitFor(() => {
+      const found = container.querySelector<HTMLElement>('[data-testid="dmap-status-band"] .dmap-status-summary');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(row.getAttribute('tabindex')).toBe('0');
+    fireEvent.pointerEnter(row);
+    await waitFor(() => expect(active(container)).toBe(true));
+    const hits = Array.from(container.querySelectorAll(`[data-cell-id].${LEGEND_HIT}`));
+    expect(hits.length).toBeGreaterThanOrEqual(Number(row.getAttribute('data-dmap-count')));
+    fireEvent.pointerLeave(row);
+    await waitFor(() => expect(active(container)).toBe(false));
+    fireEvent.focus(row);
+    await waitFor(() => expect(active(container)).toBe(true));
+    fireEvent.blur(row);
+    await waitFor(() => expect(active(container)).toBe(false));
+  });
+});
+
 describe('DrawioMapPanel status band', () => {
   /**
    * `count` cells of the class `dev`, each with its own key. reasons[i] gives cell i a series of `q` with the value 0,
@@ -1372,6 +1448,26 @@ describe('DrawioMapPanel status band', () => {
   }
   const band = () => screen.queryByTestId('dmap-status-band');
   const rows = () => Array.from(band()?.querySelectorAll('.dmap-status-summary') ?? []);
+
+  it('a focused band row whose cells change at a refresh (same text, same count) lights the new cells', async () => {
+    const hit = (container: HTMLElement, id: string) =>
+      container.querySelector(`[data-cell-id="${id}"]`)!.classList.contains(LEGEND_HIT);
+    // c1 is down, c0 has no data; then c0 is down and c1 has no data: the row "No data · q: 1 cell" stays
+    const { container, rerender } = render(<DrawioMapPanel {...statusPanel(2, { 1: 'Off' })} />);
+    const noData = () => rows().find((r) => r.textContent!.includes('No data')) as HTMLElement;
+    await waitFor(() => expect(noData()).toBeDefined());
+    act(() => noData().focus());
+    await waitFor(() => expect(hit(container, 'c0')).toBe(true));
+    expect(hit(container, 'c1')).toBe(false);
+    rerender(<DrawioMapPanel {...statusPanel(2, { 0: 'Off' })} />);
+    await waitFor(() => expect(hit(container, 'c1')).toBe(true));
+    expect(hit(container, 'c0')).toBe(false);
+    expect(document.activeElement).toBe(noData());
+    // the no-data row goes, the "Off" row stays: the light goes
+    rerender(<DrawioMapPanel {...statusPanel(2, { 0: 'Off', 1: 'Off' })} />);
+    await waitFor(() => expect(container.querySelector(`.${LEGEND_HIT}`)).toBeNull());
+    expect(rows()).toHaveLength(1);
+  });
 
   it('before the first result of a panel that Draw before data opened: grey cells, no band and no warning', async () => {
     const key = openedPanelKey();

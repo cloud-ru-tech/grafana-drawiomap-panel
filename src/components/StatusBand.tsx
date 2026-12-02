@@ -1,11 +1,12 @@
 import React from 'react';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { useStyles2, useTheme2 } from '@grafana/ui';
 import { STATUS_SEVERITY, type StatusView } from '../binding/status';
 import { LOADING_DATA, NO_DATA_TEXT, QUERY_FAILED } from '../binding/statusV4';
 import { STALE_MARKER, statusColor } from '../binding/color';
 import type { PatchMap } from '../types';
+import { type RowLight, useRowHighlight } from './rowHighlight';
 
 /** Height of one band row in px. The panel computes the band height from it before it renders. */
 export const BAND_ROW = 20;
@@ -50,10 +51,14 @@ const marker = (state: StatusView['state']) => (state === 'stale' ? STALE_MARKER
 
 /** One row of the v4 band (spec 3.4). `text` is the full row text. */
 export interface BandRowV4 {
+  /** The identity of the cause across a refresh: its severity, label and query, not its count. */
+  key: string;
   text: string;
   refId: string;
   count: number;
   severity: StatusView['state'];
+  /** the cells of the row: a hover or the focus on the row lights them on the map */
+  cellIds: string[];
 }
 
 /** The text of a band row for stale cells. A stale value is never shown as fresh (A10). */
@@ -95,10 +100,12 @@ export function bandRowsV4(patches: PatchMap, failedLabel?: (refId: string) => s
   return [...groups.values()]
     .sort((a, b) => STATUS_SEVERITY[a.severity] - STATUS_SEVERITY[b.severity] || b.cellIds.size - a.cellIds.size)
     .map(({ label, refId, severity, cellIds }) => ({
+      key: JSON.stringify([severity, label, refId]),
       text: `${label} · ${refId}: ${cells(cellIds.size)}`,
       refId,
       count: cellIds.size,
       severity,
+      cellIds: [...cellIds],
     }));
 }
 
@@ -123,6 +130,18 @@ const getStyles = (theme: GrafanaTheme2) => ({
     gap: ${theme.spacing(1)};
     height: ${BAND_ROW}px;
     white-space: nowrap;
+  `,
+  /* a row that lights its cells on the map */
+  lit: css`
+    border-radius: ${theme.shape.radius.default};
+    &:hover,
+    &:focus-visible {
+      background: ${theme.colors.action.hover};
+    }
+    &:focus-visible {
+      outline: 2px solid ${theme.colors.primary.main};
+      outline-offset: -2px;
+    }
   `,
   state: css`
     flex: none;
@@ -158,15 +177,24 @@ interface Props {
   onToggle: () => void;
   /** The resolved **Stale colour** of the panel; the palette orange when absent. */
   staleColor?: string;
+  /** A row under the pointer or with the focus: its cells, or null. */
+  light?: RowLight;
 }
 
 /** One row per band row of `bandRowsV4`: the marker in the theme colour of its severity and the row text. */
 export const StatusBand = React.forwardRef<HTMLElement, Props>(function StatusBand(
-  { rowsV4, layout, expanded, onToggle, staleColor },
+  { rowsV4, layout, expanded, onToggle, staleColor, light },
   ref
 ) {
   const styles = useStyles2(getStyles);
   const theme = useTheme2();
+  const shown = layout.height > 0;
+  // the shown causes: the band that goes (no cause left, or a new diagram) has no row left, so its light clears
+  const causes = shown ? rowsV4.slice(0, layout.causes) : [];
+  const handlers = useRowHighlight(
+    causes.map((r) => ({ key: r.key, cells: r.cellIds })),
+    light
+  );
   if (!layout.height) {
     return null;
   }
@@ -180,13 +208,16 @@ export const StatusBand = React.forwardRef<HTMLElement, Props>(function StatusBa
       data-testid="dmap-status-band"
     >
       <ul className={styles.list}>
-        {rowsV4.slice(0, layout.causes).map((r) => (
+        {causes.map((r) => (
           <li
-            key={`${r.severity}\n${r.text}`}
-            className={`${styles.row} dmap-status-summary`}
+            key={r.key}
+            className={cx(styles.row, light && styles.lit, 'dmap-status-summary')}
             title={r.text}
             data-dmap-state={r.severity}
             data-dmap-count={r.count}
+            // a tab stop: the focus lights the cells of the row, as a hover does
+            tabIndex={light ? 0 : undefined}
+            {...handlers(r.key)}
           >
             <span className={styles.state} style={{ color: statusColor({ state: r.severity }, theme, staleColor) }}>
               {marker(r.severity)}
