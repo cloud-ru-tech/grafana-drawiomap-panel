@@ -20,6 +20,26 @@ async function demoCopy(request: APIRequestContext, uid: string, options: Record
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
+/** The box of `locator` when it is the same in two frames one after the other. */
+const stableBox = (locator: Locator) =>
+  locator.evaluate(
+    (el) =>
+      new Promise<{ x: number; y: number; width: number; height: number }>((resolve) => {
+        let last = '';
+        const step = () => {
+          const r = el.getBoundingClientRect();
+          const key = `${r.x}|${r.y}|${r.width}|${r.height}`;
+          if (key === last) {
+            resolve({ x: r.x, y: r.y, width: r.width, height: r.height });
+            return;
+          }
+          last = key;
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      })
+  );
+
 const openLegend = async (legend: Locator) => {
   const handle = legend.getByRole('button', { name: 'Legend' });
   await handle.click();
@@ -214,6 +234,10 @@ test('hovering a legend row of the diagram highlights the nodes of that symbol',
   const panel = page.getByTestId('dmap-panel').first();
   const row = panel.locator('g[data-cell-id="pg-legendSwatch~symbol:proxy"]');
   await row.scrollIntoViewIfNeeded();
+  // the first data is in: the status band that it brings fits the diagram again, which moves the row under a still
+  // pointer; then the row is in the same place in two frames
+  await expect(panel.getByTestId('dmap-last-data')).toBeVisible();
+  await stableBox(row);
   await row.hover({ force: true });
   await expect(panel.locator('svg.dmap-legend-active')).toHaveCount(1);
   const hits = panel.locator('g.dmap-legend-hit[data-cell-id^="pg-node~"]');
@@ -242,7 +266,9 @@ test('the legend stays in its corner when the diagram zooms and the stage scroll
     const panel = page.getByTestId('dmap-panel');
     const legend = panel.getByTestId('dmap-legend');
     await expect(legend).toBeVisible();
-    const before = await box(legend);
+    // the first data is in (it brings the status band and the timestamp), and the legend box is the same in two frames
+    await expect(panel.getByTestId('dmap-last-data')).toBeVisible();
+    const before = await stableBox(legend);
     const stage = panel.getByTestId('dmap-stage');
     await stage.evaluate((el) => {
       el.scrollTop = el.scrollHeight;
