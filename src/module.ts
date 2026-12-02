@@ -8,14 +8,21 @@ import {
 import { DrawioMapPanel } from './components/DrawioMapPanel';
 import { ConfigYamlEditor, DiagramEditor, IconRadioEditor, WidthTiersEditor } from './options/lazyEditors';
 import { autoSpeed } from './binding/linkWidth';
+import { drawBeforeData } from './stage/drawBeforeData';
 import { DEFAULT_OPTIONS, type HoverKind, migrateOptions, Options } from './types';
 
 export const plugin = new PanelPlugin<Options>(DrawioMapPanel)
-  // a panel saved with an earlier Hover focus (a boolean, or the development value `shift`): the radio shows its mode
+  // a panel saved with an earlier Hover focus (a boolean, or the development value `shift`): the radio shows its mode.
+  // Scenes call one of the two callbacks for each panel when the plugin loads (the handler when the saved plugin
+  // version differs, else the check): both start "Draw before data" for the panel.
   .setMigrationHandler(
-    (panel) => migrateOptions(panel.options as Options),
+    (panel) => {
+      drawBeforeData(panel);
+      return migrateOptions(panel.options as Options);
+    },
     // also at the same plugin version: a boolean or the earlier `shift` mode pasted or provisioned with this version
     (panel) => {
+      drawBeforeData(panel);
       const focus = (panel.options as Options | undefined)?.hover?.focus;
       return typeof focus === 'boolean' || focus === 'shift';
     }

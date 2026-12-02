@@ -1,9 +1,10 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getPanelOptionsWithDefaults } from '@grafana/data';
 import type { Options } from './types';
 import { iconChoices, type IconChoices } from './options/IconRadioEditor';
+import { fakeDashboard, setSceneContext } from './stage/testScene';
 
 // @grafana/ui reads matchMedia (uPlot) and localStorage (logger) when it loads.
 vi.hoisted(() => {
@@ -181,5 +182,50 @@ describe('Compact icon options', () => {
     expect(screen.getByRole('radio', { name: 'Bottom right' })).toHaveProperty('checked', true);
     fireEvent.click(screen.getByRole('radio', { name: 'Top left' }));
     expect(onChange).toHaveBeenCalledWith('top-left');
+  });
+});
+
+describe('Draw before data trigger', () => {
+  const legacy = { hover: { kinds: ['link'], focus: true } };
+  const current = { hover: { kinds: ['link'], focus: 'on' } };
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.advanceTimersByTime(2000);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+    delete (window as { __grafanaSceneContext?: unknown }).__grafanaSceneContext;
+  });
+
+  it('opens the gate from both migration callbacks, which return the same values as before', () => {
+    // the check: scenes call it when the saved plugin version is the current one
+    for (const [options, migrate] of [
+      [legacy, true],
+      [current, false],
+    ] as const) {
+      const { root, panel, transformer } = fakeDashboard(structuredClone(options));
+      setSceneContext(root);
+      expect(plugin.shouldMigrate!({ options: panel.state.options } as never)).toBe(migrate);
+      expect(panel.renders).toBe(1);
+      expect(transformer.isDataReadyToDisplay()).toBe(true);
+    }
+    // the handler: scenes call it, and not the check, when the saved plugin version differs
+    const { root, panel } = fakeDashboard(structuredClone(current));
+    setSceneContext(root);
+    expect(plugin.onPanelMigration!({ options: panel.state.options } as never)).toBe(panel.state.options);
+    expect(panel.renders).toBe(1);
+  });
+
+  it('keeps the return values when the scene read throws', () => {
+    Object.defineProperty(window, '__grafanaSceneContext', {
+      configurable: true,
+      get() {
+        throw new Error('scene');
+      },
+    });
+    expect(plugin.shouldMigrate!({ options: structuredClone(legacy) } as never)).toBe(true);
+    expect(plugin.shouldMigrate!({ options: structuredClone(current) } as never)).toBe(false);
+    expect(plugin.onPanelMigration!({ options: structuredClone(legacy) } as never)).toEqual(current);
   });
 });

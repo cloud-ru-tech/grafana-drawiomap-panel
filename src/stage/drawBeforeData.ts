@@ -1,0 +1,155 @@
+import pluginJson from '../plugin.json';
+import { isNode, sceneRoot, type SceneNode, walkScene } from './hostScene';
+
+/*
+ * Draw before data (the panel option `drawBeforeData`, on when not set).
+ *
+ * Grafana scenes mount the component of a panel only when the data provider of the panel returns true from
+ * `isDataReadyToDisplay()`. The query runner returns true from its first result that is not Loading, so before that
+ * the panel area is empty. To draw the diagram before the first result, this module finds the scene panels of this
+ * plugin in the dashboard scene (`hostScene.ts`, not a public API) and gives the outer data provider of each panel
+ * its own `isDataReadyToDisplay` that returns true. Then it makes the panel render again. The panel then gets
+ * the empty data of scenes (state Done, no series, no request) until the first result.
+ *
+ * Rules that keep today's behaviour when the host is different:
+ * - It changes only the provider object of our own panel: no prototype, no shared provider, no query, no state. The
+ *   runner flag `_hasFetchedData` stays as it is: the runner uses it to start a query when the panel width is known,
+ *   and the dashboard counts a change to it as a change to save.
+ * - It checks the shape of each object first, and it catches every error. Any other shape: it does nothing.
+ *
+ * Grafana gives a panel plugin no hook that gets its scene panel. The callbacks of `setMigrationHandler` run for each
+ * panel when the plugin loads, before the gate opens: `module.ts` calls `drawBeforeData` from them. When the plugin
+ * module is in the cache, the scene panel activates before the dashboard scene (React activates the children first):
+ * the global then is not set, or it is still the scene of the previous dashboard. So the panel waits, and the scan
+ * runs again on a timer, about 1 s at most.
+ */
+
+interface ScenePanel extends SceneNode {
+  forceRender: () => void;
+}
+
+interface DataProvider extends SceneNode {
+  isDataReadyToDisplay: () => boolean;
+}
+
+/** The delays in ms before each timer scan: about 1 s in total. */
+const RETRY_MS = [0, 16, 48, 96, 160, 240, 400];
+
+const openGate = () => true;
+
+/** The providers that this module changed. */
+const patched = new WeakSet<object>();
+/** The panels that wait for the scene: the options object of the panel model, the root at the first call, the scans. */
+const waiting = new Map<object, { root: SceneNode | undefined; scans: number }>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const isOff = (options: unknown): boolean =>
+  (options as { drawBeforeData?: boolean } | undefined)?.drawBeforeData === false;
+
+/**
+ * Opens the readiness gate of the scene panels of this plugin, now or a bit later. `panel` is the panel model that
+ * the migration callbacks get. Its options object is the options object of its scene panel: that finds the panel.
+ * Does not throw.
+ */
+export function drawBeforeData(panel: unknown): void {
+  try {
+    const options = (panel as { options?: unknown } | null | undefined)?.options;
+    if (!options || typeof options !== 'object' || isOff(options)) {
+      return;
+    }
+    if (!waiting.has(options)) {
+      waiting.set(options, { root: sceneRoot(), scans: 0 });
+    }
+    scan(false);
+  } catch {
+    // today's behaviour
+  }
+}
+
+/**
+ * Opens the gate of each panel of this plugin in the scene. A waiting panel stops to wait when the scan finds it, when
+ * the scan finds a new root that does not hold it, or after the last timer scan.
+ */
+function scan(onTimer: boolean): void {
+  const root = sceneRoot();
+  const found = new Set<unknown>();
+  if (root) {
+    walkScene(root, (node) => {
+      if (node.state.pluginId !== pluginJson.id || typeof (node as ScenePanel).forceRender !== 'function') {
+        return;
+      }
+      found.add(node.state.options);
+      openPanel(node as ScenePanel);
+      // a scene panel holds no other panel
+      return 'skip';
+    });
+  }
+  for (const [options, wait] of waiting) {
+    wait.scans += onTimer ? 1 : 0;
+    const otherRoot = !!root && root !== wait.root;
+    if (found.has(options) || otherRoot || wait.scans >= RETRY_MS.length) {
+      waiting.delete(options);
+    }
+  }
+  if (waiting.size === 0) {
+    clearTimeout(timer);
+    timer = undefined;
+  } else if (timer === undefined) {
+    // the newest panel sets the delay
+    const scans = Math.min(...Array.from(waiting.values(), (wait) => wait.scans));
+    timer = setTimeout(onRetry, RETRY_MS[scans]);
+  }
+}
+
+function onRetry(): void {
+  timer = undefined;
+  try {
+    scan(true);
+  } catch {
+    waiting.clear();
+  }
+}
+
+/** Gives the outer provider of the panel an open gate and renders the panel again, when all checks pass. */
+function openPanel(panel: ScenePanel): void {
+  try {
+    if (isOff(panel.state.options)) {
+      return;
+    }
+    const provider = panel.state.$data;
+    if (!isOwnProvider(panel, provider) || patched.has(provider)) {
+      return;
+    }
+    // the gate is open: the panel shows its data
+    if (provider.isDataReadyToDisplay() || !Object.isExtensible(provider)) {
+      return;
+    }
+    Object.defineProperty(provider, 'isDataReadyToDisplay', { value: openGate, configurable: true, writable: true });
+    patched.add(provider);
+    panel.forceRender();
+  } catch {
+    // today's behaviour
+  }
+}
+
+/**
+ * True for a provider of a known kind that only this panel uses: a transformer (Grafana wraps the query runner of
+ * each dashboard panel in one) or a query runner. A provider that another panel shares, for example in the panel
+ * editor, has another shape.
+ */
+function isOwnProvider(panel: ScenePanel, provider: unknown): provider is DataProvider {
+  if (
+    !isNode(provider) ||
+    provider.parent !== panel ||
+    typeof (provider as DataProvider).isDataReadyToDisplay !== 'function' ||
+    Object.prototype.hasOwnProperty.call(provider, 'isDataReadyToDisplay') ||
+    typeof provider.subscribeToState !== 'function'
+  ) {
+    return false;
+  }
+  const source = provider.state.$data;
+  const transformer = Array.isArray(provider.state.transformations) && isNode(source) && source.parent === provider;
+  const runner =
+    Array.isArray(provider.state.queries) && typeof (provider as { runQueries?: unknown }).runQueries === 'function';
+  return transformer || runner;
+}
