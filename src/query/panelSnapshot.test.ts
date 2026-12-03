@@ -59,6 +59,8 @@ describe('panelSnapshot keeps the last good data while the panel loads', () => {
   });
 
   it('reports an error when the refresh fails, also when previous frames exist', () => {
+    // Grafana 12.3 and 12.4 still set only the deprecated `error` for a thrown request error
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     const failed = data(LoadingState.Error, [frame()], { error: { message: 'secret' } });
     expect(panelSnapshot(failed, 'D', at(5))).toEqual({ state: 'error', message: 'Panel query failed.' });
   });

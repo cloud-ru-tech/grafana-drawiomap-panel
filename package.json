@@ -103,6 +103,9 @@
       "eslint": "$eslint"
     },
     "immutable": "^5.1.8",
-    "js-cookie": "^3.0.7"
+    "js-cookie": "^3.0.7",
+    "dompurify": "$dompurify",
+    "moment": "^2.31.0",
+    "uuid": "^11.1.1"
   }
 }
