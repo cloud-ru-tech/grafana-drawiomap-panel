@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.9.0 (Unreleased)
+## 1.9.0
 
 - Added the option **Draw before data** (View group, on by default). Grafana keeps the panel body empty until the first query result arrives. With the option on, the panel draws the diagram while the first query runs: bound cells show in the grey loading state, hover cards show **Loading data**, and a status binding with `missing: down` stays grey, not red, until a real result arrives. Then the cells take their data colours. Turn it off for a panel in the **View** group, or with `"drawBeforeData": false`. See [Draw before data](docs/guide/zoom.md#draw-before-data).
   - The option is best-effort. It uses internal Grafana dashboard scene objects, not a public Grafana API. When a Grafana version changes them, or the frontend sandbox blocks access to them, the panel does nothing and Grafana loads the panel as before (empty until the first result). A fast query can also return before the early draw runs.
