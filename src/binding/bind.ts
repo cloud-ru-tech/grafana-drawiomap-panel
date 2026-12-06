@@ -34,7 +34,7 @@ import { halfState } from './engine';
 import { freshnessMs, staleCheck } from './freshness';
 import { linkFeeds } from './linkFeeds';
 import { createRegexCache, parseMatchBlock, resolveBlock, type ParseResult, type ResolvedMatcher } from './matcher';
-import type { ReportEntry, UsePath } from './report';
+import { Report, type CellsFree, type ReportEntry, type UsePath } from './report';
 import type { StaleAge, Status, StatusProblemKind } from './status';
 import { NO_DATA_TEXT, statusOfUse } from './statusEval';
 import { directionHistory, shownField } from './rowData';
@@ -102,56 +102,6 @@ const staleOf = (status: Status, stale: StaleAge): Status => ({
   kind: 'stale',
   stale,
 });
-
-type CellsEntry = Extract<ReportEntry, { cellIds: string[] }>;
-type CellsFree = CellsEntry extends infer E ? (E extends CellsEntry ? Omit<E, 'cellIds'> : never) : never;
-
-/** The report of one bind: each entry once, the cells of an entry merged in the order of the cells. */
-class Report {
-  readonly entries: ReportEntry[];
-  private readonly byKey = new Map<string, ReportEntry>();
-  /** the cells of each entry that has cells: the check for a repeat is O(1) */
-  private readonly cellsOf = new Map<ReportEntry, Set<string>>();
-
-  constructor(first: ReportEntry[]) {
-    this.entries = [...first];
-  }
-
-  once(entry: ReportEntry): void {
-    const key = JSON.stringify(entry);
-    if (!this.byKey.has(key)) {
-      this.byKey.set(key, entry);
-      this.entries.push(entry);
-    }
-  }
-
-  cell(entry: CellsFree, cellId: string): void {
-    const key = JSON.stringify(entry);
-    let found = this.byKey.get(key) as CellsEntry | undefined;
-    if (!found) {
-      found = { ...entry, cellIds: [] } as CellsEntry;
-      this.byKey.set(key, found);
-      this.entries.push(found);
-      this.cellsOf.set(found, new Set());
-    }
-    const seen = this.cellsOf.get(found)!;
-    if (!seen.has(cellId)) {
-      seen.add(cellId);
-      found.cellIds.push(cellId);
-    }
-  }
-
-  manySeries(cls: string, use: UsePath, id: string, count: number, refId?: string): void {
-    const key = JSON.stringify(['many-series', cls, use]);
-    let found = this.byKey.get(key) as Extract<ReportEntry, { kind: 'many-series' }> | undefined;
-    if (!found) {
-      found = { kind: 'many-series', cls, use, ...(refId ? { refId } : {}), cells: [] };
-      this.byKey.set(key, found);
-      this.entries.push(found);
-    }
-    found.cells.push({ id, count });
-  }
-}
 
 /** The series of one refId, read once per bind. */
 interface Query {
@@ -711,10 +661,7 @@ export function bind(input: BindInput): BindResult {
             }
           : undefined,
     });
-    for (const entry of linkCapacity.report) {
-      const { cellIds, ...rest } = entry as CellsEntry;
-      cellIds.forEach((id) => report.cell(rest as CellsFree, id));
-    }
+    linkCapacity.report.forEach((entry) => report.cells(entry));
     out.capacity.set(meta.id, { a2b: linkCapacity.a2b, b2a: linkCapacity.b2a });
   }
 

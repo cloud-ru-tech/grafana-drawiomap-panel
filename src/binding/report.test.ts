@@ -2,7 +2,7 @@ import type { Labels } from '@grafana/data';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { MatchBlock } from '../model/v4';
-import { REPORT_KINDS, type ReportEntry, type UsePath } from './report';
+import { Report, REPORT_KINDS, type ReportEntry, type UsePath } from './report';
 
 describe('S4 report contract', () => {
   it('lists each report kind in S4 order', () => {
@@ -188,5 +188,85 @@ describe('S4 report contract', () => {
 
   it('accepts one matcher or a list per cell attribute', () => {
     expectTypeOf<MatchBlock>().toEqualTypeOf<Record<string, string | string[]>>();
+  });
+});
+
+describe('the report collector of one bind', () => {
+  it('keeps the entries of the validation first, as they are', () => {
+    const schema: ReportEntry = { kind: 'schema', path: 'classes.a', message: 'bad' };
+    const report = new Report([schema, schema]);
+    report.once({ kind: 'class-no-cells', cls: 'a' });
+    expect(report.entries).toEqual([schema, schema, { kind: 'class-no-cells', cls: 'a' }]);
+  });
+
+  it('does not change the array that it starts from', () => {
+    const first: ReportEntry[] = [{ kind: 'yaml', line: 1, message: 'bad' }];
+    const report = new Report(first);
+    report.once({ kind: 'class-no-cells', cls: 'a' });
+    expect(first).toHaveLength(1);
+  });
+
+  it('adds an entry with no cells once, at its first place', () => {
+    const report = new Report();
+    report.once({ kind: 'unknown-ref', cls: 'a', path: 'classes.a.status', refId: 'A' });
+    report.once({ kind: 'class-no-cells', cls: 'b' });
+    report.once({ kind: 'unknown-ref', cls: 'a', path: 'classes.a.status', refId: 'A' });
+    report.once({ kind: 'unknown-ref', cls: 'a', path: 'classes.a.text', refId: 'A' });
+    expect(report.entries).toEqual([
+      { kind: 'unknown-ref', cls: 'a', path: 'classes.a.status', refId: 'A' },
+      { kind: 'class-no-cells', cls: 'b' },
+      { kind: 'unknown-ref', cls: 'a', path: 'classes.a.text', refId: 'A' },
+    ]);
+  });
+
+  it('merges the cells of the same entry in the order of the cells, each cell once', () => {
+    const report = new Report();
+    report.cell({ kind: 'no-series', cls: 'a', use: 'classes.a.status', refId: 'A' }, 'c2');
+    report.cell({ kind: 'missing-attr', cls: 'a', path: 'classes.a.status', attr: 'key' }, 'c3');
+    report.cell({ kind: 'no-series', cls: 'a', use: 'classes.a.status', refId: 'A' }, 'c1');
+    report.cell({ kind: 'no-series', cls: 'a', use: 'classes.a.status', refId: 'A' }, 'c2');
+    expect(report.entries).toEqual([
+      { kind: 'no-series', cls: 'a', use: 'classes.a.status', refId: 'A', cellIds: ['c2', 'c1'] },
+      { kind: 'missing-attr', cls: 'a', path: 'classes.a.status', attr: 'key', cellIds: ['c3'] },
+    ]);
+  });
+
+  it('keeps entries apart when one field differs', () => {
+    const report = new Report();
+    report.cell({ kind: 'missing-attr', cls: 'a', path: 'classes.a.status', attr: 'key' }, 'c1');
+    report.cell({ kind: 'missing-attr', cls: 'a', path: 'classes.a.status', attr: 'port' }, 'c1');
+    report.cell({ kind: 'missing-attr', cls: 'b', path: 'classes.a.status', attr: 'key' }, 'c1');
+    expect(report.entries.map((entry) => ('cellIds' in entry ? entry.cellIds : []))).toEqual([['c1'], ['c1'], ['c1']]);
+  });
+
+  it('merges the cells of an entry that another module made', () => {
+    const report = new Report();
+    report.cell({ kind: 'bad-cap', attr: 'cap', value: 'abc' }, 'l1');
+    report.cells({ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l2', 'l1'] });
+    report.cells({ kind: 'capacity-fallback', cls: 'lan', reason: 'no series', refId: 'speed', cellIds: ['l1'] });
+    expect(report.entries).toEqual([
+      { kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l1', 'l2'] },
+      { kind: 'capacity-fallback', cls: 'lan', reason: 'no series', refId: 'speed', cellIds: ['l1'] },
+    ]);
+  });
+
+  it('gives one many-series entry for a class and a use, with the count of each cell', () => {
+    const report = new Report();
+    report.manySeries('a', 'classes.a.text', 'c1', 2, 'A');
+    report.manySeries('a', 'classes.a.rows[0]', 'c1', 3);
+    report.manySeries('a', 'classes.a.text', 'c2', 4, 'A');
+    expect(report.entries).toEqual([
+      {
+        kind: 'many-series',
+        cls: 'a',
+        use: 'classes.a.text',
+        refId: 'A',
+        cells: [
+          { id: 'c1', count: 2 },
+          { id: 'c2', count: 4 },
+        ],
+      },
+      { kind: 'many-series', cls: 'a', use: 'classes.a.rows[0]', cells: [{ id: 'c1', count: 3 }] },
+    ]);
   });
 });
