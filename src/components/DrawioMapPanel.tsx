@@ -298,11 +298,13 @@ function DrawioMapPanelView(props: ViewProps) {
     // transition, Suspense), the state is dropped already and the shown card stays until the next notify or render.
     cardStore.adjust({ type: 'diagram-changed' });
   }
-  // A new panel size or a new zoom option resets the live view to the configured view.
-  const viewKey = `${width}x${height}|${zoomMode}|${zoomPercent}|${align}|${minScale}`;
-  const [lastViewKey, setLastViewKey] = useState(viewKey);
-  if (lastViewKey !== viewKey) {
-    setLastViewKey(viewKey);
+  // A new zoom option resets the live view to the configured view. A new panel size does not: the live view is a
+  // part of the diagram (a view box), and the same part shows in the new box. A refresh that shows or hides a
+  // scrollbar of the page changes the width of the panel by some px: it must not reset the zoom.
+  const zoomOptionKey = `${zoomMode}|${zoomPercent}|${align}|${minScale}`;
+  const [lastZoomKey, setLastZoomKey] = useState(zoomOptionKey);
+  if (lastZoomKey !== zoomOptionKey) {
+    setLastZoomKey(zoomOptionKey);
     setView(null);
   }
 
@@ -667,7 +669,8 @@ function DrawioMapPanelView(props: ViewProps) {
           root={stage.root}
           cells={stage.index}
           viewport={viewport}
-          revision={`${viewKey}|${stageHeight}${JSON.stringify(view)}`}
+          // a new size of the panel, a new zoom option or a new view moves the cells: the regions read again
+          revision={`${width}x${height}|${zoomOptionKey}|${stageHeight}${JSON.stringify(view)}`}
           charts={charts}
           bound={shown}
           ctx={cardContext}

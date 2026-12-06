@@ -1183,20 +1183,43 @@ describe('DrawioMapPanel live zoom', () => {
     });
   });
 
-  it('a new panel size or a new zoom option resets the view', async () => {
+  it('a new panel size keeps the zoomed view and the reset button; a new zoom option resets the view', async () => {
     const p = props();
     const { wrapper, svgEl, base, rerender } = await setup(p);
+    const settle = () =>
+      act(async () => {
+        await new Promise((done) => setTimeout(done, 50));
+      });
     wheel(wrapper, { deltaY: -10, ctrlKey: true });
     await screen.findByRole('button', { name: 'Reset zoom' });
-    rerender(<DrawioMapPanel {...p} width={700} />);
+    const zoomed = svgEl.getAttribute('viewBox');
+    expect(zoomed).not.toBe(base);
+    // a refresh shows a scrollbar of the page: the panel is 15 px narrower
+    rerender(<DrawioMapPanel {...p} width={785} />);
+    await settle();
+    expect(svgEl.getAttribute('viewBox')).toBe(zoomed);
+    expect(reset()).not.toBeNull();
+    // a new height keeps it too
+    rerender(<DrawioMapPanel {...p} width={785} height={520} />);
+    await settle();
+    expect(svgEl.getAttribute('viewBox')).toBe(zoomed);
+    expect(reset()).not.toBeNull();
+    // the reset button still goes back to the configured view
+    fireEvent.click(reset()!);
     await waitFor(() => expect(svgEl.getAttribute('viewBox')).toBe(base));
     expect(reset()).toBeNull();
     wheel(wrapper, { deltaY: -10, ctrlKey: true });
     await screen.findByRole('button', { name: 'Reset zoom' });
     rerender(
-      <DrawioMapPanel {...p} width={700} options={{ ...options, zoom: { ...options.zoom, mode: 'fit-width' } }} />
+      <DrawioMapPanel
+        {...p}
+        width={785}
+        height={520}
+        options={{ ...options, zoom: { ...options.zoom, mode: 'fit-width' } }}
+      />
     );
     await waitFor(() => expect(reset()).toBeNull());
+    expect(svgEl.getAttribute('viewBox')).toBe(base);
   });
 
   it('the controls are in a box beside the stage; the offsets of a page scroll go on it, and a scroll renders nothing', async () => {
