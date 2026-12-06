@@ -2,23 +2,11 @@ import { formattedValueToString, type GrafanaTheme2 } from '@grafana/data';
 import { fieldDisplay } from '../query/frames';
 import { reduceValues } from '../query/reduce';
 import type { QuerySnapshot, Series } from '../query/snapshot';
-import type { StatusProblemKind, StatusV4Fields } from '../types';
 import { severityOf } from './severity';
-import { STATUS_SEVERITY, type StatusView } from './status';
+import { STATE_RANK, type Status, type StatusProblemKind } from './status';
 
 /** The text of a cell with no data (spec 3.6). */
 export const NO_DATA_TEXT = '–';
-
-/**
- * The status of a use (spec 3.4). For a value state, `state` and `severity` are the severity of the display, and
- * `color` and `text` are the exact display of the value. A status with no value is `missing` (or `down` for
- * `missing: down`), with the text "–" and no colour: the painter takes the theme colour.
- */
-export interface StatusV4 extends StatusV4Fields {
-  state: StatusView['state'];
-  severity: StatusView['state'];
-  reason?: string;
-}
 
 export interface StatusOptions {
   /** the refId of the status use; the problem list and the legend group by it */
@@ -31,23 +19,20 @@ export interface StatusOptions {
 }
 
 /** The status of one series from its last finite value; undefined when it has no finite value. */
-function valueStatus(series: Series, { refId, theme, timeZone }: StatusOptions): StatusV4 | undefined {
+function valueStatus(series: Series, { refId, theme, timeZone }: StatusOptions): Status | undefined {
   const value = reduceValues(series.values, 'last');
   if (value === undefined) {
     return undefined;
   }
   const display = fieldDisplay(series.field, theme, timeZone)(value);
-  const severity = severityOf({ text: display.text, color: display.color ?? '' }, theme);
-  const statusKind: StatusProblemKind | undefined =
-    severity === 'down' || severity === 'critical' || severity === 'warning' ? severity : undefined;
+  const state = severityOf({ text: display.text, color: display.color ?? '' }, theme);
   return {
-    state: severity,
-    severity,
+    state,
     color: display.color,
     text: formattedValueToString(display),
     refId,
     value,
-    ...(statusKind ? { statusKind } : {}),
+    ...(state === 'normal' ? {} : { kind: state }),
   };
 }
 
@@ -64,19 +49,18 @@ export const QUERY_FAILED = 'Query failed';
 /** The reason of a status whose query has no result yet (the first load): never shown in the problem icon. */
 export const LOADING_DATA = 'Loading data';
 
-export function statusOfUse(snapshot: QuerySnapshot, series: Series[], opts: StatusOptions): StatusV4 {
+export function statusOfUse(snapshot: QuerySnapshot, series: Series[], opts: StatusOptions): Status {
   const noValue = (
     reason: string,
-    statusKind: StatusProblemKind,
+    kind: StatusProblemKind,
     state: 'missing' | 'down' = 'missing',
     partial?: { empty: number; total: number }
-  ): StatusV4 => ({
+  ): Status => ({
     state,
-    severity: state,
     text: NO_DATA_TEXT,
     refId: opts.refId,
     reason,
-    statusKind,
+    kind,
     ...(partial ? { partial } : {}),
   });
   switch (snapshot.state) {
@@ -91,7 +75,7 @@ export function statusOfUse(snapshot: QuerySnapshot, series: Series[], opts: Sta
   if (!series.length) {
     return opts.missing === 'down' ? noValue('No data', 'no-data-down', 'down') : noValue('No data', 'no-data-nodata');
   }
-  let worst: StatusV4 | undefined;
+  let worst: Status | undefined;
   let empty = 0;
   for (const item of series) {
     let status = valueStatus(item, opts);
@@ -99,7 +83,7 @@ export function statusOfUse(snapshot: QuerySnapshot, series: Series[], opts: Sta
       empty++;
       status = noValue('No value', 'no-value');
     }
-    if (!worst || STATUS_SEVERITY[status.state] < STATUS_SEVERITY[worst.state]) {
+    if (!worst || STATE_RANK[status.state] < STATE_RANK[worst.state]) {
       worst = status;
     }
   }

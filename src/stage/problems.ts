@@ -5,7 +5,8 @@ import type { ReportEntry } from '../binding/report';
 import type { Use } from '../binding/uses';
 import type { ConfigV4 } from '../model/v4';
 import { parsePath } from '../model/yamlPath';
-import type { CellIndex, PatchMap, StatusProblemKind } from '../types';
+import type { StaleAge, StatusProblemKind } from '../binding/status';
+import type { CellIndex, PatchMap } from '../types';
 import {
   failedQueries,
   groupQueryFailures,
@@ -31,13 +32,9 @@ export type ProblemGroup = 'data' | 'setup';
 export type ProblemScope = 'panel' | 'cell';
 
 /** Metadata for a stale-data problem so the list computes `{age}` at render time. */
-export interface StaleAgeInfo {
-  sampleAt: number;
-  freshnessMs: number;
-  relativeRange: boolean;
+export interface StaleAgeInfo extends StaleAge {
+  /** The end of the time range in ms: the age of a sample on an absolute range counts to it. */
   rangeTo: number;
-  /** Shift between request start time and range end in ms on a relative range. */
-  lagMs?: number;
 }
 
 /**
@@ -81,7 +78,6 @@ export interface BuildProblemsInput {
   index: CellIndex;
   data: Pick<PanelData, 'errors' | 'error' | 'request' | 'timeRange'>;
   queryInfo: (refId: string) => QueryInfo;
-  legacyRules?: number;
   /** Panel edit shows setup problems and adds author guidance to no-data status details. */
   editing: boolean;
   /** The Show problems option (default true). Off hides data problems; panel edit still shows setup problems. */
@@ -392,10 +388,8 @@ interface StatusGroupAcc {
   cells: string[];
   examples: string[];
   seenExamples: Set<string>;
-  oldestSampleAt?: number;
-  freshnessMs?: number;
-  relativeRange?: boolean;
-  lagMs?: number;
+  /** the age of the cell with the oldest sample, for a stale group */
+  oldest?: StaleAge;
 }
 
 /** Builds grouped cell-status problems (Q7) and returns the cell ids covered by `status:no-data-*`. */
@@ -406,11 +400,11 @@ function buildStatusProblems(
   const groups = new Map<string, StatusGroupAcc>();
   const noDataStatusCells = new Set<string>();
 
-  for (const { cellId, statusView: status } of patches.values()) {
-    if (!status || status.severity === 'normal') {
+  for (const { cellId, status } of patches.values()) {
+    if (!status || status.state === 'normal') {
       continue;
     }
-    const kind = status.statusKind;
+    const kind = status.kind;
     if (!kind) {
       continue;
     }
@@ -455,12 +449,9 @@ function buildStatusProblems(
         acc.seenExamples.add(example);
         acc.examples.push(example);
       }
-    } else if (kind === 'stale' && status.sampleAt !== undefined && status.freshnessMs !== undefined) {
-      if (acc.oldestSampleAt === undefined || status.sampleAt < acc.oldestSampleAt) {
-        acc.oldestSampleAt = status.sampleAt;
-        acc.freshnessMs = status.freshnessMs;
-        acc.relativeRange = status.relativeRange ?? true;
-        acc.lagMs = status.lagMs;
+    } else if (kind === 'stale' && status.stale) {
+      if (!acc.oldest || status.stale.sampleAt < acc.oldest.sampleAt) {
+        acc.oldest = status.stale;
       }
     }
   }
@@ -498,14 +489,9 @@ function buildStatusProblems(
         break;
       case 'stale':
         summary = `${counted(n, 'cell')} ${n === 1 ? 'shows' : 'show'} old data: ${q}`;
-        if (acc.oldestSampleAt !== undefined && acc.freshnessMs !== undefined) {
-          stale = {
-            sampleAt: acc.oldestSampleAt,
-            freshnessMs: acc.freshnessMs,
-            relativeRange: acc.relativeRange ?? true,
-            rangeTo,
-            ...(acc.lagMs ? { lagMs: acc.lagMs } : {}),
-          };
+        if (acc.oldest) {
+          const { sampleAt, freshnessMs, relativeRange, lagMs } = acc.oldest;
+          stale = { sampleAt, freshnessMs, relativeRange, rangeTo, ...(lagMs ? { lagMs } : {}) };
           staleExpression = info.expression;
         }
         details = `The last value is older than the freshness limit.${expr} Make sure that the datasource still receives new data for these cells.`;

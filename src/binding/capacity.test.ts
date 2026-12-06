@@ -3,6 +3,7 @@ import { createTheme, FieldType, type Field } from '@grafana/data';
 import type { HistoryModel } from '../query/frames';
 import { bitsWithNote, inFieldUnit } from './capacity';
 import { halfState, type HalfContext } from './engine';
+import { withValue } from './halfTestKit';
 
 const field = (unit?: string, max?: number): Field =>
   ({
@@ -53,7 +54,7 @@ describe('the note of a unit that is not a data rate', () => {
       linkWidth: { min: 1, max: 4 },
     };
     const { state, notes } = halfState(series(2.05, 'm3'), 'v', { amount: 4.1, source: 'series' }, ctx);
-    expect(state.percent).toBeCloseTo(50);
+    expect(withValue(state).percent).toBeCloseTo(50);
     expect(notes).toEqual([bitsWithNote(2.05, 'm3').note]);
   });
 });

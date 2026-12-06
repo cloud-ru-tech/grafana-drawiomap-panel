@@ -1,6 +1,7 @@
 import { createTheme } from '@grafana/data';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cellMetaFromAttrs } from '../adapter/portograph';
+import { okHalf } from '../binding/halfTestKit';
 import type { CellEntry, CellIndex, CellPatch, PatchMap } from '../types';
 import { LINK_LABEL_LAYER_CLASS } from './linkLabels';
 import { FOCUS_ACTIVE, FOCUS_LAYER, focusCells, focusMap, followView, markHover } from './linkFocus';
@@ -136,11 +137,11 @@ function largeMap() {
 /** The large map with the overlay of the panel drawn on each link: the hover writes its near class there. */
 function largeMapWithOverlay() {
   const map = largeMap();
-  const half = { status: 'ok', color: '#00ff00', width: 2, label: '', stepIndex: 0 } as const;
+  const half = okHalf({ label: '' });
   const patches: PatchMap = new Map();
   for (const [id, entry] of map.index) {
     if (entry.line) {
-      const patch: CellPatch = { cellId: id, scope: { cell: {} }, urls: [], link: { a2b: half, b2a: half } };
+      const patch: CellPatch = { cellId: id, urls: [], link: { a2b: half, b2a: half } };
       patches.set(id, patch);
     }
   }

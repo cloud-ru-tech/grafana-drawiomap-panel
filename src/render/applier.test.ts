@@ -4,17 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { colorManipulator, createTheme } from '@grafana/data';
 import { cellMetaFromAttrs } from '../adapter/portograph';
 import { noDataColor, statusColor, tintFill } from '../binding/color';
-import type { CellIndex, CellPatch, HalfState, PatchMap, ShapeState } from '../types';
+import type { CellIndex, CellPatch, HalfState, HalfValue, PatchMap, TextState } from '../types';
+import { emptyHalf, okHalf } from '../binding/halfTestKit';
 import { applyKey, applyPatches, INTERACTIVE_ATTR, markInteractive } from './applier';
 import { clearOwnedAttrs, setOwnedAttrs } from './cellAttrs';
 import { sanitizeSvg } from './sanitize';
 import { buildCellIndex, mountSvg } from './svgStage';
 import { renderOverlay } from './overlay';
-import type { StatusView } from '../binding/status';
-import type { StatusV4 } from '../binding/statusV4';
-
-/** The status of a patch, as `statusViewOf` gives it. */
-type PatchStatus = NonNullable<CellPatch['statusView']>;
+import type { Status, StatusState } from '../binding/status';
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
   <g data-cell-id="n1"><g><rect x="10" y="10" width="50" height="30" fill="#fff" style="fill: light-dark(#fff, #111); stroke: #000;"/></g><g><text><tspan>rtr-a</tspan></text></g></g>
@@ -39,11 +36,7 @@ function build(): CellIndex {
     shape: n1.querySelector('rect')!,
     arrows: [],
     label: n1.querySelector('text')!,
-    original: {
-      fill: n1.querySelector('rect')!.style.fill,
-      stroke: n1.querySelector('rect')!.style.stroke,
-      text: 'rtr-a',
-    },
+    original: { text: 'rtr-a' },
   });
   const n2 = g('n2');
   index.set('n2', {
@@ -52,7 +45,7 @@ function build(): CellIndex {
     shape: n2.querySelector('rect')!,
     arrows: [],
     label: n2.querySelector('foreignObject')!,
-    original: { fill: '', text: 'old' },
+    original: { text: 'old' },
   });
   for (const id of ['i1', 'i2']) {
     const icon = g(id);
@@ -62,7 +55,7 @@ function build(): CellIndex {
       group: icon,
       shape: el,
       arrows: [],
-      original: { fill: el.style.fill, stroke: el.style.stroke },
+      original: {},
     });
   }
   const e1 = g('e1');
@@ -72,7 +65,7 @@ function build(): CellIndex {
     group: e1,
     line: paths[0],
     arrows: [paths[1]],
-    original: { stroke: '', strokeWidth: '' },
+    original: { strokeWidth: '' },
   });
   for (const id of ['n3', 'n4', 'n5']) {
     const node = g(id);
@@ -82,34 +75,22 @@ function build(): CellIndex {
       group: node,
       shape: rect,
       arrows: [],
-      original: { fill: rect.style.fill, stroke: rect.style.stroke, strokeWidth: rect.style.strokeWidth },
+      original: { strokeWidth: rect.style.strokeWidth },
     });
   }
   return index;
 }
 
-const ok = (over: Partial<HalfState> = {}): HalfState => ({
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: '41 Mb/s',
-  stepIndex: 1,
-  ...over,
-});
-const shape = (over: Partial<ShapeState> = {}): ShapeState => ({
-  status: 'ok',
-  color: '#ff0000',
-  target: 'none',
-  stepIndex: 0,
-  ...over,
-});
+const ok = (over: Partial<HalfValue> = {}): HalfValue => okHalf({ width: 4, stepIndex: 1, ...over });
+/** The value text of a cell: `text` with a value, or the no-data text. */
+const valueText = (text = '41 Mb/s', status: TextState['status'] = 'ok'): TextState =>
+  status === 'ok' ? { status, text, value: 41, display: { text, numeric: 41 } } : { status, text };
 /** jsdom keeps '#ff0000' as written; browsers read it back as 'rgb(255, 0, 0)'. */
 const RED = /^(#ff0000|rgb\(255, 0, 0\))$/;
 /** jsdom 31 writes rgb() with spaces inside light-dark() after a setProperty and with commas when it parses a style attribute. Browsers keep one form, so compare without the separator. */
 const sameColour = (v: string) => v.replace(/rgb\((\d+), (\d+), (\d+)\)/g, 'rgb($1 $2 $3)');
 const patch = (cellId: string, p: Partial<CellPatch>): CellPatch => ({
   cellId,
-  scope: { cell: {} },
   urls: [],
   ...p,
 });
@@ -148,38 +129,35 @@ describe('applyPatches', () => {
   });
   it('marks explicit health accessibly, leaves a normal shape alone and resets its reason', () => {
     const index = build();
-    const statusView: PatchStatus = {
+    const status: Status = {
       state: 'down',
-      severity: 'down',
+      text: '–',
       refId: 'up',
       reason: 'Device down',
-      conditionKey: 'health',
-      queryIds: ['up'],
-      coverage: { available: 1, expected: 1 },
     };
-    const p: CellPatch = { ...patch('n1', {}), statusView };
+    const p: CellPatch = { ...patch('n1', {}), status };
+    const drawn = (index.get('n1')!.shape as SVGElement).style.fill;
     const prev = applyPatches(index, new Map([['n1', p]]));
     expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('down');
     expect(index.get('n1')!.group.getAttribute('data-dmap-reason')).toBe('Device down');
     expect(index.get('n1')!.group.getAttribute('aria-label')).toBe('rtr-a: down. Device down');
-    const normal: CellPatch = { ...p, statusView: { ...statusView, state: 'normal', reason: 'Healthy' } };
+    const normal: CellPatch = { ...p, status: { ...status, state: 'normal', reason: 'Healthy' } };
     applyPatches(index, new Map([['n1', normal]]), prev);
-    expect(sameColour((index.get('n1')!.shape as SVGElement).style.fill)).toBe(
-      sameColour(index.get('n1')!.original.fill ?? '')
-    );
+    expect(sameColour((index.get('n1')!.shape as SVGElement).style.fill)).toBe(sameColour(drawn));
     applyPatches(index, new Map(), prev);
     expect(index.get('n1')!.group.hasAttribute('data-dmap-reason')).toBe(false);
   });
   it('tags a text patch and keeps the diagram fill', () => {
     const index = build();
-    const patches: PatchMap = new Map([['n1', patch('n1', { shape: shape() })]]);
-    const done = applyPatches(index, patches);
+    const patches: PatchMap = new Map([['n1', patch('n1', { text: valueText() })]]);
     const rect = index.get('n1')!.shape as SVGElement;
-    expect(rect.style.fill).toBe(index.get('n1')!.original.fill);
-    expect(index.get('n1')!.group.getAttribute('data-dmap-target')).toBe('none');
+    const drawn = rect.style.fill;
+    const done = applyPatches(index, patches);
+    expect(rect.style.fill).toBe(drawn);
     expect(rect.getAttribute('fill')).toBe('#fff');
     expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('ok');
-    expect(index.get('n1')!.group.getAttribute('data-dmap-step')).toBe('0');
+    // the value text has no threshold step
+    expect(index.get('n1')!.group.getAttribute('data-dmap-step')).toBe('-1');
     expect(index.get('n1')!.group.getAttribute('tabindex')).toBe('0');
     expect(index.get('n1')!.group.getAttribute('role')).toBe('button');
     expect(index.get('n1')!.group.getAttribute('aria-label')).toBe('rtr-a');
@@ -189,8 +167,8 @@ describe('applyPatches', () => {
   it('makes a patched cell focusable only when it is interactive', () => {
     const index = build();
     const patches: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape() })],
-      ['n2', patch('n2', { shape: shape() })],
+      ['n1', patch('n1', { text: valueText() })],
+      ['n2', patch('n2', { text: valueText() })],
     ]);
     applyPatches(index, patches, undefined, new Set(['n1']));
     expect(index.get('n1')!.group.getAttribute('role')).toBe('button');
@@ -202,8 +180,8 @@ describe('applyPatches', () => {
   it('a refresh keeps the tab stops and roles of the binding editor on cells without a card', () => {
     const index = build();
     const patches: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape() })],
-      ['n2', patch('n2', { shape: shape() })],
+      ['n1', patch('n1', { text: valueText() })],
+      ['n2', patch('n2', { text: valueText() })],
     ]);
     // the panel applies the patches, then the binding editor makes every cell a button
     let prev = applyPatches(index, patches, undefined, new Set(['n1']));
@@ -212,7 +190,7 @@ describe('applyPatches', () => {
     }
     // two data refreshes with the same selection
     prev = applyPatches(index, patches, prev, new Set(['n1']));
-    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), prev, new Set());
+    prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText() })]]), prev, new Set());
     for (const [id, cell] of index) {
       expect(cell.group.getAttribute('tabindex'), id).toBe('0');
       expect(cell.group.getAttribute('role'), id).toBe('button');
@@ -239,8 +217,8 @@ describe('applyPatches', () => {
   it('writes text into tspan and foreignObject', () => {
     const index = build();
     const patches: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape({ text: 'rtr-a 1' }) })],
-      ['n2', patch('n2', { shape: shape({ text: 'new' }) })],
+      ['n1', patch('n1', { text: valueText('rtr-a 1') })],
+      ['n2', patch('n2', { text: valueText('new') })],
     ]);
     applyPatches(index, patches);
     expect((index.get('n1')!.shape as SVGElement).style.stroke).not.toMatch(RED);
@@ -250,9 +228,7 @@ describe('applyPatches', () => {
   });
   it('hides the original edge stroke when a link patch exists', () => {
     const index = build();
-    const patches: PatchMap = new Map([
-      ['e1', patch('e1', { link: { a2b: ok(), b2a: ok({ status: 'nodata', stepIndex: -1 }) } })],
-    ]);
+    const patches: PatchMap = new Map([['e1', patch('e1', { link: { a2b: ok(), b2a: emptyHalf() } })]]);
     applyPatches(index, patches);
     const e = index.get('e1')!;
     expect(e.line!.style.strokeOpacity).toBe('0');
@@ -262,9 +238,7 @@ describe('applyPatches', () => {
   });
   it('reports nodata when no half has data', () => {
     const index = build();
-    const patches: PatchMap = new Map([
-      ['e1', patch('e1', { link: { a2b: ok({ status: 'nodata', stepIndex: -1 }) } })],
-    ]);
+    const patches: PatchMap = new Map([['e1', patch('e1', { link: { a2b: emptyHalf() } })]]);
     applyPatches(index, patches);
     expect(index.get('e1')!.group.getAttribute('data-dmap-status')).toBe('nodata');
     expect(index.get('e1')!.group.getAttribute('data-dmap-step')).toBe('-1');
@@ -272,13 +246,13 @@ describe('applyPatches', () => {
   it('a changed patch of a focusable cell never removes its tabindex: the keyboard focus stays on the cell', () => {
     const index = build();
     const group = index.get('n1')!.group;
-    let prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), undefined, new Set(['n1']));
+    let prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText() })]]), undefined, new Set(['n1']));
     expect(group.getAttribute('tabindex')).toBe('0');
     const removed = vi.spyOn(group, 'removeAttribute');
     // the first result (or a new status) changes the key of the cell: the cell is reset and written again
     prev = applyPatches(
       index,
-      new Map([['n1', patch('n1', { shape: shape({ status: 'nodata', text: 'x' }) })]]),
+      new Map([['n1', patch('n1', { text: valueText('x', 'nodata') })]]),
       prev,
       new Set(['n1'])
     );
@@ -287,9 +261,9 @@ describe('applyPatches', () => {
     expect(group.getAttribute('tabindex')).toBe('0');
     expect(group.getAttribute('role')).toBe('button');
     // a cell that is no longer interactive loses the tab stop, and a cell with no patch loses its attributes
-    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), prev, new Set());
+    prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText() })]]), prev, new Set());
     expect(group.hasAttribute('tabindex')).toBe(false);
-    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), prev, new Set(['n1']));
+    prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText() })]]), prev, new Set(['n1']));
     applyPatches(index, new Map(), prev);
     expect(group.hasAttribute('tabindex')).toBe(false);
     expect(group.hasAttribute('role')).toBe(false);
@@ -297,14 +271,15 @@ describe('applyPatches', () => {
   it('resets cells that are no longer patched', () => {
     const index = build();
     const first: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape({ text: 'x' }) })],
+      ['n1', patch('n1', { text: valueText('x') })],
       ['e1', patch('e1', { link: { a2b: ok() } })],
     ]);
+    const rect = index.get('n1')!.shape as SVGElement;
+    const drawn = rect.style.fill;
     const prev = applyPatches(index, first);
     const done = applyPatches(index, new Map(), prev);
     expect(done.keys.size).toBe(0);
-    const rect = index.get('n1')!.shape as SVGElement;
-    expect(sameColour(rect.style.fill)).toBe(sameColour(index.get('n1')!.original.fill ?? ''));
+    expect(sameColour(rect.style.fill)).toBe(sameColour(drawn));
     expect(index.get('n1')!.label!.textContent).toBe('rtr-a');
     expect(index.get('n1')!.group.hasAttribute('data-dmap-status')).toBe(false);
     expect(index.get('n1')!.group.hasAttribute('tabindex')).toBe(false);
@@ -319,7 +294,7 @@ describe('applyPatches on a native text label (demo-l3)', () => {
     const entry = index.get('pg-node~rtr-a')!;
     expect(entry.label!.localName).toBe('text');
     const before = entry.label!.outerHTML;
-    const round = (text: string) => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { shape: shape({ text }) })]]);
+    const round = (text: string) => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { text: valueText(text) })]]);
     const prev = applyPatches(index, round('up 1'));
     expect(entry.label!.textContent).toBe('up 1');
     applyPatches(index, new Map(), prev);
@@ -331,9 +306,9 @@ describe('applyPatches on a native text label (demo-l3)', () => {
     const label = index.get('n')!.label!;
     const before = label.innerHTML;
     const lines = Array.from(label.querySelectorAll('text'));
-    let prev = applyPatches(index, new Map([['n', patch('n', { shape: shape({ text: 'up' }) })]]));
+    let prev = applyPatches(index, new Map([['n', patch('n', { text: valueText('up') })]]));
     expect(lines.map((t) => t.textContent)).toEqual(['up', '']);
-    prev = applyPatches(index, new Map([['n', patch('n', { shape: shape({ text: 'up 2' }) })]]), prev);
+    prev = applyPatches(index, new Map([['n', patch('n', { text: valueText('up 2') })]]), prev);
     applyPatches(index, new Map(), prev);
     expect(label.innerHTML).toBe(before);
     // Codex: the same elements stay in the DOM, so nothing indexed is detached by a reset.
@@ -345,9 +320,9 @@ describe('applyPatches on a native text label (demo-l3)', () => {
     const entry = index.get('n')!;
     expect(entry.label!.localName).toBe('g');
     const rect = entry.shape!;
-    let prev = applyPatches(index, new Map([['n', patch('n', { shape: shape({ text: 'x' }) })]]));
+    let prev = applyPatches(index, new Map([['n', patch('n', { text: valueText('x') })]]));
     prev = applyPatches(index, new Map(), prev);
-    applyPatches(index, new Map([['n', patch('n', { shape: shape({ text: 'y' }) })]]), prev);
+    applyPatches(index, new Map([['n', patch('n', { text: valueText('y') })]]), prev);
     expect(entry.group.contains(rect)).toBe(true);
     expect(entry.label!.querySelector('rect')).toBe(rect);
   });
@@ -369,7 +344,7 @@ describe('applyPatches on a multi-line foreignObject label (legacy-html-labels)'
   it('keeps the line structure over two refreshes without a text patch', () => {
     const { index, entry, before } = load();
     expect(lines(entry.label!)).toEqual(['rtr-a', 'multi-WAN + PBR']);
-    const round = () => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { shape: shape() })]]);
+    const round = () => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', {})]]);
     const prev = applyPatches(index, round());
     applyPatches(index, round(), prev);
     expect(entry.label!.innerHTML).toBe(before);
@@ -377,7 +352,7 @@ describe('applyPatches on a multi-line foreignObject label (legacy-html-labels)'
   });
   it('restores the exact markup after a text patch', () => {
     const { index, entry, before } = load();
-    const round = (text: string) => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { shape: shape({ text }) })]]);
+    const round = (text: string) => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { text: valueText(text) })]]);
     let prev = applyPatches(index, round('up 1'));
     prev = applyPatches(index, round('up 2'), prev);
     expect(entry.label!.textContent).toBe('up 2');
@@ -387,10 +362,10 @@ describe('applyPatches on a multi-line foreignObject label (legacy-html-labels)'
   });
 });
 
-describe('applyPatches shape targets', () => {
-  it('none: colours nothing', () => {
+describe('applyPatches value text', () => {
+  it('colours nothing', () => {
     const index = build();
-    applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ target: 'none', text: 't' }) })]]));
+    applyPatches(index, new Map([['n1', patch('n1', { text: valueText('t') })]]));
     const rect = index.get('n1')!.shape as SVGElement;
     expect(rect.style.fill).not.toMatch(RED);
     expect(rect.style.stroke).not.toMatch(RED);
@@ -401,7 +376,6 @@ describe('applyPatches shape targets', () => {
 describe('applyPatches with a patched icon cell', () => {
   it('a changed description of the node leaves the grey of the icon cell in place', () => {
     const index = build();
-    index.get('n1')!.iconId = 'i1';
     index.get('i1')!.ownerId = 'n1';
     // n2 stands for a description of n1: a part outside the node group
     index.get('n2')!.ownerId = 'n1';
@@ -409,9 +383,9 @@ describe('applyPatches with a patched icon cell', () => {
     const GREY = /^(#999999|rgb\(153, 153, 153\))$/;
     const round = (text: string): PatchMap =>
       new Map([
-        ['n1', patch('n1', { shape: shape({ text: 'node' }) })],
+        ['n1', patch('n1', { text: valueText('node') })],
         ['i1', patch('i1', { unavailable: grey })],
-        ['n2', patch('n2', { shape: shape({ target: 'none', text }) })],
+        ['n2', patch('n2', { text: valueText(text) })],
       ]);
     const prev = applyPatches(index, round('one'));
     expect((index.get('i1')!.shape as SVGElement).style.fill).toMatch(GREY);
@@ -594,21 +568,18 @@ describe('end markers: unusable geometry and cost', () => {
 });
 
 describe('applyPatches diff', () => {
-  const statusView: PatchStatus = {
+  const status: Status = {
     state: 'down',
-    severity: 'down',
+    text: '–',
     refId: 'up',
     reason: 'Device down',
-    conditionKey: 'health',
-    queryIds: ['up'],
-    coverage: { available: 1, expected: 1 },
   };
   /** The patches of one refresh: a coloured node, a two-way link and a status cell. New objects on every call. */
   const round = (color = '#ff0000'): Map<string, CellPatch> =>
     new Map<string, CellPatch>([
-      ['n1', patch('n1', { shape: shape({ text: 'up' }), statusView: { ...statusView, color } })],
+      ['n1', patch('n1', { text: valueText('up'), status: { ...status, color } })],
       ['e1', patch('e1', { link: { a2b: ok(), b2a: ok({ color: '#0000ff' }) } })],
-      ['n2', { ...patch('n2', {}), statusView }],
+      ['n2', { ...patch('n2', {}), status }],
     ]);
   const observe = (index: CellIndex) => {
     const root = index.get('n1')!.group.closest('svg')!;
@@ -660,15 +631,18 @@ describe('applyPatches diff', () => {
     expect(index.get('n1')!.group.hasAttribute('role')).toBe(false);
     observer.takeRecords().forEach((r) => expect(index.get('n1')!.group.contains(r.target)).toBe(true));
   });
-  it('a shape whose step or status changes with the same colour gets the new data attributes', () => {
+  it('a half whose step changes with the same colour, and a text whose status changes, get the new data attributes', () => {
     const index = build();
-    const group = index.get('n1')!.group;
-    let prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ stepIndex: 0 }) })]]));
-    expect(group.getAttribute('data-dmap-step')).toBe('0');
-    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ stepIndex: 2 }) })]]), prev);
-    expect(group.getAttribute('data-dmap-step')).toBe('2');
-    applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ stepIndex: 2, status: 'nodata' }) })]]), prev);
-    expect(group.getAttribute('data-dmap-status')).toBe('nodata');
+    const edge = index.get('e1')!.group;
+    let prev = applyPatches(index, new Map([['e1', patch('e1', { link: { a2b: ok({ stepIndex: 0 }) } })]]));
+    expect(edge.getAttribute('data-dmap-step')).toBe('0');
+    prev = applyPatches(index, new Map([['e1', patch('e1', { link: { a2b: ok({ stepIndex: 2 }) } })]]), prev);
+    expect(edge.getAttribute('data-dmap-step')).toBe('2');
+    const node = index.get('n1')!.group;
+    prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText('x') })]]), prev);
+    expect(node.getAttribute('data-dmap-status')).toBe('ok');
+    applyPatches(index, new Map([['n1', patch('n1', { text: valueText('x', 'nodata') })]]), prev);
+    expect(node.getAttribute('data-dmap-status')).toBe('nodata');
   });
   it('another theme or OS colour scheme resets and writes every cell; the same scheme again writes nothing', () => {
     const index = build();
@@ -722,18 +696,15 @@ describe('applyPatches diff', () => {
 describe('applyPatches status paint', () => {
   const light = createTheme({ colors: { mode: 'light' } });
   const dark = createTheme({ colors: { mode: 'dark' } });
-  const view = (state: StatusView['state'], reason = 'Health check failed'): PatchStatus => ({
+  const view = (state: StatusState, reason = 'Health check failed'): Status => ({
     state,
-    severity: state,
+    text: '–',
     refId: 'up',
     reason,
-    conditionKey: 'health',
-    queryIds: ['up'],
-    coverage: { available: 1, expected: 1 },
   });
-  const withStatus = (cellId: string, state: StatusView['state'], p: Partial<CellPatch> = {}): CellPatch => ({
+  const withStatus = (cellId: string, state: StatusState, p: Partial<CellPatch> = {}): CellPatch => ({
     ...patch(cellId, p),
-    statusView: view(state),
+    status: view(state),
   });
   /** jsdom keeps a hex colour as written or reads it back as rgb(). */
   const expectColour = (actual: string, expected: string) =>
@@ -898,15 +869,10 @@ describe('applyKey and the v4 status (Astra R1)', () => {
   const ctx = { theme, osDark: false };
   const GREEN = '#73bf69';
   const BLUE = '#0000ff';
-  /** a status as `statusViewOf` gives it */
-  const v4 = (over: Partial<StatusV4> = {}): CellPatch => ({
+  const v4 = (over: Partial<Status> = {}): CellPatch => ({
     ...patch('n3', {}),
-    statusView: {
-      queryIds: ['up'],
-      conditionKey: '',
-      coverage: { available: 1, expected: 1 },
+    status: {
       state: 'normal',
-      severity: 'normal',
       color: GREEN,
       text: 'Up',
       refId: 'up',
@@ -919,11 +885,13 @@ describe('applyKey and the v4 status (Astra R1)', () => {
 
   it.each([
     ['state', { state: 'critical' }],
-    ['severity', { severity: 'critical' }],
     ['color', { color: BLUE }],
     ['text', { text: 'Online' }],
     ['refId', { refId: 'scrape_up' }],
     ['reason', { reason: '1 of 2 series have no value' }],
+    ['kind', { kind: 'partial-no-value' }],
+    ['partial', { partial: { empty: 1, total: 2 } }],
+    ['missingAttr', { missingAttr: 'host' }],
   ] as const)('a change of %s alone gives a new key', (_, over) => {
     expect(applyKey(v4(over), true)).not.toBe(applyKey(v4(), true));
   });
@@ -932,37 +900,34 @@ describe('applyKey and the v4 status (Astra R1)', () => {
     expect(applyKey(link(ok({ width: 2.37 })), true)).toBe(applyKey(link(ok({ width: 4.91 })), true));
     expect(applyKey(link(ok({ color: '#ff0000' })), true)).not.toBe(applyKey(link(ok()), true));
   });
-  it('a change of conditionKey alone keeps the key; a new reason gives a new key', () => {
-    const view: PatchStatus = {
+  it('a change of the sample age alone keeps the key; a new reason gives a new key', () => {
+    const view: Status = {
       state: 'down',
-      severity: 'down',
+      text: '–',
       refId: 'up',
       reason: 'Device down',
-      conditionKey: 'health',
-      queryIds: ['up'],
-      coverage: { available: 1, expected: 1 },
     };
-    const p: CellPatch = { ...patch('n3', {}), statusView: view };
-    expect(applyKey(p, true)).toBe(applyKey({ ...p, statusView: { ...view, conditionKey: 'other' } }, true));
-    expect(applyKey(p, true)).not.toBe(applyKey({ ...p, statusView: { ...view, reason: 'Other' } }, true));
+    const p: CellPatch = { ...patch('n3', {}), status: view };
+    // no write reads the age of the sample: the problem list shows it
+    const age = { sampleAt: 1000, freshnessMs: 60_000, relativeRange: true };
+    expect(applyKey(p, true)).toBe(applyKey({ ...p, status: { ...view, stale: age } }, true));
+    expect(applyKey(p, true)).not.toBe(applyKey({ ...p, status: { ...view, reason: 'Other' } }, true));
     expect(applyKey(p, true, 'n3', false)).not.toBe(applyKey(p, true, 'n3', true));
   });
   it('hides setup reasons in aria-label and data-dmap-reason in view mode and uses the new status texts', () => {
     const index = build();
     const setupPatch = v4({
       state: 'missing',
-      severity: 'missing',
       text: '–',
       reason: 'Missing attribute host',
-      statusKind: 'missing-attr',
+      kind: 'missing-attr',
       missingAttr: 'host',
     });
     const stalePatch = v4({
       state: 'stale',
-      severity: 'stale',
       text: '–',
       reason: 'Sample is stale',
-      statusKind: 'stale',
+      kind: 'stale',
     });
     const prev = applyPatches(
       index,
@@ -1016,12 +981,12 @@ describe('applyKey and the v4 status (Astra R1)', () => {
       const magenta = theme.visualization.getColorByName('magenta');
       const halfColors = ['#ff8800', '#0000ff'];
       const link = { a2b: ok({ color: halfColors[0] }), b2a: ok({ color: halfColors[1] }) };
-      const rounds: Array<{ status: Partial<StatusV4>; colors: string[] }> = [
+      const rounds: Array<{ status: Partial<Status>; colors: string[] }> = [
         { status: { color: magenta, text: 'Offline' }, colors: [magenta, magenta] },
         { status: { color: GREEN }, colors: [GREEN, GREEN] },
         { status: { color: 'transparent' }, colors: halfColors },
         { status: { color: magenta, text: 'Offline' }, colors: [magenta, magenta] },
-        { status: { state: 'missing', severity: 'missing', text: '–' }, colors: halfColors },
+        { status: { state: 'missing', text: '–' }, colors: halfColors },
       ];
       let prev: ReturnType<typeof applyPatches> | undefined;
       for (const { status, colors } of rounds) {

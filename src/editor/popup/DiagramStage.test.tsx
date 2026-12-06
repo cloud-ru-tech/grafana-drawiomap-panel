@@ -7,6 +7,7 @@ import { DiagramStage, type StageSelection } from './DiagramStage';
 import { useStage } from '../../stage/useStage';
 import type { ViewBox } from '../../render/zoom';
 import type { CellPatch, PatchMap } from '../../types';
+import { okHalf } from '../../binding/halfTestKit';
 import type { Badge } from '../split/cellsForPath';
 import { clearFakeLayout, clearTextRanges, clientRect, fakeLayout, fakeTextRanges } from '../../render/layoutTestKit';
 import { PAINTED_EVENT } from '../../stage/useStagePaint';
@@ -15,8 +16,7 @@ const svg = readFileSync(resolve(__dirname, '../../fixtures/authoring.svg'), 'ut
 const NONE: StageSelection = { selected: [], affected: [], highlight: [] };
 const patch = (cellId: string, text: string): CellPatch => ({
   cellId,
-  scope: { cell: {} },
-  shape: { status: 'ok', color: '', target: 'none', stepIndex: -1, text },
+  text: { status: 'ok', text, value: 0, display: { text, numeric: 0 } },
   urls: [],
 });
 const patches = (...list: CellPatch[]): PatchMap => new Map(list.map((p) => [p.cellId, p]));
@@ -98,18 +98,15 @@ describe('DiagramStage', () => {
   });
 
   it('draws the value labels of a link patch above everything, and takes them away with the patch', async () => {
-    const half = {
-      status: 'ok' as const,
+    const half = okHalf({
       color: '#0f0',
       width: 4,
       label: '41 Mb/s · 41% of 100 Mb/s',
-      stepIndex: 0,
       percent: 41,
       percentDisplay: '41%',
-    };
+    });
     const link: CellPatch = {
       cellId: 'link-1',
-      scope: { cell: {} },
       urls: [],
       link: { a2b: half, b2a: half, labelMode: 'percent' },
     };

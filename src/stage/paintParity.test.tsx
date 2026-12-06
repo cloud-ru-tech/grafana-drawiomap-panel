@@ -7,7 +7,8 @@ import { createTheme, getDefaultTimeRange, LoadingState, type PanelProps, ThemeC
 import { DrawioMapPanel } from '../components/DrawioMapPanel';
 import { DiagramStage, type StageSelection } from '../editor/popup/DiagramStage';
 import { useStage } from './useStage';
-import type { CellPatch, HalfState, Options, PatchMap } from '../types';
+import type { CellPatch, HalfState, HalfValue, Options, PatchMap } from '../types';
+import { okHalf } from '../binding/halfTestKit';
 
 /**
  * The panel and the popup stage paint the same patches in the same way. The panel binds through a stub: it shows
@@ -56,26 +57,22 @@ const svgFor = (hash: string) => (hash === 'h1' ? svg : svg.replace('</svg>', `<
 const LINK_WIDTH = { min: 2, max: 10 };
 const NONE: StageSelection = { selected: [], affected: [], highlight: [] };
 
-const half = (over: Partial<HalfState> = {}): HalfState => ({
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: '41 Mb/s · 41% of 100 Mb/s',
-  stepIndex: 0,
-  percent: 41,
-  percentDisplay: '41%',
-  display: { text: '41', suffix: ' Mb/s', numeric: 41 },
-  ...over,
-});
+const half = (over: Partial<HalfValue> = {}): HalfValue =>
+  okHalf({
+    width: 4,
+    label: '41 Mb/s · 41% of 100 Mb/s',
+    percent: 41,
+    percentDisplay: '41%',
+    display: { text: '41', suffix: ' Mb/s', numeric: 41 },
+    ...over,
+  });
 const node = (cellId: string, text: string): CellPatch => ({
   cellId,
-  scope: { cell: {} },
-  shape: { status: 'ok', text, color: '', target: 'none', stepIndex: -1 },
+  text: { status: 'ok', text, value: 0, display: { text, numeric: 0 } },
   urls: [],
 });
 const link = (halves: { a2b?: HalfState; b2a?: HalfState }): CellPatch => ({
   cellId: 'link-1',
-  scope: { cell: {} },
   urls: [],
   link: { ...halves, labelMode: 'percent' },
 });
@@ -200,7 +197,7 @@ describe('the paint of the panel and the popup stage', () => {
     const panel = panelRoot();
     const popup = popupRoot();
     expect(panel).not.toBe(popup);
-    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-target')).toBe('none');
+    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-status')).toBe('ok');
     expect(halves(panel, 'a2b')).toBe(1);
     expect(labels(panel, 'b2a')).toBe(1);
     expect(painted(panel)).toBe(painted(popup));
@@ -227,7 +224,7 @@ describe('the paint of the panel and the popup stage', () => {
     expect(panel).not.toBe(old.panel);
     expect(popup).not.toBe(old.popup);
     expect(old.panel.isConnected).toBe(false);
-    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-target')).toBe('none');
+    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-status')).toBe('ok');
     expect(halves(panel, 'b2a')).toBe(1);
     expect(labels(panel, 'a2b')).toBe(1);
     expect(painted(panel)).toBe(painted(popup));
@@ -334,7 +331,8 @@ describe('the paint of the panel and the popup stage', () => {
     // the width change of a2b also rewrites the points of the half and of its head (the head grows with the width);
     // the cut under a label is one attribute of a half (no mask element to build again); a change of the width
     // alone does not reset and write the link cell again (the apply key has no width); a cell written again keeps its
-    // tabindex, role and aria-label (no clear before the write: the keyboard focus stays)
-    expect(counts).toEqual({ panel: 77, popup: 83 });
+    // tabindex, role and aria-label (no clear before the write: the keyboard focus stays). 4 writes fewer than
+    // before on each stage: a text cell written again no longer removes and sets `data-dmap-target`
+    expect(counts).toEqual({ panel: 73, popup: 79 });
   });
 });

@@ -17,7 +17,7 @@ describe('cellAt', () => {
   });
 });
 
-const p = (cellId: string): CellPatch => ({ cellId, scope: { cell: {} }, urls: [] });
+const p = (cellId: string): CellPatch => ({ cellId, urls: [] });
 
 describe('patchAt', () => {
   const host = document.createElement('div');

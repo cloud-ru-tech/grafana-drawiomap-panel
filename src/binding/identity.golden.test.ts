@@ -8,7 +8,6 @@
  * step (AC4). Case 8 is the one case that changes on purpose, in step S4b (AC26, change C6). Each case binds a config
  * with the cells in the form that a generator or an author writes today, and keeps for each cell: the uses and their
  * series, the status, the text, the halves of a link, the URLs, the rows and the card; and the match report.
- * `patch.scope` is not in the record.
  *
  * To read the snapshot: `src/binding/__snapshots__/identity.golden.test.ts.snap`. Each case is one entry. Do not
  * update a snapshot to make a test pass. A change of a case 1–7 snapshot is a failure of the step.
@@ -197,9 +196,9 @@ const number = (x: number | undefined) => (x === undefined ? undefined : Number(
 const half = (h: HalfState | undefined) =>
   h && {
     status: h.status,
-    value: number(h.value),
-    percent: number(h.percent),
-    percentDisplay: h.percentDisplay,
+    value: h.status === 'ok' ? number(h.value) : undefined,
+    percent: h.status === 'ok' ? number(h.percent) : undefined,
+    percentDisplay: h.status === 'ok' ? h.percentDisplay : undefined,
     capacity: number(h.capacity),
     capacitySource: h.capacitySource,
     label: h.label,
@@ -262,12 +261,12 @@ function record({ index, validated, data, result }: Env) {
       series: Object.fromEntries(
         [...(result.series.get(id) ?? [])].map(([path, list]) => [path, list.map((s) => labelText(s.labels)).sort()])
       ),
-      status: patch.statusV4 && { state: patch.statusV4.state, text: patch.statusV4.text },
-      text: patch.shape && { status: patch.shape.status, text: patch.shape.text },
+      status: patch.status && { state: patch.status.state, text: patch.status.text },
+      text: patch.text && { status: patch.text.status, text: patch.text.text },
       unavailable: patch.unavailable?.reason,
       link: patch.link && { a2b: half(patch.link.a2b), b2a: half(patch.link.b2a), labelMode: patch.link.labelMode },
       urls: patch.urls.map((u) => ({ url: u.url, title: u.title })),
-      rows: patch.rowsV4?.map((r) => ({ path: r.path, kind: r.kind, label: r.label, text: r.text, url: r.url })),
+      rows: patch.rows?.map((r) => ({ path: r.path, kind: r.kind, label: r.label, text: r.text, url: r.url })),
       card: {
         title: card.title,
         links: card.links.map((l) => ({ title: l.title, href: l.href })),

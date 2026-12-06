@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTheme } from '@grafana/data';
-import type { CellPatch, HalfState, PatchMap } from '../types';
+import type { CellPatch, PatchMap } from '../types';
+import { okHalf } from '../binding/halfTestKit';
 import { buildCellIndex } from './svgStage';
 import { paintStage } from './paintStage';
 
@@ -9,26 +10,17 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200">
   <g data-cell-id="e1"><g><path d="M 40 100 L 360 100" fill="none" stroke="#333" pointer-events="stroke"/></g></g>
   <g data-cell-id="n2"><g><rect x="360" y="80" width="40" height="40"/></g></g>
 </svg>`;
-const half: HalfState = {
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: '41 Mb/s · 41% of 100 Mb/s',
-  stepIndex: 0,
-  percent: 41,
-  percentDisplay: '41%',
-};
+const half = okHalf({ width: 4, label: '41 Mb/s · 41% of 100 Mb/s', percent: 41, percentDisplay: '41%' });
 const patches: PatchMap = new Map<string, CellPatch>([
   [
     'n1',
     {
       cellId: 'n1',
-      scope: { cell: {} },
       urls: [],
-      shape: { status: 'ok', color: '#123456', target: 'none', stepIndex: -1, text: '41 Mb/s' },
+      text: { status: 'ok', text: '41 Mb/s', value: 41e6, display: { text: '41', suffix: ' Mb/s', numeric: 41e6 } },
     },
   ],
-  ['e1', { cellId: 'e1', scope: { cell: {} }, urls: [], link: { a2b: half, b2a: half, labelMode: 'percent' } }],
+  ['e1', { cellId: 'e1', urls: [], link: { a2b: half, b2a: half, labelMode: 'percent' } }],
 ]);
 const opts = { theme: createTheme(), osDark: false, linkWidth: { min: 2, max: 10 } };
 
@@ -46,7 +38,7 @@ describe('paintStage', () => {
   it('applies the patches, draws the overlay and puts the value labels above it', () => {
     const { root, index } = build();
     paintStage(root, index, patches, undefined, opts);
-    expect(index.get('n1')!.group.getAttribute('data-dmap-target')).toBe('none');
+    expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('ok');
     expect(root.querySelectorAll('g.dmap-overlay polyline.dmap-half')).toHaveLength(2);
     expect(root.querySelectorAll('text.dmap-link-label')).toHaveLength(2);
     expect(root.lastElementChild?.classList.contains('dmap-link-labels')).toBe(true);

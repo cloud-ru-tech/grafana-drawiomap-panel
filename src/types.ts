@@ -1,14 +1,11 @@
 import type { DataFrame, DisplayValue, Field, GrafanaTheme2, ScopedVars, ThresholdsConfig } from '@grafana/data';
-import type { ArrowStyle, LinkLabelMode } from './model/v4';
-import type { StatusView } from './binding/status';
+import type { ArrowStyle, LinkLabelMode, RowV4 } from './model/v4';
+import type { Status } from './binding/status';
 
 /* ---------- cells (from the SVG) ---------- */
 
 /** The kind of a cell from its `pg-kind`, or from its geometry in a plain draw.io diagram. */
 export type CellKind = 'node' | 'port' | 'link' | 'link-label' | 'other';
-
-/** The element of a node that a status or a value paints. */
-export type ShapeTarget = 'icon' | 'shape' | 'stroke';
 
 /**
  * The kind of a cell for the hover card (Options.hover.kinds). Portograph structure cells (canvas and layers,
@@ -58,13 +55,9 @@ export interface CellEntry {
   ends?: Array<{ el: SVGGraphicsElement; end: 'start' | 'end' }>;
   /** Label element: a <text>, the <g> around the <text> lines of a multi-line label, or a foreignObject. */
   label?: Element;
-  /** Node only: the cell id of its icon (see adapter/portograph nodeIcons). */
-  iconId?: string;
   /** Node parts outside the node group (icon, icon tile, description): the cell id of the node. */
   ownerId?: string;
   original: {
-    fill?: string;
-    stroke?: string;
     /** Inline stroke-width of the edge line, or of the vertex shape. */
     strokeWidth?: string;
     text?: string;
@@ -122,8 +115,8 @@ export interface Options {
    * the inspector (spec 5.4).
    */
   build?: string;
-  /** Removed: the rules of version 1. A saved value loads, the panel ignores it and shows a warning. */
-  rules?: unknown[];
+  /** Removed: the rules of version 1. A saved value loads and the panel ignores it. */
+  rules?: unknown;
   zoom: ZoomOptions;
   linkWidth: LinkWidthOptions;
   /** Removed: the status band above the diagram. Saved maxRows 0 reads as problems.show false; any other value reads as true. */
@@ -267,53 +260,51 @@ export type CapacitySource = 'series' | 'attr' | 'none';
 
 /* ---------- binding output ---------- */
 
-/** unbound: the direction is configured but cannot bind for this cell (its query is unknown, skipped or unusable) */
-export type BindStatus = 'ok' | 'nodata' | 'unbound';
-
-export interface TemplateScope {
-  cell: Record<string, string>;
-  from?: Record<string, string>;
-  to?: Record<string, string>;
-  labels?: Record<string, string>;
-  value?: string;
-  percent?: string;
-  /** readable title of the cell (adapter/cellTitle); a root of its own, so it never collides with a metadata key */
-  cellTitle?: string;
-}
-
-export interface HalfState {
-  status: BindStatus;
+/** What a link half paints, with a value or without one. */
+interface HalfPaint {
   color: string;
   width: number;
-  /** "41 Mb/s · 41% of 100 Mb/s", "no data" or "unbound". The hover card shows it. */
+  /** "41 Mb/s · 41% of 100 Mb/s", "no data" or "unavailable". The hover card shows it. */
   label: string;
-  /** index into the threshold steps that produced the colour; -1 when no data */
+  /** index into the threshold steps that produced the colour; -1 for a half with no value */
   stepIndex: number;
-  value?: number;
-  percent?: number;
-  /** `percent` as text (`percentText`: "41%", "<1%", ">999%"); the card and the link labels show it */
-  percentDisplay?: string;
   /** the capacity in the canonical unit of the field (bit/s for a data rate), when the half has one */
   capacity?: number;
   capacitySource?: CapacitySource;
+}
+
+/** A link half with a value: the value, its display and its series are always there. */
+export interface HalfValue extends HalfPaint {
+  status: 'ok';
+  value: number;
+  display: DisplayValue;
+  series: SeriesInfo;
+  /** the load in percent of the capacity; a half with no capacity has none */
+  percent?: number;
+  /** `percent` as text (`percentText`: "41%", "<1%", ">999%"); the card and the link labels show it */
+  percentDisplay?: string;
   /** the capacity in the unit of the field, formatted once; the card and the labels show it.
    * Only its text is valid: its colour and percent do not follow the thresholds of the field. */
   capacityDisplay?: DisplayValue;
-  display?: DisplayValue;
-  series?: SeriesInfo;
 }
 
-export interface ShapeState {
-  status: BindStatus;
-  color: string;
-  /** none: the state shows in the text only */
-  target: ShapeTarget | 'none';
-  stepIndex: number;
-  text?: string;
-  value?: number;
-  display?: DisplayValue;
-  series?: SeriesInfo;
+/**
+ * A link half with no value. `nodata`: its query gives no value now. `unbound`: the direction is configured but
+ * cannot bind for this cell (its query is unknown, skipped or unusable).
+ */
+export interface HalfEmpty extends HalfPaint {
+  status: 'nodata' | 'unbound';
 }
+
+/** The state of a link half, by `status`: a half with a value, or a grey half with none. */
+export type HalfState = HalfValue | HalfEmpty;
+
+/**
+ * The value text on a cell (the `text` of its class): the reduced value in the display of its field, or the no-data
+ * text when the use gives no value.
+ */
+export type TextState =
+  { status: 'ok'; text: string; value: number; display: DisplayValue } | { status: 'nodata'; text: string };
 
 export interface LinkTarget {
   /** the resolved urlTitle; without it the card gives a default title */
@@ -323,70 +314,46 @@ export interface LinkTarget {
   newTab?: boolean;
 }
 
-/** Structured cause of a non-normal cell status, for problem grouping and hover cards. */
-export type StatusProblemKind =
-  | 'down'
-  | 'critical'
-  | 'warning'
-  | 'stale'
-  | 'no-data-down'
-  | 'no-data-nodata'
-  | 'no-value'
-  | 'partial-no-value'
-  | 'missing-timestamp'
-  | 'unsupported-data'
-  | 'query-failed'
-  | 'loading'
-  | 'invalid-binding'
-  | 'unknown-class'
-  | 'class-no-match'
-  | 'unknown-query'
-  | 'missing-attr'
-  | 'matcher-error';
-
 /**
- * The fields of a v4 status (spec 3.4, `StatusV4`) on the status of a patch. Each status comes from `statusViewOf`,
- * which sets `severity` and `refId`. A status paints with the exact colour of its value (`statusPaint`).
+ * One row of the card of a cell, in the order of the rows of its effective class. A `metadata` row holds its
+ * resolved text and a `drilldown` row its resolved URL; a row whose template does not resolve is not in the list
+ * (spec 3.3). A query row holds only its path: its series are in the bind result under the path of its use. Another
+ * row with a `url` holds the resolved URL of its link; a URL that does not resolve drops the link, not the row.
  */
-export interface StatusV4Fields {
-  /** the rank for the worst of N, the problem list and the legend */
-  severity: StatusView['state'];
-  /** the display colour of the value; a transparent colour keeps the drawn colour */
-  color?: string;
+export interface RowSlotV4 {
+  /** the path of the row in the config: the `UsePath` of its use (binding/report) */
+  path: string;
+  kind: RowV4['kind'];
+  label?: string;
   text?: string;
-  refId: string;
-  /** the raw value that gives `color` and `text`; the legend finds the mapping of the value with it */
-  value?: number;
-  /** structured cause for problem grouping and card texts */
-  statusKind?: StatusProblemKind;
-  /** partial coverage counts for `partial-no-value` */
-  partial?: { empty: number; total: number };
-  /** missing cell attribute name for `missing-attr` */
-  missingAttr?: string;
-  /** oldest last sample time in ms for `stale` */
-  sampleAt?: number;
-  /** freshness limit in ms for `stale` */
-  freshnessMs?: number;
-  /** true on a relative time range, false on an absolute range (for `stale`) */
-  relativeRange?: boolean;
-  /** shift between request start time and range end in ms on a relative range (for `stale`) */
-  lagMs?: number;
+  url?: string;
+  /** a row with `newTab: false` opens its link in the current tab */
+  newTab?: boolean;
 }
 
+/**
+ * The patch of a cell: what the bind gives for it, and what the painter, the card, the legend and the problem list
+ * read. The bind does not read the clock (spec 3.5): `atClock` gives the patches at a moment.
+ */
 export interface CellPatch {
   cellId: string;
-  scope: TemplateScope;
+  /** The status of the status use of the cell. A cell that cannot bind has a `missing` status with no refId. */
+  status?: Status;
+  /** On a relative time range: after the moment `at` (ms), the cell shows this stale `status`. */
+  staleAfter?: { at: number; status: Status };
   /** `labelMode`: what the value label of each half shows (`display.link.label.mode`, `none` when absent) */
   link?: { a2b?: HalfState; b2a?: HalfState; labelMode?: LinkLabelMode; arrow?: ArrowStyle };
-  shape?: ShapeState;
+  /** The value text on the cell. */
+  text?: TextState;
+  /** the display url after template resolution; dashboard variables are resolved later by replaceVariables */
+  urls: LinkTarget[];
+  /** The rows of the card. */
+  rows?: RowSlotV4[];
   /**
    * The cell is configured but nothing binds: an item that touched it was skipped, or its id is ambiguous. The
    * applier paints it in the no-data colour and never restores the drawn fill.
    */
   unavailable?: { reason: string; color: string };
-  /** the display url after template resolution; dashboard variables are resolved later by replaceVariables */
-  urls: LinkTarget[];
-  statusView?: StatusView & StatusV4Fields;
 }
 
 export type PatchMap = Map<string, CellPatch>;

@@ -326,14 +326,13 @@ function entryOfV4(block: LegendBlock, item: Item): LegendEntry | undefined {
 }
 
 /**
- * Adds the coloured value of a link half or a shape to `items`. A state with no data adds its cell to `nodata`. A
- * shape that colours nothing adds nothing.
+ * Adds the coloured value of a link half to `items`. A half with no data adds its cell to `nodata`.
  */
 function addItem(items: Item[], nodata: string[], cellId: string, state: HalfState | undefined) {
   if (!state) {
     return;
   }
-  if (state.status !== 'ok' || !state.series) {
+  if (state.status !== 'ok') {
     push(nodata, cellId);
     return;
   }
@@ -346,7 +345,7 @@ function addItem(items: Item[], nodata: string[], cellId: string, state: HalfSta
     stepIndex: state.stepIndex,
     percent: state.percent,
     value: state.value,
-    text: state.display?.text,
+    text: state.display.text,
   });
 }
 
@@ -419,7 +418,7 @@ export function buildLegendV4(patches: PatchMap, fields: Map<string, Field>, ctx
   for (const patch of patches.values()) {
     addItem(links, states.missing, patch.cellId, patch.link?.a2b);
     addItem(links, states.missing, patch.cellId, patch.link?.b2a);
-    const view = patch.statusView;
+    const view = patch.status;
     if (!view?.refId) {
       continue;
     }

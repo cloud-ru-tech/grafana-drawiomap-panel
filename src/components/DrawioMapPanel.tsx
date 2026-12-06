@@ -342,8 +342,6 @@ function DrawioMapPanelView(props: ViewProps) {
   });
   // The bind result at the current clock: the cards and the chart regions read the stale status.
   const shown = useMemo((): BindResultV4 => ({ ...bound, patches }), [bound, patches]);
-  // The rules of version 1 are not read. A saved value gives a setup problem in panel edit.
-  const legacyRules = Array.isArray(options.rules) ? options.rules.length : 0;
   const showProblems = opts.problems.show;
   const result = useMemo(() => {
     const queryInfo = describeQueries(data.request, datasourceName, replaceVariables);
@@ -354,25 +352,11 @@ function DrawioMapPanelView(props: ViewProps) {
       index: stage.index,
       data,
       queryInfo,
-      legacyRules,
       editing,
       showData: showProblems,
     });
-    return {
-      patches: patches as Map<string, CellPatch>,
-      problems,
-    };
-  }, [
-    bound,
-    patches,
-    legacyRules,
-    validated.parsed.config,
-    data,
-    replaceVariables,
-    stage.index,
-    editing,
-    showProblems,
-  ]);
+    return { patches, problems };
+  }, [bound, patches, validated.parsed.config, data, replaceVariables, stage.index, editing, showProblems]);
 
   // The corner row, the legend and the timestamp stay in the part of the panel that the page shows. The offsets go
   // on the box of the controls, not on the wrapper: the wrapper holds the svg.

@@ -18,7 +18,7 @@ import { indexSeries } from '../../query/seriesIndex';
 import { fitCells, type ViewBox } from '../../render/zoom';
 import { useBoundDiagram } from '../../stage/useBoundDiagram';
 import { useStage } from '../../stage/useStage';
-import { withDefaults, type Diagram, type Options, type PatchMap, type LinkWidthOptions } from '../../types';
+import { withDefaults, type Diagram, type Options, type LinkWidthOptions } from '../../types';
 import { chartUsesV4 } from '../../visuals/ChartLayer';
 import { setCellAttrs } from '../setCellAttrs';
 import { history, pushVersion, redo, undo } from '../history';
@@ -535,7 +535,7 @@ export function SplitEditor({
         <DiagramStage
           stage={stage}
           stageRef={stageRef}
-          patches={patches as PatchMap}
+          patches={patches}
           selection={selection}
           onSelect={onSelect}
           onBox={onBox}

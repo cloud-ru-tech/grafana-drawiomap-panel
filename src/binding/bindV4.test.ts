@@ -19,7 +19,8 @@ import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { netL2Pilot } from '../fixtures/pilots-v4';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
-import { bindV4, type PatchV4 } from './bindV4';
+import { bindV4 } from './bindV4';
+import { withValue } from './halfTestKit';
 import { bindContextFor } from './context';
 import type { ReportEntry } from './report';
 import { beforeFirstResult } from '../stage/drawBeforeData';
@@ -93,7 +94,7 @@ function run(config: unknown, cells: Cell[], frames: DataFrame[] = [], opts: Dat
 
 const entries = <K extends ReportEntry['kind']>(report: ReportEntry[], kind: K) =>
   report.filter((e): e is Extract<ReportEntry, { kind: K }> => e.kind === kind);
-const patch = (r: ReturnType<typeof bindV4>, id: string) => r.patches.get(id) as PatchV4;
+const patch = (r: ReturnType<typeof bindV4>, id: string) => r.patches.get(id)!;
 
 const HOST = { match: { key: 'job' }, status: 'up' };
 const hostConfig = (classes: Record<string, unknown> = { host: HOST }, overrides?: Record<string, unknown>) => ({
@@ -113,7 +114,7 @@ describe('bindV4: the report kinds of spec 4', () => {
       [frame('up', { job: 'b' })]
     );
     expect(entries(r.report, 'class-no-match')).toEqual([{ kind: 'class-no-match', cls: 'base', cellIds: ['a'] }]);
-    expect(patch(r, 'a').statusView).toMatchObject({ state: 'missing' });
+    expect(patch(r, 'a').status).toMatchObject({ state: 'missing' });
     expect(r.uses.get('a')).toBeUndefined();
   });
 
@@ -150,7 +151,7 @@ describe('bindV4: the report kinds of spec 4', () => {
       { kind: 'missing-attr', cls: 'lan', path: 'classes.lan.status', attr: 'from.key', cellIds: ['l'] },
     ]);
     // an invalid binding is never a proven outage, and it is not "no series"
-    expect(patch(r, 'a').statusView).toMatchObject({ state: 'missing' });
+    expect(patch(r, 'a').status).toMatchObject({ state: 'missing' });
     expect(entries(r.report, 'no-series')).toEqual([]);
   });
 
@@ -193,7 +194,7 @@ describe('bindV4: the report kinds of spec 4', () => {
     expect(entries(failed.report, 'query-unavailable')).toEqual([
       { kind: 'query-unavailable', refId: 'up', state: 'error', message: 'boom' },
     ]);
-    expect(patch(failed, 'a').statusView).toMatchObject({ state: 'missing', reason: 'Query failed' });
+    expect(patch(failed, 'a').status).toMatchObject({ state: 'missing', reason: 'Query failed' });
 
     const loading = run(hostConfig(), [['a', { bind: 'host', key: 'a' }]], [], {
       refs: ['up'],
@@ -209,7 +210,7 @@ describe('bindV4: the report kinds of spec 4', () => {
     expect(entries(r.report, 'unknown-ref')).toEqual([
       { kind: 'unknown-ref', cls: 'host', path: 'classes.host.status', refId: 'up' },
     ]);
-    expect(patch(r, 'a').statusView).toMatchObject({ state: 'missing', reason: 'Unknown query' });
+    expect(patch(r, 'a').status).toMatchObject({ state: 'missing', reason: 'Unknown query' });
     expect(entries(r.report, 'no-series')).toEqual([]);
   });
 
@@ -243,7 +244,7 @@ describe('bindV4: the report kinds of spec 4', () => {
     expect(entries(r.report, 'no-series')).toEqual([
       { kind: 'no-series', cls: 'host', use: 'classes.host.status', refId: 'up', cellIds: ['a'] },
     ]);
-    expect(patch(r, 'a').statusView).toMatchObject({ state: 'down' });
+    expect(patch(r, 'a').status).toMatchObject({ state: 'down' });
   });
 
   it('many-series: the count per cell where one series is expected', () => {
@@ -334,7 +335,7 @@ describe('bindV4: the report kinds of spec 4', () => {
     expect(entries(r.report, 'unit-mismatch')).toEqual([
       { kind: 'unit-mismatch', cls: 'host', use: 'classes.host.text', units: ['bps', 'percent'], cellIds: ['a'] },
     ]);
-    expect(patch(r, 'a').shape).toMatchObject({ status: 'nodata', text: '–' });
+    expect(patch(r, 'a').text).toEqual({ status: 'nodata', text: '–' });
   });
 
   const LINK = { match: { key: 'name' }, up: 'tx', down: 'rx', capacity: 'speed' };
@@ -385,7 +386,7 @@ describe('bindV4: the report kinds of spec 4', () => {
     );
     expect(entries(r.report, 'bad-cap')).toEqual([{ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l'] }]);
     expect(patch(r, 'l').link?.a2b).toMatchObject({ status: 'ok', value: 5e8 });
-    expect(patch(r, 'l').link?.a2b?.percent).toBeUndefined();
+    expect(patch(r, 'l').link?.a2b).not.toHaveProperty('percent', expect.anything());
   });
 
   it('the attribute capacity is the second name of cap (portograph contract)', () => {
@@ -634,9 +635,9 @@ describe('bindV4: the engine', () => {
       ],
       [frame('up', { job: 'b' })]
     );
-    expect(patch(r, 'a').statusView).toMatchObject({ state: 'missing', reason: 'Binding is not valid' });
+    expect(patch(r, 'a').status).toMatchObject({ state: 'missing', reason: 'Binding is not valid' });
     expect(patch(r, 'a').unavailable?.reason).toBe('Binding is not valid');
-    expect(patch(r, 'b').statusView).toMatchObject({ state: 'normal', refId: 'up' });
+    expect(patch(r, 'b').status).toMatchObject({ state: 'normal', refId: 'up' });
     expect(entries(r.report, 'unknown-class')).toEqual([]);
   });
 
@@ -649,8 +650,8 @@ describe('bindV4: the engine', () => {
       ],
       [frame('up', { job: 'a' }), frame('up', { job: 'b' })]
     );
-    expect(patch(r, 'a').statusView).toMatchObject({ state: 'missing', reason: 'Binding is not valid' });
-    expect(patch(r, 'b').statusView).toMatchObject({ state: 'normal' });
+    expect(patch(r, 'a').status).toMatchObject({ state: 'missing', reason: 'Binding is not valid' });
+    expect(patch(r, 'b').status).toMatchObject({ state: 'normal' });
   });
 
   it('a class whose only cell has an invalid override still has cells: no class-no-cells', () => {
@@ -659,7 +660,7 @@ describe('bindV4: the engine', () => {
       [['a', { bind: 'host', key: 'a' }]],
       [frame('up', { job: 'a' })]
     );
-    expect(patch(r, 'a').statusView).toMatchObject({ state: 'missing', reason: 'Binding is not valid' });
+    expect(patch(r, 'a').status).toMatchObject({ state: 'missing', reason: 'Binding is not valid' });
     expect(entries(r.report, 'class-no-cells')).toEqual([]);
   });
 
@@ -721,7 +722,7 @@ describe('bindV4: the engine', () => {
       ]
     );
     expect(entries(r.report, 'many-series')).toEqual([]);
-    expect(patch(r, 'a').shape).toMatchObject({ status: 'ok', value: 1.5e6, target: 'none', text: '1.50 Mb/s' });
+    expect(patch(r, 'a').text).toMatchObject({ status: 'ok', value: 1.5e6, text: '1.50 Mb/s' });
   });
 
   it('a value row with N series and no reduce gives many-series', () => {
@@ -913,7 +914,7 @@ describe('bindV4: the engine', () => {
       expect(entries(r.report, 'missing-attr')).toEqual([
         { kind: 'missing-attr', cls: 'wire', path: 'classes.wire.status', attr: 'from.constructor', cellIds: ['e'] },
       ]);
-      expect(patch(r, 'h').statusView).toMatchObject({ state: 'normal' });
+      expect(patch(r, 'h').status).toMatchObject({ state: 'normal' });
     });
 
     it('comes from the container when the container has it as an own attribute', () => {
@@ -995,9 +996,8 @@ describe('bindV4: the engine', () => {
       { type: MappingType.ValueToText, options: { '0': { text: 'Offline', color: 'magenta' } } },
     ];
     const r = run(hostConfig(), [['a', { bind: 'host', key: 'a' }]], [frame('up', { job: 'a' }, [0], { mappings })]);
-    expect(patch(r, 'a').statusView).toMatchObject({ text: 'Offline', refId: 'up' });
-    expect(patch(r, 'a').statusV4).toMatchObject({ text: 'Offline', refId: 'up' });
-    expect(patch(r, 'a').statusView?.color).toBe(theme.visualization.getColorByName('magenta'));
+    expect(patch(r, 'a').status).toMatchObject({ text: 'Offline', refId: 'up' });
+    expect(patch(r, 'a').status?.color).toBe(theme.visualization.getColorByName('magenta'));
   });
 
   it('A18: during a refresh a refId with no frame yet is loading, and missing: down does not apply', () => {
@@ -1007,7 +1007,7 @@ describe('bindV4: the engine', () => {
       [frame('cpu', { job: 'a' })],
       { refs: ['up'], state: LoadingState.Loading }
     );
-    expect(patch(r, 'a').statusView).toMatchObject({ state: 'missing', reason: 'Loading data' });
+    expect(patch(r, 'a').status).toMatchObject({ state: 'missing', reason: 'Loading data' });
     expect(entries(r.report, 'no-series')).toEqual([]);
   });
 
@@ -1016,12 +1016,12 @@ describe('bindV4: the engine', () => {
     const old = [frame('up', { job: 'a' }, [1], {}, [0])];
     const relative = run(hostConfig(), cells, old, { timeRange: range('now') });
     expect(relative.deadlines).toEqual([180_000]);
-    expect(patch(relative, 'a').staleStatusV4).toMatchObject({ after: 180_000, status: { state: 'stale' } });
-    expect(patch(relative, 'a').statusView).toMatchObject({ state: 'normal' });
+    expect(patch(relative, 'a').staleAfter).toMatchObject({ at: 180_000, status: { state: 'stale' } });
+    expect(patch(relative, 'a').status).toMatchObject({ state: 'normal' });
 
     const absolute = run(hostConfig({ host: { ...HOST, freshness: '1m' } }), cells, old);
     expect(absolute.deadlines).toEqual([]);
-    expect(patch(absolute, 'a').statusView).toMatchObject({ state: 'stale' });
+    expect(patch(absolute, 'a').status).toMatchObject({ state: 'stale' });
   });
 
   describe('an old series next to an all-null series: stale ranks above missing (gate A2)', () => {
@@ -1030,30 +1030,30 @@ describe('bindV4: the engine', () => {
 
     it('an absolute range makes the cell stale', () => {
       const r = run(hostConfig({ host: { ...HOST, freshness: '1m' } }), cells, mixed);
-      expect(patch(r, 'a').statusView).toMatchObject({ state: 'stale' });
+      expect(patch(r, 'a').status).toMatchObject({ state: 'stale' });
       expect(r.deadlines).toEqual([]);
     });
 
     it('a relative range keeps the coverage reason and gives the clock a stale deadline', () => {
       const r = run(hostConfig(), cells, mixed, { timeRange: range('now') });
-      expect(patch(r, 'a').statusView).toMatchObject({ state: 'missing', reason: '1 of 2 series have no value' });
+      expect(patch(r, 'a').status).toMatchObject({ state: 'missing', reason: '1 of 2 series have no value' });
       expect(r.deadlines).toEqual([180_000]);
-      expect(patch(r, 'a').staleStatusV4).toMatchObject({ after: 180_000, status: { state: 'stale' } });
+      expect(patch(r, 'a').staleAfter).toMatchObject({ at: 180_000, status: { state: 'stale' } });
     });
 
     it('all-null series and a failed query stay missing with no deadline', () => {
       const allNull = [frame('up', { job: 'a' }, [null], {}, [0])];
       const r = run(hostConfig(), cells, allNull, { timeRange: range('now') });
-      expect(patch(r, 'a').statusView).toMatchObject({ state: 'missing', reason: 'No value' });
+      expect(patch(r, 'a').status).toMatchObject({ state: 'missing', reason: 'No value' });
       expect(r.deadlines).toEqual([]);
       const failed = run(hostConfig(), cells, mixed, {
         timeRange: range('now'),
         state: LoadingState.Error,
         errors: [{ refId: 'up', message: 'boom' }],
       });
-      expect(patch(failed, 'a').statusView).toMatchObject({ state: 'missing' });
+      expect(patch(failed, 'a').status).toMatchObject({ state: 'missing' });
       expect(failed.deadlines).toEqual([]);
-      expect(patch(failed, 'a').staleStatusV4).toBeUndefined();
+      expect(patch(failed, 'a').staleAfter).toBeUndefined();
     });
   });
 
@@ -1084,12 +1084,12 @@ describe('bindV4: the engine', () => {
       ],
       [frame('up', { job: 'a' }), frame('up', { job: 'b' })]
     );
-    expect(patch(r, 'a').rowsV4).toEqual([
+    expect(patch(r, 'a').rows).toEqual([
       { path: 'classes.host.rows[0]', kind: 'metadata', label: 'Role', text: 'router' },
       { path: 'classes.host.rows[1]', kind: 'history' },
       { path: 'classes.host.rows[2]', kind: 'drilldown', label: 'Open a', url: '/d/host?var-job=a' },
     ]);
-    expect(patch(r, 'b').rowsV4?.map((row) => row.kind)).toEqual(['history', 'drilldown']);
+    expect(patch(r, 'b').rows?.map((row) => row.kind)).toEqual(['history', 'drilldown']);
     expect(entries(r.report, 'missing-attr')).toEqual([
       { kind: 'missing-attr', cls: 'host', path: 'classes.host.rows[0].text', attr: 'role', cellIds: ['b'] },
     ]);
@@ -1113,13 +1113,13 @@ describe('bindV4: the engine', () => {
       ],
       [frame('up', { job: 'a' }), frame('up', { job: 'b' })]
     );
-    expect(patch(r, 'a').rowsV4).toEqual([
+    expect(patch(r, 'a').rows).toEqual([
       { path: 'classes.host.rows[0]', kind: 'metadata', label: 'Role', text: 'a', url: '/d/role?var-job=a&r=edge' },
       { path: 'classes.host.rows[1]', kind: 'history', url: 'https://example.com/a', newTab: false },
       { path: 'classes.host.rows[2]', kind: 'value' },
     ]);
     // b has no role: the metadata row stays, with no link
-    expect(patch(r, 'b').rowsV4).toEqual([
+    expect(patch(r, 'b').rows).toEqual([
       { path: 'classes.host.rows[0]', kind: 'metadata', label: 'Role', text: 'b' },
       { path: 'classes.host.rows[1]', kind: 'history', url: 'https://example.com/b', newTab: false },
       { path: 'classes.host.rows[2]', kind: 'value' },
@@ -1270,7 +1270,7 @@ describe('bindV4: measured links (S4b)', () => {
           .filter((u) => u.end)
           .every((u) => u.end === end)
       ).toBe(true);
-      expect(patch(inferred, 'l').link?.a2b?.value).toBe(end === 'target' ? 2e6 : 7e6);
+      expect(withValue(patch(inferred, 'l').link?.a2b).value).toBe(end === 'target' ? 2e6 : 7e6);
     }
   );
 
@@ -1306,7 +1306,7 @@ describe('bindV4: measured links (S4b)', () => {
     expect(r.report).toEqual([]);
     expect(r.measured.get('l')).toEqual({ end: 'source', reason: 'own', needs: [] });
     expect(r.uses.get('l')!.map((u) => u.refId)).toEqual(['tx', 'tx', 'rx', 'tx']);
-    expect(patch(r, 'l').shape?.value).toBe(7e6);
+    expect(patch(r, 'l').text).toMatchObject({ status: 'ok', value: 7e6 });
     expect(patch(r, 'l').urls).toEqual([{ url: '/d/demo?edge=l' }]);
   });
 
@@ -1336,7 +1336,7 @@ describe('bindV4: measured links (S4b)', () => {
         .filter((u) => u.kind === 'up' || u.kind === 'down')
         .map((u) => u.end)
     ).toEqual(['target', 'target']);
-    expect(patch(r, 'l').link?.a2b?.value).toBe(2e6);
+    expect(withValue(patch(r, 'l').link?.a2b).value).toBe(2e6);
   });
 
   it.each(['${id}', '${from.id}', '${key}'])('AC23: keeps end-free rows and resolves unmeasured URL %s', (url) => {
@@ -1352,7 +1352,7 @@ describe('bindV4: measured links (S4b)', () => {
     const r = bind(cls, cells('none'), [frame('own', { edge: 'l' }, [42])]);
     expect(r.uses.get('l')!.map((u) => u.refId)).toEqual(['own']);
     expect(patch(r, 'l').link).toBeUndefined();
-    expect(patch(r, 'l').rowsV4).toEqual([{ path: 'classes.lan.rows[0]', kind: 'value' }]);
+    expect(patch(r, 'l').rows).toEqual([{ path: 'classes.lan.rows[0]', kind: 'value' }]);
     expect(patch(r, 'l').urls).toEqual(
       url === '${key}' ? [] : [{ url: `/d/demo?key=${url === '${id}' ? 'l' : 'pa'}` }]
     );
@@ -1474,7 +1474,7 @@ describe('bindV4: measured links (S4b)', () => {
       expect(r.measured.get('l')).toMatchObject({ end: 'target', reason: variant === 'at' ? 'at' : 'only' });
       expect(entries(r.report, 'unmeasured-link')).toEqual([]);
       expect(entries(r.report, 'missing-attr').length).toBe(variant === 'at' ? 2 : 0);
-      expect(patch(r, 'l').link?.a2b?.value).toBe(2e6);
+      expect(withValue(patch(r, 'l').link?.a2b).value).toBe(2e6);
     }
   });
 });
@@ -1610,7 +1610,7 @@ describe('bindV4: the placeholder data of scenes before the first query result',
   it('reads as loading, never down, for a panel that Draw before data opened, until its first result', () => {
     const key = openedPanelKey();
     const pre = bindV4({ index, validated, data: beforeFirstResult(key, placeholder()), ctx });
-    expect(patch(pre, 'a').statusView).toMatchObject({ state: 'missing', reason: 'Loading data' });
+    expect(patch(pre, 'a').status).toMatchObject({ state: 'missing', reason: 'Loading data' });
     expect(patch(pre, 'l').link?.a2b).toMatchObject({ status: 'nodata', label: 'no data' });
     expect(patch(pre, 'l').link?.b2a).toMatchObject({ status: 'nodata', label: 'no data' });
     expect(entries(pre.report, 'query-unavailable')).toEqual([
@@ -1624,7 +1624,7 @@ describe('bindV4: the placeholder data of scenes before the first query result',
     // the first result (a real Done has a request) ends the wait: missing: down reports down
     const realDone = panelData([], { refs: ['up', 'tx', 'rx'] });
     const done = bindV4({ index, validated, data: beforeFirstResult(key, realDone), ctx });
-    expect(patch(done, 'a').statusView).toMatchObject({ state: 'down', reason: 'No data' });
+    expect(patch(done, 'a').status).toMatchObject({ state: 'down', reason: 'No data' });
     expect(entries(done.report, 'no-series')).toHaveLength(3);
     // after it, the placeholder (for example: all queries removed) is no data again
     const later = placeholder();
@@ -1636,7 +1636,7 @@ describe('bindV4: the placeholder data of scenes before the first query result',
     expect(beforeFirstResult(() => {}, data)).toBe(data);
     expect(beforeFirstResult(undefined, data)).toBe(data);
     const r = bindV4({ index, validated, data, ctx });
-    expect(patch(r, 'a').statusView).toMatchObject({ state: 'down', reason: 'No data' });
+    expect(patch(r, 'a').status).toMatchObject({ state: 'down', reason: 'No data' });
     expect(entries(r.report, 'query-unavailable')).toEqual([]);
   });
 });

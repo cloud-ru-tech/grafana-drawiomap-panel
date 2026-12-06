@@ -8,8 +8,8 @@ import {
   type ThresholdsConfig,
   ThresholdsMode,
 } from '@grafana/data';
-import { statusLevel, type StatusView } from './status';
-import type { HalfState, StatusV4Fields } from '../types';
+import { statusLevel, type Status } from './status';
+import type { HalfState } from '../types';
 
 /** A CSS colour that the painter writes on a cell. */
 export type Paint = string;
@@ -103,7 +103,7 @@ export function schemeColor(theme: GrafanaTheme2, text: string): string | undefi
  * warning, the no-data grey for missing. Stale has the colour of the panel option **Stale colour** (`staleColor`,
  * resolved), else the default grey. The elements, the problem icon and the legend share it.
  */
-export function statusColor(status: Pick<StatusView, 'state'>, theme: GrafanaTheme2, staleColor?: string): string {
+export function statusColor(status: Pick<Status, 'state'>, theme: GrafanaTheme2, staleColor?: string): string {
   if (status.state === 'stale') {
     return staleColor || DEFAULT_STALE_COLOR;
   }
@@ -120,7 +120,7 @@ export function statusColor(status: Pick<StatusView, 'state'>, theme: GrafanaThe
  * themes (the palette orange is too light for text on a white card). The paint, the problem icon and the legend use
  * `statusColor`. Stale is grey text, as its default paint.
  */
-export function statusTextColor(status: Pick<StatusView, 'state'>, theme: GrafanaTheme2): string {
+export function statusTextColor(status: Pick<Status, 'state'>, theme: GrafanaTheme2): string {
   if (status.state === 'stale') {
     return theme.colors.text.secondary;
   }
@@ -132,33 +132,27 @@ export function statusTextColor(status: Pick<StatusView, 'state'>, theme: Grafan
       : theme.colors.text.secondary;
 }
 
-/** The colour a status paints its element with (`statusPaintV4`); undefined with no status or the drawn colour. */
-export function statusPaint(
-  status: (Pick<StatusView, 'state'> & StatusV4Fields) | undefined,
-  theme: GrafanaTheme2,
-  staleColor?: string
-): string | undefined {
-  return status ? (statusPaintV4(status, theme, staleColor) ?? undefined) : undefined;
-}
-
 /**
- * The colour a v4 status paints its cell with (spec 3.4): the exact colour of the value for each value state, normal
- * included. Stale has the **Stale colour** (default grey) and missing the no-data grey, and give the red of a down with no value
- * (`missing: down`). Null when the cell keeps its drawn colour: a transparent value colour, or a normal status with no
- * colour.
+ * The colour a status paints its cell with (spec 3.4): the exact colour of the value for each value state, normal
+ * included. Stale has the **Stale colour** (default grey) and missing the no-data grey. A state that is not normal and
+ * has no value colour has its theme colour: the red of a down with no value (`missing: down`). Undefined when the
+ * cell keeps its drawn colour: no status, a transparent value colour, or a normal status with no colour.
  */
-export function statusPaintV4(
-  status: Pick<StatusView, 'state'> & StatusV4Fields,
+export function statusPaint(
+  status: Pick<Status, 'state' | 'color'> | undefined,
   theme: GrafanaTheme2,
   staleColor?: string
-): Paint | null {
+): Paint | undefined {
+  if (!status) {
+    return undefined;
+  }
   if (status.state === 'missing' || status.state === 'stale') {
     return statusColor(status, theme, staleColor);
   }
   if (!status.color) {
-    return status.state === 'normal' ? null : statusColor(status, theme, staleColor);
+    return status.state === 'normal' ? undefined : statusColor(status, theme, staleColor);
   }
-  return alphaOf(status.color) > 0 ? status.color : null;
+  return alphaOf(status.color) > 0 ? status.color : undefined;
 }
 
 /**
@@ -170,16 +164,16 @@ export function statusPaintV4(
 export function linkStatusPaint(
   patch: {
     link?: { a2b?: HalfState; b2a?: HalfState };
-    statusView?: Pick<StatusView, 'state'> & StatusV4Fields;
+    status?: Pick<Status, 'state' | 'color'>;
   },
   theme: GrafanaTheme2,
   staleColor?: string
-): string | undefined {
+): Paint | undefined {
   const halves = !!(patch.link?.a2b || patch.link?.b2a);
-  if (halves && patch.statusView?.state === 'missing') {
+  if (halves && patch.status?.state === 'missing') {
     return undefined;
   }
-  return statusPaint(patch.statusView, theme, staleColor);
+  return statusPaint(patch.status, theme, staleColor);
 }
 
 /** The share of the status colour in the tinted fill of a device. */

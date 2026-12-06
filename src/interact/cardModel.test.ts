@@ -18,7 +18,8 @@ import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bindContextFor } from '../binding/context';
 import { bindV4 } from '../binding/bindV4';
 import { validateConfig } from '../model/validate';
-import type { CellEntry, CellIndex, CellMeta, CellPatch } from '../types';
+import type { Status } from '../binding/status';
+import type { CellEntry, CellIndex, CellMeta } from '../types';
 import type { Series } from '../query/snapshot';
 import {
   buildCardV4,
@@ -343,29 +344,20 @@ describe('staleDeadline', () => {
 describe('opensCard', () => {
   const bare = (over: Partial<Parameters<typeof opensCard>[0]> = {}): Parameters<typeof opensCard>[0] => ({
     cellId: 'node-rtr-a',
-    scope: { cell: { key: 'node-rtr-a' } },
     urls: [],
     ...over,
   });
-  const statusView: NonNullable<CellPatch['statusView']> = {
-    state: 'down',
-    severity: 'down',
-    refId: 'up',
-    reason: 'Device down',
-    conditionKey: 'health',
-    queryIds: [],
-    coverage: { available: 1, expected: 1 },
-  };
+  const status: Status = { state: 'down', text: '–', refId: 'up', reason: 'Device down' };
   it('is true for a cell with a url, a row of its class or a status', () => {
     expect(opensCard(bare({ urls: [{ url: '/d/x' }] }))).toBe(true);
     expect(
-      opensCard(bare({ rowsV4: [{ path: 'rows[0]', kind: 'metadata', label: 'Device', text: 'node-rtr-a' }] }))
+      opensCard(bare({ rows: [{ path: 'rows[0]', kind: 'metadata', label: 'Device', text: 'node-rtr-a' }] }))
     ).toBe(true);
-    expect(opensCard(bare({ statusView }))).toBe(true);
+    expect(opensCard(bare({ status }))).toBe(true);
   });
   it('is false for a cell that only colours, or has an empty list of rows', () => {
     expect(opensCard(bare())).toBe(false);
-    expect(opensCard(bare({ rowsV4: [] }))).toBe(false);
+    expect(opensCard(bare({ rows: [] }))).toBe(false);
   });
   it('is true for a cell whose series have data links, for example a link with only up and down', () => {
     const series = (config: FieldConfig): Series => {

@@ -19,6 +19,7 @@ import { fieldDisplay, type HistoryModel } from '../query/frames';
 import { indexSeries } from '../query/seriesIndex';
 import { directionHistory } from './rowData';
 import { halfState, type HalfContext, percentText } from './engine';
+import { withValue } from './halfTestKit';
 
 const theme = createTheme();
 const ctx: HalfContext = {
@@ -64,22 +65,24 @@ const ready = (frames: DataFrame[], refId = 'T'): Extract<HistoryModel, { state:
 const cap = (amount?: number, source: CapacitySource = 'attr') => ({ amount, source });
 const labels = { job: 'node-rtr-a', device: 'wan1' };
 /** One half: the traffic of a field config, against a capacity in bit/s. */
-const half = (config: Field['config'], value: number, amount?: number, context: HalfContext = real) =>
-  halfState(historyOf([frame('T', labels, [value], config)]), 'T', cap(amount), context);
+const half = (config: Field['config'], value: number, amount?: number, context: HalfContext = real) => {
+  const { state, notes } = halfState(historyOf([frame('T', labels, [value], config)]), 'T', cap(amount), context);
+  return { state: withValue(state), notes };
+};
 
 describe('halfState: the link halves', () => {
   const model = historyOf([frame('T', labels, [40e6, 41e6], { unit: 'bps' })]);
   it('colours a half against the capacity and gives the card text', () => {
     const { state, notes } = halfState(model, 'T', cap(1e8, 'attr'), ctx);
     expect(state).toMatchObject({ status: 'ok', value: 41e6, capacity: 1e8, capacitySource: 'attr' });
-    expect(state.percent).toBeCloseTo(41);
+    expect(withValue(state).percent).toBeCloseTo(41);
     expect(state.stepIndex).toBe(0);
     expect(state.label).toMatch(/^41(\.0)? Mb\/s · 41% of 100 Mb\/s$/);
     expect(state.width).toBeCloseTo(2 + 8 * 0.41);
     expect(notes).toEqual([]);
   });
   it('reads the last value of the history', () => {
-    expect(halfState(model, 'T', cap(1e8), ctx).state.value).toBe(41e6);
+    expect(withValue(halfState(model, 'T', cap(1e8), ctx).state).value).toBe(41e6);
   });
   it('goes red at 90 percent', () => {
     const busy = historyOf([frame('T', labels, [90e6], { unit: 'bps' })]);
@@ -101,7 +104,7 @@ describe('halfState: the link halves', () => {
       capacity: 1e8,
       capacitySource: 'series',
     });
-    expect(state.percent).toBeUndefined();
+    expect(state).not.toHaveProperty('percent');
     expect(notes).toEqual([]);
   });
   it.each([
@@ -151,13 +154,13 @@ describe('halfState: the capacity source', () => {
   it('series: keeps the source and the percent of the capacity in bit/s', () => {
     const { state } = halfState(historyOf([frame('T', labels, [4e7], { unit: 'bps' })]), 'T', cap(1e8, 'series'), real);
     expect(state).toMatchObject({ capacitySource: 'series', capacity: 1e8 });
-    expect(state.percent).toBeCloseTo(40);
+    expect(withValue(state).percent).toBeCloseTo(40);
     expect(state.label).toMatch(/^40(\.0)? Mb\/s · 40% of 100 Mb\/s$/);
   });
   it('attr: keeps the source of a cell attribute', () => {
     const { state } = halfState(historyOf([frame('T', labels, [4e7], { unit: 'bps' })]), 'T', cap(2e8, 'attr'), real);
     expect(state).toMatchObject({ capacitySource: 'attr', capacity: 2e8 });
-    expect(state.percent).toBeCloseTo(20);
+    expect(withValue(state).percent).toBeCloseTo(20);
   });
   it('none: no capacity, no percent, the colour of the raw value', () => {
     const { state } = half({ unit: 'bps' }, 4e7);
@@ -172,7 +175,7 @@ describe('halfState: the capacity source', () => {
       real
     );
     expect(state.capacitySource).toBe('none');
-    expect(state.percent).toBeUndefined();
+    expect(withValue(state).percent).toBeUndefined();
   });
   it('width follows the percent between the minimum and the maximum', () => {
     expect(half({ unit: 'Bps' }, 5e6, 1e8).state.width).toBeCloseTo(2 + 8 * 0.4);
@@ -239,7 +242,8 @@ describe('halfState: the colours from the Grafana field config', () => {
   });
   // no panel thresholds: the colours come from the field config only
   const gctx: HalfContext = { ...real, fieldThresholds: undefined };
-  const at = (refId: string, amount?: number) => halfState(historyOf(frames, refId), refId, cap(amount), gctx).state;
+  const at = (refId: string, amount?: number) =>
+    withValue(halfState(historyOf(frames, refId), refId, cap(amount), gctx).state);
 
   it('colours a half by the continuous scheme of its field at the percent of the capacity', () => {
     const h = at('A', 1e8);
@@ -286,8 +290,8 @@ describe('halfState: the capacity text in the unit of the field', () => {
   it('no data stays grey without a percent; no capacity gives no percent and no capacity text', () => {
     const { state: nodata } = halfState({ state: 'empty', fetchedAt: 0, fromCache: false }, 'T', cap(1e8), real);
     expect(nodata).toMatchObject({ status: 'nodata', label: 'no data', capacity: 1e8 });
-    expect(nodata.percent).toBeUndefined();
-    expect(nodata.capacityDisplay).toBeUndefined();
+    expect(nodata).not.toHaveProperty('percent');
+    expect(nodata).not.toHaveProperty('capacityDisplay');
     const { state: free } = half({ unit: 'bps' }, 41e6);
     expect(free).toMatchObject({ status: 'ok', capacitySource: 'none' });
     expect(free.percent).toBeUndefined();
@@ -326,7 +330,7 @@ describe('halfState: the series of the state', () => {
         ],
       }),
     ]);
-  const seriesOf = (m: HistoryModel, refId = 'T') => halfState(m, refId, cap(), ctx).state.series!;
+  const seriesOf = (m: HistoryModel, refId = 'T') => withValue(halfState(m, refId, cap(), ctx).state).series;
   it('gives the same SeriesInfo object twice for one model and one refId', () => {
     const m = model();
     const first = seriesOf(m);

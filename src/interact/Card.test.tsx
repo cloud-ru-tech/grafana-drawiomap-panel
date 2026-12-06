@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Card, HOVER_CHART_DWELL_MS } from './Card';
 import type { CardModelV4, CardRowV4, HistoryRowV4 } from './cardModel';
 import { statusTextColor } from '../binding/color';
-import type { StatusView } from '../binding/status';
+import type { StatusState } from '../binding/status';
 
 const { sparkline, transitions } = vi.hoisted(() => ({
   sparkline: vi.fn((_props: any) => <canvas data-testid="grafana-sparkline" />),
@@ -647,7 +647,7 @@ describe('deferred charts', () => {
 });
 
 describe('the status row', () => {
-  const statusRow = (status: StatusView['state']): CardRowV4 => ({
+  const statusRow = (status: StatusState): CardRowV4 => ({
     key: 'status',
     kind: 'status',
     title: status,

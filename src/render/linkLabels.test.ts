@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createTheme } from '@grafana/data';
-import type { CellIndex, CellPatch, HalfState, PatchMap } from '../types';
+import type { CellIndex, CellPatch, HalfState, HalfValue, PatchMap } from '../types';
+import { okHalf } from '../binding/halfTestKit';
+import type { Status } from '../binding/status';
 import { cellAt, patchAt } from '../interact/hit';
 import { buildCellIndex } from './svgStage';
 import { renderOverlay } from './overlay';
@@ -19,9 +21,6 @@ import {
 import { cornersOf, LINK_LABEL_GEOMETRY } from './labelPlacement';
 import type { Point } from './geometry';
 import { FOCUS_LAYER, focusCells } from './linkFocus';
-
-/** The status of a patch, as `statusViewOf` gives it. */
-type PatchStatus = NonNullable<CellPatch['statusView']>;
 
 /*
  * A plain diagram: two nodes and one edge of 320 units between them. The split is at x = 200; the a2b leg runs
@@ -43,21 +42,18 @@ function build(svg = SVG()): { root: SVGSVGElement; index: CellIndex } {
   const root = host.querySelector('svg') as SVGSVGElement;
   return { root, index: buildCellIndex(root) };
 }
-const half = (over: Partial<HalfState> = {}): HalfState => ({
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: '41 Mb/s · 41% of 100 Mb/s',
-  stepIndex: 0,
-  percent: 41,
-  percentDisplay: '41%',
-  display: { text: '41', suffix: ' Mb/s', numeric: 41 },
-  ...over,
-});
+const half = (over: Partial<HalfValue> = {}): HalfValue =>
+  okHalf({
+    width: 4,
+    label: '41 Mb/s · 41% of 100 Mb/s',
+    percent: 41,
+    percentDisplay: '41%',
+    display: { text: '41', suffix: ' Mb/s', numeric: 41 },
+    ...over,
+  });
 const nodata = (): HalfState => ({ status: 'nodata', color: '#888', width: 2, label: 'no data', stepIndex: -1 });
 const linkPatch = (cellId: string, link: CellPatch['link']): CellPatch => ({
   cellId,
-  scope: { cell: {} },
   urls: [],
   link,
 });
@@ -261,8 +257,8 @@ describe('renderLinkLabels: the layer and its elements', () => {
 
 describe('renderLinkLabels: the refresh path', () => {
   const two = (
-    a: Partial<HalfState> = {},
-    b: Partial<HalfState> = {},
+    a: Partial<HalfValue> = {},
+    b: Partial<HalfValue> = {},
     mode: 'percent' | 'value' = 'percent'
   ): PatchMap => new Map([['e1', linkPatch('e1', { arrow: 'triangle', a2b: half(a), b2a: half(b), labelMode: mode })]]);
   it('a half that gets wide grows its head on a refresh; no label moves and the cuts stay', () => {
@@ -761,7 +757,7 @@ describe('renderLinkLabels: a refresh cuts only the links that changed', () => {
         `<g data-cell-id="b${i}"><g><rect x="360" y="${i * 60 - 20}" width="40" height="40"/></g></g>`
     )
     .join('')}</svg>`;
-  const value = (text: string, over: Partial<HalfState> = {}): HalfState =>
+  const value = (text: string, over: Partial<HalfValue> = {}): HalfState =>
     half({ display: { text, suffix: ' Mb/s', numeric: Number(text) }, ...over });
   type Link = { a2b: HalfState; b2a: HalfState };
   const patchesOf = (links: Link[]): PatchMap =>
@@ -994,20 +990,16 @@ describe('renderLinkLabels: obstacles', () => {
   it('the clearance of a node body is half its drawn stroke: a status border of 12 reserves 6 (R5)', () => {
     const node = `<g data-cell-id="n3"><g><rect x="100" y="20" width="40" height="30" stroke-width="8"/></g></g>`;
     const { root, index } = build(SVG(node));
-    const statusView: PatchStatus = {
+    const status: Status = {
       state: 'down',
-      severity: 'down',
+      text: '–',
       refId: 'up',
       reason: 'Down',
-      conditionKey: 'k',
-      queryIds: ['q'],
-      coverage: { available: 1, expected: 1 },
     };
     const down: CellPatch = {
       cellId: 'n3',
-      scope: { cell: {} },
       urls: [],
-      statusView,
+      status,
     };
     const before = stageObstacles(root, index, new Map(), 10);
     // the reach is the border a down status gives (12), also while the status is normal
@@ -1026,20 +1018,16 @@ describe('renderLinkLabels: obstacles', () => {
   it('a status border keeps the same grid clearance through down and normal', () => {
     const node = `<g data-cell-id="n6"><g><rect x="100" y="20" width="40" height="30" stroke-width="1.5"/></g></g>`;
     const { root, index } = build(SVG(node));
-    const view = (state: 'down' | 'normal'): PatchStatus => ({
+    const view = (state: 'down' | 'normal'): Status => ({
       state,
-      severity: state,
+      text: '–',
       refId: 'up',
       reason: state,
-      conditionKey: 'k',
-      queryIds: ['q'],
-      coverage: { available: 1, expected: 1 },
     });
     const patch = (state: 'down' | 'normal'): CellPatch => ({
       cellId: 'n6',
-      scope: { cell: {} },
       urls: [],
-      statusView: view(state),
+      status: view(state),
     });
     const ctx = { theme, osDark: false };
     const grid = stageObstacles(root, index, new Map(), 10);
@@ -1079,16 +1067,13 @@ describe('renderLinkLabels: obstacles', () => {
   });
   it('a status on a patched edge reserves no room: the obstacles are the stroke pieces and the node bodies', () => {
     const { root, index } = build();
-    const statusView: PatchStatus = {
+    const status: Status = {
       state: 'down',
-      severity: 'down',
+      text: '–',
       refId: 'up',
       reason: 'Down',
-      conditionKey: 'k',
-      queryIds: ['q'],
-      coverage: { available: 1, expected: 1 },
     };
-    const patch: CellPatch = { ...linkPatch('e1', { a2b: half(), labelMode: 'percent' }), statusView };
+    const patch: CellPatch = { ...linkPatch('e1', { a2b: half(), labelMode: 'percent' }), status };
     const patches = new Map<string, CellPatch>([['e1', patch]]);
     render(root, index, patches);
     expect(root.querySelector('.dmap-status-marker')).toBeNull();

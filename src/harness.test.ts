@@ -122,7 +122,118 @@ describe('the consumer harness', () => {
     expect(harness.cellMetas(index).map((meta) => meta.id)).toEqual(['host', 'link']);
     expect([...bound.patches.keys()]).toEqual(['host', 'link']);
     expect(bound.report.some((entry) => entry.kind === 'no-series')).toBe(true);
-    expect(bound.patches.get('host')?.statusV4?.state).toBe('missing');
+    expect(bound.patches.get('host')?.status?.state).toBe('missing');
+  });
+
+  describe('the patches of bind', () => {
+    const valueFrame = (refId: string, value: number): PanelData['series'][number] => ({
+      refId,
+      length: 1,
+      fields: [
+        { name: 'Time', type: FieldType.time, config: {}, values: [120_000] },
+        { name: 'Value', type: FieldType.number, config: {}, labels: { job: 'host-a' }, values: [value] },
+      ],
+    });
+    /** One cell with a status, a value text and a card row, and one cell with a card row only. */
+    async function bound() {
+      const harness = await import('./harness');
+      const svg = harness.sanitizeSvg(`<svg xmlns="http://www.w3.org/2000/svg">
+        <g data-cell-id="host" data-meta-bind="host" data-meta-key="host-a"><rect width="40" height="20"/></g>
+        <g data-cell-id="note" data-meta-bind="note" data-meta-key="host-a"><rect width="40" height="20"/></g>
+      </svg>`);
+      const input = {
+        index: harness.buildCellIndex(harness.mountSvg(document.createElement('div'), svg.svg)),
+        validated: harness.validateConfig({
+          version: 4,
+          classes: {
+            host: {
+              match: { key: 'job' },
+              status: 'up',
+              text: { query: 'temp' },
+              rows: [{ kind: 'metadata', label: 'Job', text: '${key}' }],
+            },
+            note: { match: { key: 'job' }, rows: [{ kind: 'metadata', label: 'Job', text: '${key}' }] },
+          },
+        }),
+        data: {
+          ...panelData([valueFrame('up', 1), valueFrame('temp', 41)]),
+          request: { targets: [{ refId: 'up' }, { refId: 'temp' }] } as never,
+        },
+        ctx,
+      };
+      return { input, patches: harness.bind(input).patches };
+    }
+
+    it('have the present fields: status, text and rows', async () => {
+      const { patches } = await bound();
+      const host = patches.get('host')!;
+      expect(host.status).toMatchObject({ state: 'normal', refId: 'up', text: '1' });
+      expect(host.text).toMatchObject({ status: 'ok', value: 41, text: '41' });
+      expect(host.rows).toEqual([{ path: 'classes.host.rows[0]', kind: 'metadata', label: 'Job', text: 'host-a' }]);
+    });
+
+    it('give the same data under the earlier names that consumer scripts read', async () => {
+      const { patches } = await bound();
+      const host = patches.get('host')!;
+      expect(host.status).toBeDefined();
+      expect(host.text).toBeDefined();
+      expect(host.rows).toHaveLength(1);
+      expect(host.statusV4).toBe(host.status);
+      expect(host.statusView).toBe(host.status);
+      expect(host.shape).toBe(host.text);
+      expect(host.rowsV4).toBe(host.rows);
+      expect(host.statusV4?.state).toBe('normal');
+      expect(host.statusV4?.severity).toBe(host.status?.state);
+      expect(host.statusView?.severity).toBe('normal');
+      // a cell with no status and no text has none under the earlier names
+      const note = patches.get('note')!;
+      expect(note.rowsV4).toBe(note.rows);
+      expect(note.statusV4).toBeUndefined();
+      expect(note.statusView).toBeUndefined();
+      expect(note.shape).toBeUndefined();
+    });
+
+    it('give the earlier name of the state on the stale status of a relative range too', async () => {
+      const harness = await import('./harness');
+      const { input } = await bound();
+      const timeRange = { ...input.data.timeRange, raw: { from: 'now-1h', to: 'now' } };
+      const validated = harness.validateConfig({
+        version: 4,
+        freshness: '1m',
+        classes: { host: { match: { key: 'job' }, status: 'up' } },
+      });
+      const host = harness.bind({ ...input, validated, data: { ...input.data, timeRange } }).patches.get('host')!;
+      expect(host.staleAfter).toMatchObject({ at: 180_000, status: { state: 'stale' } });
+      expect(host.staleAfter?.status.severity).toBe('stale');
+      expect(host.status?.severity).toBe('normal');
+    });
+
+    it('keep the earlier names out of the keys, a copy and the JSON text of a patch', async () => {
+      const { patches } = await bound();
+      const host = patches.get('host')!;
+      const earlier = ['statusV4', 'statusView', 'shape', 'rowsV4'];
+      expect(Object.keys(host).filter((key) => earlier.includes(key))).toEqual([]);
+      expect(Object.keys(host.status!)).not.toContain('severity');
+      expect(Object.keys({ ...host }).sort()).toEqual(['cellId', 'rows', 'status', 'text', 'urls']);
+      const json = JSON.stringify(host);
+      for (const name of [...earlier, 'severity']) {
+        expect(json).not.toContain(name);
+      }
+    });
+
+    it('are the patches of the panel bind, which has only the present names', async () => {
+      const { bindV4 } = await import('./binding/bindV4');
+      const { input, patches } = await bound();
+      const panel = bindV4(input).patches;
+      expect([...patches.keys()]).toEqual([...panel.keys()]);
+      for (const [id, patch] of panel) {
+        expect(patches.get(id)).toEqual(patch);
+        for (const name of ['statusV4', 'statusView', 'shape', 'rowsV4']) {
+          expect(name in patch, `${id}.${name}`).toBe(false);
+        }
+        expect(patch.status === undefined || !('severity' in patch.status)).toBe(true);
+      }
+    });
   });
 
   it('compiles v4 matches with cell attributes and anchored regex semantics', async () => {

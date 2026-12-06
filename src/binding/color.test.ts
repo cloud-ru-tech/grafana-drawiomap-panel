@@ -22,11 +22,8 @@ import {
   DEFAULT_STALE_COLOR,
   tintFill,
 } from './color';
-import type { StatusView } from './status';
-import type { CellPatch } from '../types';
-
-/** The status of a patch, as `statusViewOf` gives it. */
-type PatchStatus = NonNullable<CellPatch['statusView']>;
+import { okHalf } from './halfTestKit';
+import type { Status, StatusState } from './status';
 
 const theme = createTheme();
 const named = (c: string) => theme.visualization.getColorByName(c);
@@ -106,15 +103,7 @@ describe('colorFor without a capacity', () => {
 });
 
 describe('status colours', () => {
-  const view = (state: StatusView['state']): PatchStatus => ({
-    state,
-    severity: state,
-    refId: 'up',
-    reason: 'r',
-    queryIds: [],
-    conditionKey: 'k',
-    coverage: { available: 1, expected: 1 },
-  });
+  const view = (state: StatusState): Status => ({ state, text: '–', refId: 'up', reason: 'r' });
   it('takes the palette red and orange of the theme, the no-data grey for missing, and the default grey for stale', () => {
     for (const t of [createTheme({ colors: { mode: 'light' } }), createTheme({ colors: { mode: 'dark' } })]) {
       const red = t.visualization.getColorByName('red');
@@ -157,12 +146,12 @@ describe('status colours', () => {
     expect(statusPaint(undefined, theme)).toBeUndefined();
   });
   it('linkStatusPaint leaves the halves alone for missing, and paints a link without halves grey', () => {
-    const halves = { link: { a2b: { status: 'ok', color: '#0f0', width: 2, stepIndex: 0, label: '1' } } } as const;
-    expect(linkStatusPaint({ ...halves, statusView: view('missing') }, theme)).toBeUndefined();
-    expect(linkStatusPaint({ ...halves, statusView: view('down') }, theme)).toBe(named('red'));
-    expect(linkStatusPaint({ statusView: view('missing') }, theme)).toBe(noDataColor(theme));
-    expect(linkStatusPaint({ link: {}, statusView: view('missing') }, theme)).toBe(noDataColor(theme));
-    expect(linkStatusPaint({ ...halves, statusView: view('normal') }, theme)).toBeUndefined();
+    const halves = { link: { a2b: okHalf({ color: '#0f0' }) } };
+    expect(linkStatusPaint({ ...halves, status: view('missing') }, theme)).toBeUndefined();
+    expect(linkStatusPaint({ ...halves, status: view('down') }, theme)).toBe(named('red'));
+    expect(linkStatusPaint({ status: view('missing') }, theme)).toBe(noDataColor(theme));
+    expect(linkStatusPaint({ link: {}, status: view('missing') }, theme)).toBe(noDataColor(theme));
+    expect(linkStatusPaint({ ...halves, status: view('normal') }, theme)).toBeUndefined();
     expect(linkStatusPaint({ ...halves }, theme)).toBeUndefined();
   });
 });

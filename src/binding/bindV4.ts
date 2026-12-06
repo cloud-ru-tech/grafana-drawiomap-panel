@@ -1,5 +1,5 @@
 import { formattedValueToString, type Field, type PanelData } from '@grafana/data';
-import type { MatchV4, RowV4 } from '../model/v4';
+import type { MatchV4 } from '../model/v4';
 import type { validateConfig } from '../model/validate';
 import { reduceAcross } from '../query/reduce';
 import { equalityKey, indexSeries } from '../query/seriesIndex';
@@ -8,10 +8,12 @@ import type {
   BindContext,
   CellIndex,
   CellMeta,
+  CellPatch,
   HalfState,
+  PatchMap,
+  RowSlotV4,
   SeriesInfo,
-  StatusProblemKind,
-  StatusV4Fields,
+  TextState,
 } from '../types';
 import { capacityV4, type LinkCapacity } from './capacity';
 import { effectiveClass, type ResolvedClass } from './classes';
@@ -28,42 +30,17 @@ import {
 } from './identity';
 import { scaleSpeedWidths } from './linkWidth';
 import { halfState } from './engine';
-import { cadenceOf, freshnessMs, staleCheck, type FreshnessPatch } from './freshness';
+import { cadenceOf, freshnessMs, staleCheck } from './freshness';
 import { linkFeeds } from './linkFeeds';
 import { createRegexCache, parseMatchBlock, resolveBlock, type ParseResult, type ResolvedMatcher } from './matcher';
 import type { ReportEntry, UsePath } from './report';
-import type { StatusView } from './status';
-import { NO_DATA_TEXT, statusOfUse, type StatusV4 } from './statusV4';
+import type { StaleAge, Status, StatusProblemKind } from './status';
+import { NO_DATA_TEXT, statusOfUse } from './statusV4';
 import { directionHistory, isInstant, shownField, snapshotV4 } from './rowData';
 import { resolveTemplateV4, type TemplateScopeV4 } from './template';
 import { defaultReduce } from './units';
 import { fieldPath, LINK_FIELDS, listUses, type Use } from './uses';
 import { resolveTitleV4, resolveUrlV4 } from '../interact/links';
-
-/**
- * One row of the card of a cell, in the order of the rows of its effective class. A `metadata` row holds its
- * resolved text and a `drilldown` row its resolved URL; a row whose template does not resolve is not in the list
- * (spec 3.3). A query row holds only its path: its series are in `series` under the path of its use. Another row
- * with a `url` holds the resolved URL of its link; a URL that does not resolve drops the link, not the row.
- */
-export interface RowSlotV4 {
-  path: UsePath;
-  kind: RowV4['kind'];
-  label?: string;
-  text?: string;
-  url?: string;
-  /** a row with `newTab: false` opens its link in the current tab */
-  newTab?: boolean;
-}
-
-/**
- * The patch of a bound cell. `statusV4` is the status of the status use and `staleStatusV4` the status after the
- * deadline of a relative range (spec 3.5): the stale pass (`useStaleStatusV4`) applies it. `statusView` carries the
- * same status for the painter, the problem list and the legend (`statusViewOf`).
- */
-export interface PatchV4 extends FreshnessPatch<StatusV4> {
-  rowsV4?: RowSlotV4[];
-}
 
 export interface BindInputV4 {
   index: CellIndex;
@@ -77,7 +54,7 @@ export interface BindInputV4 {
 }
 
 export interface BindResultV4 {
-  patches: Map<string, PatchV4>;
+  patches: PatchMap;
   /** cell id → the uses of the cell (spec 3.2 step 4) */
   uses: Map<string, Use[]>;
   /** cell id → use path → the series that the use selects for the cell, in the order of spec 3.7 */
@@ -106,69 +83,23 @@ const ORPHAN_CAP = 50;
 
 const NO_TARGET: QuerySnapshot = { state: 'empty', fetchedAt: 0, fromCache: false };
 
-/** The status of the painter, the problem list and the legend from a v4 status. */
-export function statusViewOf(status: StatusV4): StatusView & StatusV4Fields {
-  const {
-    state,
-    severity,
-    color,
-    text,
-    refId,
-    reason,
-    value,
-    statusKind,
-    partial,
-    missingAttr,
-    sampleAt,
-    freshnessMs: limitMs,
-    relativeRange,
-    lagMs,
-  } = status;
-  return {
-    state,
-    reason: reason ?? '',
-    queryIds: refId ? [refId] : [],
-    conditionKey: JSON.stringify([refId || null, state, severity, color ?? null, text ?? null, reason ?? null]),
-    coverage: { available: state === 'missing' ? 0 : 1, expected: 1 },
-    severity,
-    color,
-    text,
-    refId,
-    ...(value === undefined ? {} : { value }),
-    ...(statusKind === undefined ? {} : { statusKind }),
-    ...(partial === undefined ? {} : { partial }),
-    ...(missingAttr === undefined ? {} : { missingAttr }),
-    ...(sampleAt === undefined ? {} : { sampleAt }),
-    ...(limitMs === undefined ? {} : { freshnessMs: limitMs }),
-    ...(relativeRange === undefined ? {} : { relativeRange }),
-    ...(lagMs === undefined ? {} : { lagMs }),
-  };
-}
-
-const missingStatus = (reason: string, refId = '', statusKind?: StatusProblemKind, missingAttr?: string): StatusV4 => ({
+const missingStatus = (reason: string, refId = '', kind?: StatusProblemKind, missingAttr?: string): Status => ({
   state: 'missing',
-  severity: 'missing',
   text: NO_DATA_TEXT,
   refId,
   reason,
-  ...(statusKind === undefined ? {} : { statusKind }),
+  ...(kind === undefined ? {} : { kind }),
   ...(missingAttr === undefined ? {} : { missingAttr }),
 });
 
-const staleOf = (
-  status: StatusV4,
-  staleInfo?: { sampleAt?: number; freshnessMs?: number; relativeRange?: boolean; lagMs?: number }
-): StatusV4 => ({
+/** The stale status of a status whose oldest sample is past the freshness limit: it keeps the text of the value. */
+const staleOf = (status: Status, stale: StaleAge): Status => ({
   state: 'stale',
-  severity: 'stale',
   text: status.text,
   refId: status.refId,
   reason: 'Sample is stale',
-  statusKind: 'stale',
-  ...(staleInfo?.sampleAt === undefined ? {} : { sampleAt: staleInfo.sampleAt }),
-  ...(staleInfo?.freshnessMs === undefined ? {} : { freshnessMs: staleInfo.freshnessMs }),
-  ...(staleInfo?.relativeRange === undefined ? {} : { relativeRange: staleInfo.relativeRange }),
-  ...(staleInfo?.lagMs === undefined ? {} : { lagMs: staleInfo.lagMs }),
+  kind: 'stale',
+  stale,
 });
 
 type CellsEntry = Extract<ReportEntry, { cellIds: string[] }>;
@@ -302,7 +233,7 @@ function expectsOne(use: Use, eff: ResolvedClass): { reduce?: string } | undefin
 /**
  * The v4 bind (spec 3.2 steps 3–12, 3.6–3.8, 4). It groups the cells by `bind`, lists the uses of each cell from its
  * effective class, selects the series of each use, and gives the patches, the series of each use, the match report
- * and the stale deadlines. The clock is not an input: `useStaleStatusV4` applies the deadlines. The cells of an
+ * and the stale deadlines. The clock is not an input: `atClock` applies the deadlines. The cells of an
  * invalid class, of an unknown class, of an abstract class and the cell of an invalid override are unavailable.
  */
 export function bindV4(input: BindInputV4): BindResultV4 {
@@ -444,14 +375,11 @@ export function bindV4(input: BindInputV4): BindResultV4 {
   };
 
   const unavailable = (meta: CellMeta, reason: string, statusKind: StatusProblemKind) => {
-    const status = missingStatus(reason, '', statusKind);
     out.patches.set(meta.id, {
       cellId: meta.id,
-      scope: { cell: meta.attrs },
       urls: [],
       unavailable: { reason, color: noDataColor(ctx.theme) },
-      statusV4: status,
-      statusView: statusViewOf(status),
+      status: missingStatus(reason, '', statusKind),
     });
   };
 
@@ -627,10 +555,10 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       }
     }
 
-    const patch: PatchV4 = { cellId: meta.id, scope: { cell: meta.attrs }, urls: [] };
+    const patch: CellPatch = { cellId: meta.id, urls: [] };
     const statusUse = uses.find((u) => u.kind === 'status');
     const statusResult = statusUse ? results.get(statusUse.path) : undefined;
-    let status: StatusV4 | undefined;
+    let status: Status | undefined;
     if (statusUse && statusResult) {
       status = statusResult.problem
         ? missingStatus(statusResult.problem, statusUse.refId, statusResult.statusKind, statusResult.missingAttr)
@@ -653,12 +581,11 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       }
     }
     if (statusUse && status) {
-      patch.statusV4 = freshness(status, statusUse, results.get(statusUse.path)!, eff, patch);
-      patch.statusView = statusViewOf(patch.statusV4);
+      patch.status = freshness(status, statusUse, results.get(statusUse.path)!, eff, patch);
     }
     const textUse = uses.find((u) => u.kind === 'text');
     if (textUse && eff.text) {
-      patch.shape = textShape(results.get(textUse.path)!, eff.text);
+      patch.text = textState(results.get(textUse.path)!, eff.text);
     }
     if (meta.isEdge && uses.some(needsCapacity)) {
       capacityOfEdge(meta, eff, uses, results, end);
@@ -675,7 +602,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
         statusResult.snapshot.state === 'idle' ||
         (!statusResult.problem && statusResult.series.length === 0));
     templates(meta, eff, scope, patch, uses, end?.end === 'none' ? end.needs : [], statusUnavailable);
-    if (end?.end === 'none' && !uses.length && !patch.urls.length && !patch.rowsV4?.length) {
+    if (end?.end === 'none' && !uses.length && !patch.urls.length && !patch.rows?.length) {
       return;
     }
     out.patches.set(meta.id, patch);
@@ -707,7 +634,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
    * with partial coverage still checks its finite samples: stale ranks above missing (3.4). Series with no finite
    * value give no age, so an all-null selection stays missing.
    */
-  function freshness(status: StatusV4, use: Use, r: UseResult, eff: ResolvedClass, patch: PatchV4): StatusV4 {
+  function freshness(status: Status, use: Use, r: UseResult, eff: ResolvedClass, patch: CellPatch): Status {
     if (r.problem || r.snapshot.state !== 'ready') {
       return status;
     }
@@ -722,29 +649,29 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     if (check.reason !== undefined) {
       return missingStatus(check.reason, use.refId, 'missing-timestamp');
     }
-    const staleInfo =
-      check.oldest !== undefined && limitMs !== undefined
-        ? { sampleAt: check.oldest, freshnessMs: limitMs, relativeRange: check.relative, lagMs: check.lag }
-        : undefined;
+    // no sample with a time, or no limit: nothing is stale and the clock gets no deadline
+    if (check.oldest === undefined || limitMs === undefined) {
+      return status;
+    }
+    const age: StaleAge = {
+      sampleAt: check.oldest,
+      freshnessMs: limitMs,
+      relativeRange: check.relative ?? true,
+      ...(check.lag === undefined ? {} : { lagMs: check.lag }),
+    };
     if (check.stale) {
-      return staleOf(status, staleInfo);
+      return staleOf(status, age);
     }
     if (check.deadline !== undefined) {
-      patch.staleStatusV4 = { after: check.deadline, status: staleOf(status, staleInfo) };
+      patch.staleAfter = { at: check.deadline, status: staleOf(status, age) };
       deadlines.add(check.deadline);
     }
     return status;
   }
 
   /** The value on the cell (D10): the reduce across the series, formatted with the display of the first series. */
-  function textShape(r: UseResult, text: NonNullable<ResolvedClass['text']>): PatchV4['shape'] {
-    const nodata = {
-      status: 'nodata' as const,
-      color: noDataColor(ctx.theme),
-      target: 'none' as const,
-      stepIndex: -1,
-      text: NO_DATA_TEXT,
-    };
+  function textState(r: UseResult, text: NonNullable<ResolvedClass['text']>): TextState {
+    const nodata: TextState = { status: 'nodata', text: NO_DATA_TEXT };
     if (r.problem || r.mixed || r.snapshot.state !== 'ready' || !r.series.length) {
       return nodata;
     }
@@ -754,15 +681,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       return nodata;
     }
     const display = ctx.display(seriesInfo(first, shownField(first.field, text)), reduced.value);
-    return {
-      status: 'ok',
-      color: display.color ?? '',
-      target: 'none',
-      stepIndex: -1,
-      text: formattedValueToString(display),
-      value: reduced.value,
-      display,
-    };
+    return { status: 'ok', text: formattedValueToString(display), value: reduced.value, display };
   }
 
   /** A use that reads the capacity of a link: a half, a `capacity` query, an `updown` row or chart. */
@@ -822,9 +741,9 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     eff: ResolvedClass,
     uses: Use[],
     results: Map<UsePath, UseResult>
-  ): PatchV4['link'] {
+  ): CellPatch['link'] {
     const capacity = out.capacity.get(meta.id)!;
-    const link: NonNullable<PatchV4['link']> = { labelMode: eff.linkLabel ?? 'none', arrow: eff.arrow ?? 'point' };
+    const link: NonNullable<CellPatch['link']> = { labelMode: eff.linkLabel ?? 'none', arrow: eff.arrow ?? 'point' };
     for (const dir of ['a2b', 'b2a'] as const) {
       const use = uses.find(
         (u) => (u.kind === 'up' || u.kind === 'down') && linkFeeds(u.end, 'up', 'down')[dir] === u.kind
@@ -859,7 +778,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     meta: CellMeta,
     eff: ResolvedClass,
     scope: TemplateScopeV4,
-    patch: PatchV4,
+    patch: CellPatch,
     uses: Use[],
     quiet: string[],
     suppressUnresolved: boolean
@@ -895,7 +814,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       const href = row.url === undefined ? null : url(row.url, `${path}.url`);
       return href === null ? {} : { url: href, ...(row.newTab === false ? { newTab: false } : {}) };
     };
-    patch.rowsV4 = eff.rows.flatMap((row): RowSlotV4[] => {
+    patch.rows = eff.rows.flatMap((row): RowSlotV4[] => {
       const path = row.origin;
       if (row.kind === 'metadata') {
         return resolves(row.text, `${path}.text`)
