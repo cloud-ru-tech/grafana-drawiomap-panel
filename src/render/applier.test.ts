@@ -24,7 +24,7 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
   <g data-cell-id="e1"><g><path d="M 60 25 L 150 25" fill="none" stroke="#333" stroke-width="2" pointer-events="stroke"/><path d="M 150 20 L 160 25 L 150 30 Z" fill="#333" pointer-events="all"/></g></g>
   <g data-cell-id="n3"><g><rect x="100" y="50" width="50" height="30" fill="#d5e8d4" stroke="#82b366" stroke-width="4"/></g></g>
   <g data-cell-id="n4"><g><rect x="100" y="10" width="50" height="30" fill="url(#g)"/></g></g>
-  <g data-cell-id="n5"><g><rect x="150" y="50" width="20" height="20" style="fill: light-dark(#fff, #111) !important; stroke: #000 !important; stroke-width: 4px !important;"/></g></g>
+  <g data-cell-id="n5"><g><rect x="150" y="50" width="20" height="20" style="fill: #d5e8d4 !important; stroke: #000 !important; stroke-width: 4px !important;"/></g></g>
 </svg>`;
 
 function build(): CellIndex {
@@ -99,7 +99,7 @@ const ok = (over: Partial<HalfState> = {}): HalfState => ({
 const shape = (over: Partial<ShapeState> = {}): ShapeState => ({
   status: 'ok',
   color: '#ff0000',
-  target: 'shape',
+  target: 'none',
   stepIndex: 0,
   ...over,
 });
@@ -170,12 +170,13 @@ describe('applyPatches', () => {
     applyPatches(index, new Map(), prev);
     expect(index.get('n1')!.group.hasAttribute('data-dmap-reason')).toBe(false);
   });
-  it('fills a shape through style and tags the group', () => {
+  it('tags a text patch and keeps the diagram fill', () => {
     const index = build();
     const patches: PatchMap = new Map([['n1', patch('n1', { shape: shape() })]]);
     const done = applyPatches(index, patches);
     const rect = index.get('n1')!.shape as SVGElement;
-    expect(rect.style.fill).toMatch(RED);
+    expect(rect.style.fill).toBe(index.get('n1')!.original.fill);
+    expect(index.get('n1')!.group.getAttribute('data-dmap-target')).toBe('none');
     expect(rect.getAttribute('fill')).toBe('#fff');
     expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('ok');
     expect(index.get('n1')!.group.getAttribute('data-dmap-step')).toBe('0');
@@ -235,14 +236,14 @@ describe('applyPatches', () => {
     expect(index.get('i1')!.group.hasAttribute('data-dmap-interactive')).toBe(false);
     expect(index.get('n2')!.group.hasAttribute('data-dmap-interactive')).toBe(true);
   });
-  it('strokes and writes text into tspan and foreignObject', () => {
+  it('writes text into tspan and foreignObject', () => {
     const index = build();
     const patches: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape({ target: 'stroke', text: 'rtr-a 1' }) })],
+      ['n1', patch('n1', { shape: shape({ text: 'rtr-a 1' }) })],
       ['n2', patch('n2', { shape: shape({ text: 'new' }) })],
     ]);
     applyPatches(index, patches);
-    expect((index.get('n1')!.shape as SVGElement).style.stroke).toMatch(RED);
+    expect((index.get('n1')!.shape as SVGElement).style.stroke).not.toMatch(RED);
     expect((index.get('n1')!.shape as SVGElement).style.fill).not.toMatch(RED);
     expect(index.get('n1')!.label!.textContent).toBe('rtr-a 1');
     expect(index.get('n2')!.label!.textContent).toBe('new');
@@ -387,41 +388,6 @@ describe('applyPatches on a multi-line foreignObject label (legacy-html-labels)'
 });
 
 describe('applyPatches shape targets', () => {
-  const iconOf = (index: CellIndex, id: string) => index.get(id)!.shape as SVGElement;
-  it('icon: fills the first shape of the icon cell and leaves the node shape alone', () => {
-    const index = build();
-    index.get('n1')!.iconId = 'i1';
-    const prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ target: 'icon' }) })]]));
-    expect(iconOf(index, 'i1').style.fill).toMatch(RED);
-    expect((index.get('n1')!.shape as SVGElement).style.fill).not.toMatch(RED);
-    expect((index.get('n1')!.shape as SVGElement).style.stroke).not.toMatch(RED);
-    expect(index.get('n1')!.group.getAttribute('data-dmap-target')).toBe('icon');
-    applyPatches(index, new Map(), prev);
-    expect(iconOf(index, 'i1').style.fill).toBe('rgb(79, 154, 166)');
-    expect(index.get('n1')!.group.hasAttribute('data-dmap-target')).toBe(false);
-  });
-  it('icon: falls back to the stroke without an icon cell', () => {
-    const index = build();
-    applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ target: 'icon' }) })]]));
-    expect((index.get('n1')!.shape as SVGElement).style.stroke).toMatch(RED);
-    expect(index.get('n1')!.group.getAttribute('data-dmap-target')).toBe('stroke');
-  });
-  it('icon: falls back to the stroke when the icon is a bitmap image', () => {
-    const index = build();
-    index.get('n2')!.iconId = 'i2';
-    applyPatches(index, new Map([['n2', patch('n2', { shape: shape({ target: 'icon' }) })]]));
-    expect((index.get('n2')!.shape as SVGElement).style.stroke).toMatch(RED);
-    expect(index.get('n2')!.group.getAttribute('data-dmap-target')).toBe('stroke');
-  });
-  it('stroke: colours and widens the outline, the reset puts the width back', () => {
-    const index = build();
-    const prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ target: 'stroke' }) })]]));
-    const rect = index.get('n1')!.shape as SVGElement;
-    expect(rect.style.stroke).toMatch(RED);
-    expect(rect.style.strokeWidth).toBe('2');
-    applyPatches(index, new Map(), prev);
-    expect(rect.style.strokeWidth).toBe('');
-  });
   it('none: colours nothing', () => {
     const index = build();
     applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ target: 'none', text: 't' }) })]]));
@@ -433,80 +399,7 @@ describe('applyPatches shape targets', () => {
 });
 
 describe('applyPatches with a patched icon cell', () => {
-  it('keeps the icon colour of the node when the icon cell has its own patch (url only)', () => {
-    const index = build();
-    index.get('n1')!.iconId = 'i1';
-    const patches: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape({ target: 'icon' }) })],
-      ['i1', patch('i1', { urls: [{ title: 'u', url: '/x' }] })],
-    ]);
-    const prev = applyPatches(index, patches);
-    applyPatches(index, patches, prev);
-    expect((index.get('i1')!.shape as SVGElement).style.fill).toMatch(RED);
-  });
-  it('keeps the icon colour when the patch of the icon cell changes or goes; the icon keeps its own grey when the node changes', () => {
-    const index = build();
-    index.get('n1')!.iconId = 'i1';
-    index.get('i1')!.ownerId = 'n1';
-    const icon = () => index.get('i1')!.shape as SVGElement;
-    const node = (color = '#ff0000') => patch('n1', { shape: shape({ target: 'icon', color }) });
-    // a normal status: a new key for the icon cell, and no paint of its own
-    const statusView: PatchStatus = {
-      state: 'normal',
-      severity: 'normal',
-      refId: 'up',
-      reason: 'Healthy',
-      conditionKey: 'k',
-      queryIds: ['q'],
-      coverage: { available: 1, expected: 1 },
-    };
-    let prev = applyPatches(
-      index,
-      new Map([
-        ['n1', node()],
-        ['i1', patch('i1', {})],
-      ])
-    );
-    expect(icon().style.fill).toMatch(RED);
-    // the icon cell gets a status (a new key), the node does not change: the icon keeps the node colour
-    prev = applyPatches(
-      index,
-      new Map<string, CellPatch>([
-        ['n1', node()],
-        ['i1', { ...patch('i1', {}), statusView }],
-      ]),
-      prev
-    );
-    expect(icon().style.fill).toMatch(RED);
-    expect(index.get('i1')!.group.getAttribute('data-dmap-status')).toBe('normal');
-    // the patch of the icon cell goes: the icon keeps the node colour
-    prev = applyPatches(index, new Map([['n1', node()]]), prev);
-    expect(icon().style.fill).toMatch(RED);
-    // the icon cell is unavailable (grey on its own shape) and the node changes colour: the grey wins, as in a full apply
-    const grey = { reason: 'Pattern X is not applied', color: '#999999' };
-    prev = applyPatches(
-      index,
-      new Map([
-        ['n1', node()],
-        ['i1', patch('i1', { unavailable: grey })],
-      ]),
-      prev
-    );
-    expect(icon().style.fill).toMatch(/^(#999999|rgb\(153, 153, 153\))$/);
-    prev = applyPatches(
-      index,
-      new Map([
-        ['n1', node('#00ff00')],
-        ['i1', patch('i1', { unavailable: grey })],
-      ]),
-      prev
-    );
-    expect(icon().style.fill).toMatch(/^(#999999|rgb\(153, 153, 153\))$/);
-    // nothing patched: the icon's own fill comes back
-    applyPatches(index, new Map(), prev);
-    expect(icon().style.fill).toBe('rgb(79, 154, 166)');
-  });
-  it('a changed description of the node leaves the grey of the icon cell in place (the closure reaches the icon)', () => {
+  it('a changed description of the node leaves the grey of the icon cell in place', () => {
     const index = build();
     index.get('n1')!.iconId = 'i1';
     index.get('i1')!.ownerId = 'n1';
@@ -516,7 +409,7 @@ describe('applyPatches with a patched icon cell', () => {
     const GREY = /^(#999999|rgb\(153, 153, 153\))$/;
     const round = (text: string): PatchMap =>
       new Map([
-        ['n1', patch('n1', { shape: shape({ target: 'icon' }) })],
+        ['n1', patch('n1', { shape: shape({ text: 'node' }) })],
         ['i1', patch('i1', { unavailable: grey })],
         ['n2', patch('n2', { shape: shape({ target: 'none', text }) })],
       ]);
@@ -713,7 +606,7 @@ describe('applyPatches diff', () => {
   /** The patches of one refresh: a coloured node, a two-way link and a status cell. New objects on every call. */
   const round = (color = '#ff0000'): Map<string, CellPatch> =>
     new Map<string, CellPatch>([
-      ['n1', patch('n1', { shape: shape({ color, text: 'up' }) })],
+      ['n1', patch('n1', { shape: shape({ text: 'up' }), statusView: { ...statusView, color } })],
       ['e1', patch('e1', { link: { a2b: ok(), b2a: ok({ color: '#0000ff' }) } })],
       ['n2', { ...patch('n2', {}), statusView }],
     ]);
@@ -730,7 +623,7 @@ describe('applyPatches diff', () => {
     const done = applyPatches(index, round(), prev, new Set(['n1']));
     expect(observer.takeRecords()).toHaveLength(0);
     expect(done.keys).toEqual(prev.keys);
-    expect((index.get('n1')!.shape as SVGElement).style.fill).toMatch(RED);
+    expect((index.get('n1')!.shape as SVGElement).style.stroke).toMatch(RED);
     expect(index.get('n2')!.group.getAttribute('data-dmap-status')).toBe('down');
   });
   it('a changed colour writes that cell only', () => {
@@ -742,7 +635,7 @@ describe('applyPatches diff', () => {
     expect(records.length).toBeGreaterThan(0);
     const n1 = index.get('n1')!.group;
     records.forEach((r) => expect(n1.contains(r.target)).toBe(true));
-    expect((index.get('n1')!.shape as SVGElement).style.fill).toMatch(/^(#00ff00|rgb\(0, 255, 0\))$/);
+    expect((index.get('n1')!.shape as SVGElement).style.stroke).toMatch(/^(#00ff00|rgb\(0, 255, 0\))$/);
   });
   it('a removed cell is reset and the others are not touched', () => {
     const index = build();
@@ -818,10 +711,10 @@ describe('applyPatches diff', () => {
     const b = build();
     const prev = applyPatches(a, round());
     const done = applyPatches(b, round(), prev);
-    expect((b.get('n1')!.shape as SVGElement).style.fill).toMatch(RED);
+    expect((b.get('n1')!.shape as SVGElement).style.stroke).toMatch(RED);
     expect(b.get('e1')!.line!.style.strokeOpacity).toBe('0');
     // the old stage keeps its paint: nothing of it was reset
-    expect((a.get('n1')!.shape as SVGElement).style.fill).toMatch(RED);
+    expect((a.get('n1')!.shape as SVGElement).style.stroke).toMatch(RED);
     expect(done.index).toBe(b);
   });
 });
@@ -876,32 +769,6 @@ describe('applyPatches status paint', () => {
     expectColour(n3.style.stroke, noDataColor(light));
     applyPatches(index, new Map(), prev, undefined, ctx);
     expect([n3.style.fill, n3.style.stroke, n3.style.strokeWidth]).toEqual(['', '', '']);
-  });
-  it('with a shape target the tint is of the binding colour; with a stroke target the status border wins', () => {
-    const index = build();
-    const ctx = { theme: light, osDark: false };
-    let prev = applyPatches(
-      index,
-      new Map([['n3', withStatus('n3', 'down', { shape: shape({ color: '#00ff00', target: 'shape' }) })]]),
-      undefined,
-      undefined,
-      ctx
-    );
-    const n3 = rect(index, 'n3');
-    expectColour(n3.style.fill, tintFill('#00ff00', red)!);
-    prev = applyPatches(
-      index,
-      new Map([['n3', withStatus('n3', 'down', { shape: shape({ color: '#00ff00', target: 'stroke' }) })]]),
-      prev,
-      undefined,
-      ctx
-    );
-    expectColour(n3.style.stroke, red);
-    expect(n3.style.strokeWidth).toBe('6');
-    // the binding outline alone: the drawn width plus one
-    applyPatches(index, new Map([['n3', patch('n3', { shape: shape({ target: 'stroke' }) })]]), prev, undefined, ctx);
-    expect(n3.style.strokeWidth).toBe('5');
-    expectColour(n3.style.stroke, '#ff0000');
   });
   it('a fill that is not an opaque colour keeps its fill: the border alone shows the status', () => {
     const index = build();
@@ -972,11 +839,10 @@ describe('applyPatches status paint', () => {
     const before = read();
     expect(before.map((d) => d[1])).toEqual(['important', 'important', 'important']);
     const ctx = { theme: light, osDark: false };
-    const down = () =>
-      new Map([['n5', withStatus('n5', 'down', { shape: shape({ color: '#00ff00', target: 'shape' }) })]]);
+    const down = () => new Map([['n5', withStatus('n5', 'down')]]);
     let prev = applyPatches(index, down(), undefined, undefined, ctx);
     expectColour(n5.style.getPropertyValue('stroke'), red);
-    expectColour(n5.style.getPropertyValue('fill'), tintFill('#00ff00', red)!);
+    expectColour(n5.style.getPropertyValue('fill'), tintFill('#d5e8d4', red)!);
     expect(n5.style.getPropertyValue('stroke-width')).toBe('6');
     // the written declarations keep the priority of the diagram's
     expect(read().map((d) => d[1])).toEqual(['important', 'important', 'important']);
