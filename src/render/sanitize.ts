@@ -20,15 +20,22 @@ export function parseSvg(text: string): SVGSVGElement {
   return root as unknown as SVGSVGElement;
 }
 
+/**
+ * CSS that can load a resource with no url() token: `image-set()` and `-webkit-image-set()` take plain strings, so do
+ * `src()` and `image()`. A backslash can spell any name as an escape (`u\72 l(`), and draw.io never writes one.
+ */
+const EXTERNAL_CSS = /@import|\\|image-set\(|\bsrc\(|\bimage\(/i;
+
 /** true when a CSS text references anything that is not a local #id */
 function hasExternalUrl(cssText: string): boolean {
-  if (/@import/i.test(cssText)) {
+  if (EXTERNAL_CSS.test(cssText)) {
     return true;
   }
-  const re = /url\(\s*['"]?([^'")]+)['"]?\s*\)/gi;
+  // No closing parenthesis needed: CSS reads an unclosed url( up to the end of the text.
+  const re = /url\(\s*['"]?\s*(.?)/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(cssText))) {
-    if (!m[1].trim().startsWith('#')) {
+    if (m[1] !== '#') {
       return true;
     }
   }
@@ -77,8 +84,37 @@ export const PURIFY_CONFIG: Config = deepFreeze({
   ],
   FORBID_ATTR: ['srcdoc', 'formaction', 'action', 'ping'],
   ADD_DATA_URI_TAGS: ['image'],
+  // DOMPurify checks the value of every data-* attribute; `purifier` then removes the names outside the allowlist.
   ALLOW_DATA_ATTR: true,
   RETURN_DOM: true,
+});
+
+/**
+ * The data-* attributes that the panel reads from a diagram: the cell id and the cell attributes (`data-meta-*`). The
+ * panel writes other data-* names on its own elements (controls, open tooltips, legend rows, charts); a diagram that
+ * carries them could look like a panel element, so the sanitizer removes them.
+ */
+const DIAGRAM_DATA_ATTR = /^data-(?:cell-id|meta-.+)$/;
+/** An `<image>` or `<feImage>` loads only an embedded image or a local reference: view mode fetches nothing remote. */
+const LOCAL_IMAGE_URL = /^(?:data:image\/|#)/;
+const IMAGE_TAGS = new Set(['image', 'feimage']);
+
+/**
+ * A DOMPurify instance of its own, so that the hook below applies to the SVG sanitizer only. The hook only removes
+ * attributes: everything it keeps still takes the normal DOMPurify checks. Part of SANITIZER_VERSION.
+ */
+const purifier = DOMPurify();
+purifier.addHook('uponSanitizeAttribute', (node, data) => {
+  const name = data.attrName;
+  if (name.startsWith('data-') && !DIAGRAM_DATA_ATTR.test(name)) {
+    data.keepAttr = false;
+  } else if (
+    (name === 'href' || name === 'xlink:href') &&
+    IMAGE_TAGS.has(node.localName.toLowerCase()) &&
+    !LOCAL_IMAGE_URL.test(data.attrValue)
+  ) {
+    data.keepAttr = false;
+  }
 });
 
 export function sanitizeSvgUncached(text: string): SanitizeResult {
@@ -125,9 +161,9 @@ export function sanitizeSvgUncached(text: string): SanitizeResult {
 
   // Pass 2: DOMPurify.
   const serialized = new XMLSerializer().serializeToString(root);
-  const body = DOMPurify.sanitize(serialized, jsonCopy(PURIFY_CONFIG)) as unknown as HTMLElement;
-  removed.elements += DOMPurify.removed.filter((r) => 'element' in r).length;
-  removed.attributes += DOMPurify.removed.filter((r) => 'attribute' in r).length;
+  const body = purifier.sanitize(serialized, jsonCopy(PURIFY_CONFIG)) as unknown as HTMLElement;
+  removed.elements += purifier.removed.filter((r) => 'element' in r).length;
+  removed.attributes += purifier.removed.filter((r) => 'attribute' in r).length;
   const svg = body.querySelector('svg');
   if (!svg) {
     throw new Error('Not an SVG document');
@@ -148,10 +184,10 @@ export function sanitizeSvgUncached(text: string): SanitizeResult {
 }
 
 /**
- * Names the sanitizer code that the cache key stands for: PURIFY_CONFIG, the structural pass, the theme variable step
+ * Names the sanitizer code that the cache key stands for: PURIFY_CONFIG, the attribute hook, the structural pass, the theme variable step
  * and the serialisation. Raise it when any of them changes. A test pins a digest of PURIFY_CONFIG.
  */
-export const SANITIZER_VERSION = 'o7-1';
+export const SANITIZER_VERSION = 's2-1';
 
 const MAX_ENTRIES = 8;
 /** 2 bytes per UTF-16 character of the key and of the output */
