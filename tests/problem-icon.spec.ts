@@ -95,7 +95,7 @@ test('the diagram top does not move between first paint and data; setup problems
     // After data arrives: problem icon appears with count 2 (lte down + 2 nodes with no data).
     const icon = panel.getByTestId('dmap-problem-icon');
     await expect(icon).toBeVisible();
-    await expect(icon).toHaveAttribute('aria-label', '2 problems');
+    await expect(icon).toHaveAttribute('aria-label', '2 problems, worst: error');
     await expect(icon).toHaveAttribute('data-dmap-severity', 'error');
     await expect(icon).toContainText('2');
 
@@ -198,7 +198,7 @@ for (const theme of ['light', 'dark'] as const) {
       const panel = page.getByTestId('dmap-panel').first();
       await expect(panel).toHaveCSS('color-scheme', theme);
       const icon = panel.getByTestId('dmap-problem-icon');
-      await expect(icon).toHaveAttribute('aria-label', '2 problems');
+      await expect(icon).toHaveAttribute('aria-label', '2 problems, worst: error');
 
       const iconPath = path.join(SHOT_DIR, `icon-${theme}.png`);
       await panel.screenshot({ path: iconPath });
