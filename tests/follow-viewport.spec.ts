@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import { expect, test } from './authoring-fixtures';
 
 /**
@@ -43,7 +43,7 @@ test('@matrix the legend and the timestamp stay in view when the bottom of the p
 async function tallProblemDashboard(request: APIRequestContext, uid: string, legend?: Record<string, unknown>) {
   const demo = await (await request.get('/api/dashboards/uid/drawiomap-demo')).json();
   const panel = demo.dashboard.panels.find((p: { id: number }) => p.id === 1);
-  const config: ConfigV4 = panel.options.config;
+  const config: BindingConfig = panel.options.config;
   const noData = { match: { key: 'job="${key}-no-data"' } };
   const dashboard = {
     ...demo.dashboard,

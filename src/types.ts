@@ -1,5 +1,5 @@
 import type { DataFrame, DisplayValue, Field, GrafanaTheme2, ScopedVars, ThresholdsConfig } from '@grafana/data';
-import type { ArrowStyle, LinkLabelMode, RowV4 } from './model/v4';
+import type { ArrowStyle, LinkLabelMode, RowConfig } from './model/v4';
 import type { Status } from './binding/status';
 
 /* ---------- cells (from the SVG) ---------- */
@@ -320,10 +320,10 @@ export interface LinkTarget {
  * (spec 3.3). A query row holds only its path: its series are in the bind result under the path of its use. Another
  * row with a `url` holds the resolved URL of its link; a URL that does not resolve drops the link, not the row.
  */
-export interface RowSlotV4 {
+export interface RowSlot {
   /** the path of the row in the config: the `UsePath` of its use (binding/report) */
   path: string;
-  kind: RowV4['kind'];
+  kind: RowConfig['kind'];
   label?: string;
   text?: string;
   url?: string;
@@ -348,7 +348,7 @@ export interface CellPatch {
   /** the display url after template resolution; dashboard variables are resolved later by replaceVariables */
   urls: LinkTarget[];
   /** The rows of the card. */
-  rows?: RowSlotV4[];
+  rows?: RowSlot[];
   /**
    * The cell is configured but nothing binds: an item that touched it was skipped, or its id is ambiguous. The
    * applier paints it in the no-data colour and never restores the drawn fill.
@@ -370,7 +370,7 @@ export interface BindContext {
 }
 
 /** The inputs of the hover card: the part of the bind inputs that the card reads. */
-export type CardContext = Pick<BindContext, 'theme' | 'replaceVariables' | 'fieldThresholds'>;
+export type CardDisplayContext = Pick<BindContext, 'theme' | 'replaceVariables' | 'fieldThresholds'>;
 
 /* ---------- editor ---------- */
 

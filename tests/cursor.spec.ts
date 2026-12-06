@@ -1,4 +1,4 @@
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import { refreshAndSettle } from './authoring-controls';
 import { expect, test, testdataTarget } from './authoring-fixtures';
 
@@ -21,7 +21,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" vi
   (tag, id: string) => `${tag} data-meta-bind="${id === 'pg-node~rtr-b' ? 'plain' : 'cards'}" data-meta-key="${id}"`
 );
 
-const cards: ConfigV4 = {
+const cards: BindingConfig = {
   version: 4,
   freshness: '3x',
   classes: {

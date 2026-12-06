@@ -13,7 +13,7 @@ import {
 import type { Status } from '../binding/status';
 import type { CellPatch, HalfState, HalfValue, PatchMap, SeriesInfo } from '../types';
 import { okHalf } from '../binding/halfTestKit';
-import { buildLegendV4, chipSwatch, type LegendBlock, type LegendContext } from './model';
+import { buildLegend, chipSwatch, type LegendBlock, type LegendContext } from './model';
 
 const theme = createTheme();
 const named = (c: string) => theme.visualization.getColorByName(c);
@@ -44,13 +44,13 @@ const status = (refId: string, color: string, text = '–'): Status => ({
 });
 const node = (cellId: string, status: Status): [string, CellPatch] => [cellId, { cellId, urls: [], status }];
 const legendOf = (cells: Array<[string, CellPatch]>, f: Field, refId: string, context = ctx) =>
-  buildLegendV4(new Map(cells) as PatchMap, new Map([[refId, f]]), context);
+  buildLegend(new Map(cells) as PatchMap, new Map([[refId, f]]), context);
 
-describe('buildLegendV4: link load scales', () => {
+describe('buildLegend: link load scales', () => {
   it('lists each cell once, in the order of the cells, for 1,000 links with two halves each', () => {
     const s = series({ thresholds });
     const ids = Array.from({ length: 1000 }, (_, i) => `l${i}`);
-    const [block] = buildLegendV4(
+    const [block] = buildLegend(
       new Map(ids.map((id) => link(id, half(s, { percent: 10 }), half(s, { percent: 20 })))),
       new Map(),
       ctx
@@ -61,7 +61,7 @@ describe('buildLegendV4: link load scales', () => {
   });
   it('makes one block for links with a capacity, with percent labels in order and the cells of each step', () => {
     const s = series({ thresholds });
-    const blocks = buildLegendV4(
+    const blocks = buildLegend(
       new Map([
         link('l1', half(s, { percent: 70, color: named('yellow'), stepIndex: 1 }), half(s, { percent: 10 })),
         link('l2', half(s, { percent: 90, color: named('red'), stepIndex: 2 })),
@@ -81,7 +81,7 @@ describe('buildLegendV4: link load scales', () => {
   });
   it('draws the threshold steps of a link load scale as one bar, with a segment of the same width for each entry', () => {
     const s = series({ thresholds });
-    const [block] = buildLegendV4(new Map([link('l1', half(s, { percent: 10 }))]), new Map(), ctx);
+    const [block] = buildLegend(new Map([link('l1', half(s, { percent: 10 }))]), new Map(), ctx);
     expect(block.bar).toEqual({
       segments: [
         { from: 0, to: 1 / 3, range: '< 60%' },
@@ -96,30 +96,30 @@ describe('buildLegendV4: link load scales', () => {
       ['step-2', '≥ 85%', []],
     ]);
     const one = series({ thresholds: { ...thresholds, steps: [steps[0]] } });
-    const [all] = buildLegendV4(new Map([link('l1', half(one, { percent: 10 }))]), new Map(), ctx);
+    const [all] = buildLegend(new Map([link('l1', half(one, { percent: 10 }))]), new Map(), ctx);
     expect(all.bar).toEqual({ segments: [{ from: 0, to: 1, range: 'All values' }] });
   });
   it('gives near-logarithmic levels segments of the same width, and a step above 100% its own segment', () => {
     const ramp = ['#7A7A7D', '#416180', '#749DC4', '#B5D9FD', '#E4F0FF'];
     const lan = [-Infinity, 0.1, 0.5, 2, 10].map((value, i) => ({ value, color: ramp[i] }));
     const s = series({ thresholds: { ...thresholds, steps: lan } });
-    const [block] = buildLegendV4(new Map([link('l1', half(s, { percent: 0.3 }))]), new Map(), ctx);
+    const [block] = buildLegend(new Map([link('l1', half(s, { percent: 0.3 }))]), new Map(), ctx);
     const segments = block.bar!.segments;
     expect(segments.map((g) => g.to - g.from)).toEqual(segments.map(() => expect.closeTo(0.2, 9)));
     expect(segments.map((g) => g.tick)).toEqual([undefined, '0.1%', '0.5%', '2%', '10%']);
     expect(segments.map((g) => g.range)).toEqual(['< 0.1%', '0.1% to 0.5%', '0.5% to 2%', '2% to 10%', '≥ 10%']);
     const over = series({ thresholds: { ...thresholds, steps: [...steps, { value: 120, color: 'purple' }] } });
-    const [overload] = buildLegendV4(new Map([link('l1', half(over, { percent: 10 }))]), new Map(), ctx);
+    const [overload] = buildLegend(new Map([link('l1', half(over, { percent: 10 }))]), new Map(), ctx);
     expect(overload.bar!.segments.map((g) => g.tick)).toEqual([undefined, '60%', '85%', '120%']);
   });
   it('draws no bar without a capacity, without steps, or with two steps of the same value', () => {
     const value = series({ thresholds, unit: 'watt' });
-    expect(buildLegendV4(new Map([link('l1', half(value))]), new Map(), ctx)[0].bar).toBeUndefined();
+    expect(buildLegend(new Map([link('l1', half(value))]), new Map(), ctx)[0].bar).toBeUndefined();
     const none = series({ thresholds: { ...thresholds, steps: [] } });
-    const [empty] = buildLegendV4(new Map([link('l1', half(none, { percent: 10 }))]), new Map(), ctx);
+    const [empty] = buildLegend(new Map([link('l1', half(none, { percent: 10 }))]), new Map(), ctx);
     expect([empty.bar, chipSwatch([empty])]).toEqual([undefined, 'transparent']);
     const twice = series({ thresholds: { ...thresholds, steps: [...steps, { value: 85, color: 'purple' }] } });
-    const [block] = buildLegendV4(new Map([link('l1', half(twice, { percent: 10 }))]), new Map(), ctx);
+    const [block] = buildLegend(new Map([link('l1', half(twice, { percent: 10 }))]), new Map(), ctx);
     expect(block.bar).toBeUndefined();
     expect(block.entries).toHaveLength(4);
   });
@@ -129,7 +129,7 @@ describe('buildLegendV4: link load scales', () => {
       series({ color: mode }).field,
       theme
     );
-    const capacity = buildLegendV4(
+    const capacity = buildLegend(
       new Map([link('l1', half(series({ color: mode, thresholds }), { percent: 40 }))]),
       new Map(),
       ctx
@@ -138,7 +138,7 @@ describe('buildLegendV4: link load scales', () => {
     expect(capacity[0].gradient).toMatchObject({ min: '0%', max: '100%' });
     expect(capacity[0].gradient!.colors[0]).toBe(calc(0, 0));
     expect(capacity[0].gradient!.colors.at(-1)).toBe(calc(0, 1));
-    const value = buildLegendV4(
+    const value = buildLegend(
       new Map([link('l1', half(series({ color: mode, unit: 'percent', min: 0, max: 50 })))]),
       new Map(),
       ctx
@@ -150,7 +150,7 @@ describe('buildLegendV4: link load scales', () => {
     const a = series({ thresholds }, 'A');
     const b = series({ thresholds }, 'B');
     const w = series({ thresholds: { ...thresholds, steps: [steps[0], { value: 50, color: 'red' }] } }, 'W');
-    const blocks = buildLegendV4(
+    const blocks = buildLegend(
       new Map([
         link('l1', half(a, { percent: 1 })),
         link('l2', half(b, { percent: 1 })),
@@ -167,12 +167,12 @@ describe('buildLegendV4: link load scales', () => {
   it('has no block for a colour per series: palette and Shades', () => {
     const palette = series({ color: { mode: FieldColorModeId.PaletteClassic } });
     const shades = series({ color: { mode: FieldColorModeId.Shades, fixedColor: 'blue' } });
-    expect(buildLegendV4(new Map([link('l1', half(palette))]), new Map(), ctx)).toEqual([]);
-    expect(buildLegendV4(new Map([link('l1', half(shades))]), new Map(), ctx)).toEqual([]);
+    expect(buildLegend(new Map([link('l1', half(palette))]), new Map(), ctx)).toEqual([]);
+    expect(buildLegend(new Map([link('l1', half(shades))]), new Map(), ctx)).toEqual([]);
   });
   it('shows a fixed colour as one swatch', () => {
     const s = series({ color: { mode: FieldColorModeId.Fixed, fixedColor: 'blue' } });
-    const blocks = buildLegendV4(new Map([link('l1', half(s, { color: named('blue') }))]), new Map(), ctx);
+    const blocks = buildLegend(new Map([link('l1', half(s, { color: named('blue') }))]), new Map(), ctx);
     expect(blocks[0].entries).toEqual([{ key: 'fixed', label: 'All values', color: named('blue'), cellIds: ['l1'] }]);
   });
   it('an automatic continuous range spans the values of all fields of the scale', () => {
@@ -182,7 +182,7 @@ describe('buildLegendV4: link load scales', () => {
       s.field.values = values;
       return s;
     };
-    const blocks = buildLegendV4(
+    const blocks = buildLegend(
       new Map([
         link('l1', half(withValues([0, 10, 20]), { value: 10 })),
         link('l2', half(withValues([5, 40]), { value: 40 })),
@@ -196,7 +196,7 @@ describe('buildLegendV4: link load scales', () => {
   });
 });
 
-describe('buildLegendV4: status scales', () => {
+describe('buildLegend: status scales', () => {
   it('uses the panel thresholds when the field has none, and accepts a null base step', () => {
     const panel = { mode: ThresholdsMode.Absolute, steps: [{ value: null as unknown as number, color: 'blue' }] };
     const blocks = legendOf([node('n1', status('up', named('blue'), '5'))], field({}), 'up', {
@@ -289,7 +289,7 @@ describe('chipSwatch', () => {
     expect(chipSwatch([])).toBe('transparent');
   });
   it('has hard colour stops between segments of the same width when the first scale is a bar', () => {
-    const [load] = buildLegendV4(new Map([link('l1', half(series({ thresholds }), { percent: 10 }))]), new Map(), ctx);
+    const [load] = buildLegend(new Map([link('l1', half(series({ thresholds }), { percent: 10 }))]), new Map(), ctx);
     const [g, y, r] = [named('green'), named('yellow'), named('red')];
     expect(chipSwatch([load])).toBe(`linear-gradient(to right, ${g} 0% 33.3%, ${y} 33.3% 66.7%, ${r} 66.7% 100%)`);
   });

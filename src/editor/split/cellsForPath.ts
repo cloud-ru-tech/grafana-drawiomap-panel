@@ -1,4 +1,4 @@
-import type { BindResultV4 } from '../../binding/bindV4';
+import type { BindResult } from '../../binding/bind';
 import type { ResolvedClass } from '../../binding/classes';
 import type { Use } from '../../binding/uses';
 import { parsePath, yamlPath } from '../../model/yamlPath';
@@ -42,7 +42,7 @@ export function firstUses(uses: Use[]): Use[] {
  * The count of a group of uses on one cell. An `updown` use has one use per direction: the count is the count of
  * the direction with the fewest series. Undefined for no use.
  */
-export function badgeOf(cellId: string, uses: Use[], bound: BindResultV4): Badge | undefined {
+export function badgeOf(cellId: string, uses: Use[], bound: BindResult): Badge | undefined {
   if (!uses.length) {
     return undefined;
   }
@@ -63,7 +63,7 @@ export function badgeOf(cellId: string, uses: Use[], bound: BindResultV4): Badge
  * - `overrides.<id>` and below: that one cell, with the badge of its first use.
  * - Other paths: nothing.
  */
-export function cellsForPath(path: string, bound: BindResultV4, classes: Map<string, ResolvedClass>): CellSet {
+export function cellsForPath(path: string, bound: BindResult, classes: Map<string, ResolvedClass>): CellSet {
   const [root, name, field, index] = parsePath(path);
   const badges = new Map<string, Badge>();
   const badge = (cellId: string, uses: (all: Use[]) => Use[]) => {

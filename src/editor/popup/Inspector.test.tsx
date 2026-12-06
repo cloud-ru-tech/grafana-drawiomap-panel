@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dateTime, FieldType, toDataFrame, type PanelData } from '@grafana/data';
 import type { EndContext } from '../../binding/edgeEnds';
 import type { CellEntry, CellMeta, Options } from '../../types';
-import { endName } from './InspectorV4';
+import { endName } from './Inspector';
 import { demoData, editorProps } from './splitTestKit';
 
 // @grafana/ui reads matchMedia (uPlot) and localStorage (logger) when it loads. Set them before the imports run.
@@ -122,7 +122,7 @@ const frame = async () => {
 /** The line of the first line of the text that matches `re`, from 1. */
 const lineOf = (re: RegExp) => fake.text.split('\n').findIndex((line) => re.test(line)) + 1;
 
-describe('InspectorV4', () => {
+describe('Inspector', () => {
   let rect: { mockRestore(): void };
   beforeEach(() => {
     fake.reset();
@@ -533,7 +533,7 @@ function inferred() {
   });
 }
 
-describe('InspectorV4 with an inferred identity', () => {
+describe('Inspector with an inferred identity', () => {
   let rect: { mockRestore(): void };
   beforeEach(() => {
     fake.reset();
@@ -747,7 +747,7 @@ describe('endName', () => {
   });
 });
 
-describe('InspectorV4 attribute row', () => {
+describe('Inspector attribute row', () => {
   let rect: { mockRestore(): void };
   beforeEach(() => {
     fake.reset();
@@ -1012,7 +1012,7 @@ describe('InspectorV4 attribute row', () => {
   });
 });
 
-describe('InspectorV4 suggestions', () => {
+describe('Inspector suggestions', () => {
   let rect: { mockRestore(): void };
   beforeEach(() => {
     fake.reset();

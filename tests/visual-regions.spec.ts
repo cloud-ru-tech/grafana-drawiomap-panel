@@ -1,5 +1,5 @@
 import { devices, type Page } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import {
   authoringTargets,
   expect,
@@ -403,7 +403,7 @@ const LOADING_EXPR = 'vector(1) + 0';
 const LINK_HEALTH = 'label_replace(label_replace(vector(0), "job", "node-rtr-a", "", ""), "device", "wan1", "", "")';
 
 /** The panel of one state: the authoring config and targets, with the change that gives the state. */
-function statePanel(base: ConfigV4, state: State): DiagramPanel {
+function statePanel(base: BindingConfig, state: State): DiagramPanel {
   const config = structuredClone(base);
   // The dashboard does not refresh: with the default freshness (3x) each cell turns stale during the test.
   config.freshness = '1h';
@@ -607,7 +607,7 @@ test('a chart with background none draws on the diagram; its colours follow the 
   createDiagram,
   gotoDashboardPage,
 }, testInfo) => {
-  const look: ConfigV4 = structuredClone(config);
+  const look: BindingConfig = structuredClone(config);
   look.classes['trend-region'].chart = {
     kind: 'history',
     label: 'Standalone trend',

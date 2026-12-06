@@ -2,19 +2,26 @@ import { resolveClasses, type ResolvedClass } from '../binding/classes';
 import { parseMatchBlock } from '../binding/matcher';
 import type { ReportEntry } from '../binding/report';
 import { checkTemplate } from '../binding/template';
-import { checkChains, parseConfig, type ClassV4, type MatchV4, type OverrideV4, type ParsedConfig } from './v4';
+import {
+  checkChains,
+  parseConfig,
+  type ClassConfig,
+  type MatchBlock,
+  type OverrideConfig,
+  type ParsedConfig,
+} from './v4';
 import { yamlPath } from './yamlPath';
 
 type Place = Parameters<typeof checkTemplate>[1];
 
 /** Each match block and each template of one class or override, with its YAML path below the item. */
-function itemParts(item: ClassV4 | OverrideV4): {
-  blocks: Array<{ path: string; block: MatchV4 }>;
+function itemParts(item: ClassConfig | OverrideConfig): {
+  blocks: Array<{ path: string; block: MatchBlock }>;
   templates: Array<{ path: string; text: string; place: Place }>;
 } {
-  const blocks: Array<{ path: string; block: MatchV4 }> = [];
+  const blocks: Array<{ path: string; block: MatchBlock }> = [];
   const templates: Array<{ path: string; text: string; place: Place }> = [];
-  const block = (path: string, match: MatchV4 | undefined) => {
+  const block = (path: string, match: MatchBlock | undefined) => {
     if (match) {
       blocks.push({ path, block: match });
     }
@@ -47,7 +54,7 @@ function itemParts(item: ClassV4 | OverrideV4): {
 }
 
 /** The `schema` entries of the matchers (spec 2.4 steps 1–3) and of the templates (3.3) of one item. */
-function itemEntries(item: ClassV4 | OverrideV4, prefix: string): ReportEntry[] {
+function itemEntries(item: ClassConfig | OverrideConfig, prefix: string): ReportEntry[] {
   const { blocks, templates } = itemParts(item);
   return [
     ...blocks.flatMap(({ path, block }): ReportEntry[] => {

@@ -1,5 +1,5 @@
 import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import { expect, test } from './authoring-fixtures';
 
 /**
@@ -43,9 +43,9 @@ const away = (page: Page) => page.mouse.move(1, 1);
 async function highlightDashboard(request: APIRequestContext, uid: string, refresh = '') {
   const demo = await (await request.get('/api/dashboards/uid/drawiomap-demo')).json();
   const panel = demo.dashboard.panels.find((p: { id: number }) => p.id === 1);
-  const demoConfig: ConfigV4 = panel.options.config;
+  const demoConfig: BindingConfig = panel.options.config;
   const noData = { match: { key: 'job="${key}-no-data"' } };
-  const config: ConfigV4 = {
+  const config: BindingConfig = {
     ...demoConfig,
     classes: {
       ...demoConfig.classes,

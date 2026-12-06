@@ -1,6 +1,6 @@
 import { createTheme, dateTime, FieldType, LoadingState, type PanelData } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
-import { netL2Pilot } from './fixtures/pilots-v4';
+import { netL2Pilot } from './fixtures/pilots';
 
 const names = [
   'attrOf',
@@ -222,9 +222,9 @@ describe('the consumer harness', () => {
     });
 
     it('are the patches of the panel bind, which has only the present names', async () => {
-      const { bindV4 } = await import('./binding/bindV4');
+      const { bind } = await import('./binding/bind');
       const { input, patches } = await bound();
-      const panel = bindV4(input).patches;
+      const panel = bind(input).patches;
       expect([...patches.keys()]).toEqual([...panel.keys()]);
       for (const [id, patch] of panel) {
         expect(patches.get(id)).toEqual(patch);

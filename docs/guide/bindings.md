@@ -11,7 +11,7 @@ Open the panel editor and go to **Diagram**. There are three ways to add a diagr
 The panel uses these cell attributes to find cells:
 
 - Portograph diagrams use the `pg-*` attributes (`pg-id`, `pg-kind`, `pg-from`, `pg-to`). The contract is in the [portograph contract](../research/portograph-contract.md).
-- For a hand-drawn diagram, a cell has its draw.io `id`, its label text and the attributes that you add (see [Cell attributes](#cell-attributes)). See `handDrawnConfigV4` in `src/fixtures/demo-config.ts`.
+- For a hand-drawn diagram, a cell has its draw.io `id`, its label text and the attributes that you add (see [Cell attributes](#cell-attributes)). See `handDrawnConfig` in `src/fixtures/demo-config.ts`.
 
 Only page 1 of a multi-page diagram is shown, and only page 1 is bound. The **Diagram** options show a warning when you import or paste a file with several pages.
 

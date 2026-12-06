@@ -1,5 +1,5 @@
 import { devices, type Locator, type Page } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import { expect, promTarget, test } from './authoring-fixtures';
 
 // A wide fictional sheet with 11 px labels: 14 columns of switches in three rows.
@@ -15,7 +15,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="600" v
 const LAST = `sw-${COLUMNS * 2 - 1}`;
 
 /** A card on every switch; the health check of one switch failed, so the problem icon shows. */
-const minScaleConfig: ConfigV4 = {
+const minScaleConfig: BindingConfig = {
   version: 4,
   freshness: '3x',
   classes: {

@@ -1,4 +1,4 @@
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import type { Locator } from '@playwright/test';
 import { expect, test } from './authoring-fixtures';
 
@@ -19,7 +19,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" vi
   </g>
 </svg>`.replace(/data-cell-id="([^"]+)"/g, '$& data-meta-bind="cards" data-meta-key="$1"');
 
-const cards: ConfigV4 = {
+const cards: BindingConfig = {
   version: 4,
   freshness: '3x',
   classes: {

@@ -21,7 +21,7 @@ const LAYERS = [
 
 // Existing violations only. Delete each exception when its import is removed or moved down.
 const KNOWN_UPWARD_EDGES = [
-  'binding/bindV4.ts -> interact/links.ts',
+  'binding/bind.ts -> interact/links.ts',
   'components/DrawioMapPanel.tsx -> editor/popup/popupBus.ts',
   'components/LazyBindingsPopup.tsx -> editor/dialogSize.ts',
   'components/LazyBindingsPopup.tsx -> editor/lazyChunk.tsx',

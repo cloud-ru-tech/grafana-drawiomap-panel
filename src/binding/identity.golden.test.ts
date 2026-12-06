@@ -29,14 +29,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
-import { boilerPilot, netL2Pilot } from '../fixtures/pilots-v4';
-import { demoConfigV4 } from '../fixtures/demo-config';
-import { buildCardV4, chartRowV4, type CardContextV4, type CardRowV4 } from '../interact/cardModel';
-import type { ChartV4 } from '../model/v4';
+import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
+import { demoConfig } from '../fixtures/demo-config';
+import { buildCard, chartRow, type CardContext, type CardRow } from '../interact/cardModel';
+import type { ChartConfig } from '../model/v4';
 import { validateConfig } from '../model/validate';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import type { CellEntry, CellIndex, CellMeta, HalfState } from '../types';
-import { bindV4, type BindResultV4 } from './bindV4';
+import { bind, type BindResult } from './bind';
 import { bindContextFor } from './context';
 
 const theme = createTheme();
@@ -156,7 +156,7 @@ interface FrameOptions {
  * One series for each use of each cell, from the uses of a bind with no frames. The values differ for each pair of a
  * cell and a refId, so an `up` and a `down` series of one cell never have the same value.
  */
-function framesFor(index: CellIndex, uses: BindResultV4['uses'], options: FrameOptions = {}): DataFrame[] {
+function framesFor(index: CellIndex, uses: BindResult['uses'], options: FrameOptions = {}): DataFrame[] {
   const refIds = [...new Set([...uses.values()].flatMap((list) => list.map((u) => u.refId)))].sort();
   const frames = new Map<string, DataFrame>();
   for (const [cellId, list] of uses) {
@@ -188,7 +188,7 @@ interface Env {
   index: CellIndex;
   validated: ReturnType<typeof validateConfig>;
   data: PanelData;
-  result: BindResultV4;
+  result: BindResult;
 }
 
 const number = (x: number | undefined) => (x === undefined ? undefined : Number(x.toPrecision(10)));
@@ -211,7 +211,7 @@ const labelText = (labels: Labels) =>
     .map(([k, v]) => `${k}="${v}"`)
     .join(', ')}}`;
 
-const cardRow = (row: CardRowV4 | undefined) =>
+const cardRow = (row: CardRow | undefined) =>
   row && {
     key: row.key,
     kind: row.kind,
@@ -240,17 +240,17 @@ const cardRow = (row: CardRowV4 | undefined) =>
 
 /** The record of one bind: one entry for each cell, then the report. */
 function record({ index, validated, data, result }: Env) {
-  const cardCtx: CardContextV4 = { theme, replaceVariables: (s) => s, index, validated, data };
+  const cardCtx: CardContext = { theme, replaceVariables: (s) => s, index, validated, data };
   const cells: Record<string, unknown> = {};
   for (const id of [...result.patches.keys()].sort()) {
     const patch = result.patches.get(id)!;
     const uses = result.uses.get(id) ?? [];
-    const card = buildCardV4(id, result, cardCtx);
+    const card = buildCard(id, result, cardCtx);
     const chartUse = uses.find((u) => u.kind === 'chart');
     const chart = chartUse
       ? cardRow(
-          chartRowV4(
-            { cellId: id, path: chartUse.path.replace(/\.(a2b|b2a)$/, ''), chart: chartUse.row as ChartV4 },
+          chartRow(
+            { cellId: id, path: chartUse.path.replace(/\.(a2b|b2a)$/, ''), chart: chartUse.row as ChartConfig },
             result,
             cardCtx
           )
@@ -287,14 +287,14 @@ interface CaseSpec {
   index?: CellIndex;
   xml?: string;
   /** the frames; by default one series for each use of each cell */
-  frames?: DataFrame[] | ((uses: BindResultV4['uses'], index: CellIndex) => DataFrame[]);
+  frames?: DataFrame[] | ((uses: BindResult['uses'], index: CellIndex) => DataFrame[]);
   options?: FrameOptions;
 }
 
 function bindCase(spec: CaseSpec): Env {
   const index = spec.index ?? indexOf(spec.cells!);
   const validated = validateConfig(spec.config);
-  const first = bindV4({
+  const first = bind({
     index,
     xml: spec.xml,
     validated,
@@ -307,7 +307,7 @@ function bindCase(spec: CaseSpec): Env {
       : (spec.frames ?? framesFor(index, first.uses, spec.options));
   const refIds = [...new Set([...first.uses.values()].flatMap((list) => list.map((u) => u.refId)))];
   const data = panelData(frames, refIds);
-  const result = bindV4({ index, xml: spec.xml, validated, data, ctx: bindCtx });
+  const result = bind({ index, xml: spec.xml, validated, data, ctx: bindCtx });
   return { index, validated, data, result };
 }
 
@@ -484,13 +484,13 @@ describe('golden record: compatibility cases (AC4)', () => {
       ),
     ];
     // the refIds come from the config: bind once with no frames and read the uses
-    const probe = bindCase({ config: demoConfigV4, index, xml, frames: [] });
+    const probe = bindCase({ config: demoConfig, index, xml, frames: [] });
     const refIds = [...new Set([...probe.result.uses.values()].flatMap((list) => list.map((u) => u.refId)))].sort();
     expect(refIds).toEqual(
       ['cpu', 'lan_rx', 'lan_tx', 'load', 'speed', 'up', 'v4_nine', 'v4_samples', 'wan_rx', 'wan_tx'].sort()
     );
     expect([...new Set(frames.map((f) => f.refId!))].sort()).toEqual(refIds);
-    const env = bindCase({ config: demoConfigV4, index, xml, frames });
+    const env = bindCase({ config: demoConfig, index, xml, frames });
     // the LTE link has no `bind`, so it is not bound; every other cell and link end has a series
     expectEmptyReport(env);
     expectSeriesBound(env);
@@ -556,7 +556,7 @@ describe('golden record: compatibility cases (AC4)', () => {
     });
     expectEmptyReport(env);
     expectSeriesBound(env);
-    const row = buildCardV4('link-2', env.result, {
+    const row = buildCard('link-2', env.result, {
       theme,
       replaceVariables: (s) => s,
       index: env.index,
@@ -685,7 +685,7 @@ describe('golden record: the case that changes in S4b', () => {
       refId: 'tx',
       end: 'source',
     });
-    const row = buildCardV4('link-8', env.result, {
+    const row = buildCard('link-8', env.result, {
       theme,
       replaceVariables: (s) => s,
       index: env.index,

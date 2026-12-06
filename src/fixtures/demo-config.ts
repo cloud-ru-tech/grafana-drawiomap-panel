@@ -1,4 +1,4 @@
-import type { ClassV4, ConfigV4, RowV4 } from '../model/v4';
+import type { ClassConfig, BindingConfig, RowConfig } from '../model/v4';
 
 /**
  * The bindings of the demo panels (provisioning/dashboards/demo.json). The series come from the synthetic generator
@@ -13,7 +13,7 @@ import type { ClassV4, ConfigV4, RowV4 } from '../model/v4';
  */
 
 /** A link class: the transmit and receive targets, one updown row, the URL of the interface. */
-const traffic = (up: string, down: string): ClassV4 => ({
+const traffic = (up: string, down: string): ClassConfig => ({
   match: { key: 'job', port: 'device' },
   up,
   down,
@@ -23,7 +23,7 @@ const traffic = (up: string, down: string): ClassV4 => ({
   urlTitle: 'Traffic of ${key}:${port}',
 });
 
-const nodeRows = (): RowV4[] => [
+const nodeRows = (): RowConfig[] => [
   { kind: 'history', label: 'state', query: 'up' },
   { kind: 'history', label: 'load 1m', query: 'load' },
 ];
@@ -34,7 +34,7 @@ const nodeRows = (): RowV4[] => [
  */
 const { match: linkMatch, ...links } = traffic('lan_tx', 'lan_rx');
 
-export const demoConfigV4: ConfigV4 = {
+export const demoConfig: BindingConfig = {
   version: 4,
   freshness: '3x',
   classes: {
@@ -69,7 +69,7 @@ export const demoConfigV4: ConfigV4 = {
 };
 
 /** The two hand-drawn edges carry bind=hand-links, key=<job>, port=<device> and their capacity in `cap`. */
-export const handDrawnConfigV4: ConfigV4 = {
+export const handDrawnConfig: BindingConfig = {
   version: 4,
   freshness: '3x',
   classes: {

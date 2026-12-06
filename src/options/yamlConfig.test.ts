@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isAlias, isCollection, isMap, visit } from 'yaml';
 
-import { boilerPilot, netL2Pilot } from '../fixtures/pilots-v4';
+import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
 import { localImports, SRC } from '../importGraph';
 import { readYaml, writeYaml } from './yamlConfig';
 

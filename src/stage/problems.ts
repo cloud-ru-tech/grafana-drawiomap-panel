@@ -1,9 +1,9 @@
 import type { GrafanaTheme2, PanelData } from '@grafana/data';
-import type { BindResultV4 } from '../binding/bindV4';
+import type { BindResult } from '../binding/bind';
 import { DEFAULT_STALE_COLOR } from '../binding/color';
 import type { ReportEntry } from '../binding/report';
 import type { Use } from '../binding/uses';
-import type { ConfigV4 } from '../model/v4';
+import type { BindingConfig } from '../model/v4';
 import { parsePath } from '../model/yamlPath';
 import type { StaleAge, StatusProblemKind } from '../binding/status';
 import type { CellIndex, PatchMap } from '../types';
@@ -73,8 +73,8 @@ export interface ProblemItem {
 
 export interface BuildProblemsInput {
   patches: PatchMap;
-  bound: Pick<BindResultV4, 'report' | 'uses'>;
-  config: ConfigV4 | null;
+  bound: Pick<BindResult, 'report' | 'uses'>;
+  config: BindingConfig | null;
   index: CellIndex;
   data: Pick<PanelData, 'errors' | 'error' | 'request' | 'timeRange'>;
   queryInfo: (refId: string) => QueryInfo;
@@ -555,7 +555,7 @@ function buildStatusProblems(
 }
 
 /** Finds the missing parent name in the inheritance chain of `cls`, or undefined when unavailable. */
-function unknownParentOf(cls: string, config: ConfigV4 | null): string | undefined {
+function unknownParentOf(cls: string, config: BindingConfig | null): string | undefined {
   if (!config?.classes) {
     return undefined;
   }
@@ -619,7 +619,7 @@ function supportsReduce(
 function formatReportGroup(
   group: ReportGroup,
   cells: readonly string[],
-  config: ConfigV4 | null,
+  config: BindingConfig | null,
   uses: ReadonlyMap<string, readonly Use[]>,
   queryInfo: (refId: string) => QueryInfo
 ): ProblemItem | undefined {

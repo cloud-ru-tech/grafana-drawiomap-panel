@@ -1,4 +1,4 @@
-import type { MatchV4, RowV4 } from '../model/v4';
+import type { MatchBlock, RowConfig } from '../model/v4';
 import { yamlPath } from '../model/yamlPath';
 import type { CellMeta } from '../types';
 import type { ResolvedClass } from './classes';
@@ -15,15 +15,15 @@ import type { UsePath } from './report';
 export interface Use {
   kind: 'status' | 'text' | 'row' | 'chart' | 'up' | 'down' | 'capacity';
   refId: string;
-  match: MatchV4;
+  match: MatchBlock;
   path: UsePath;
-  row?: RowV4;
+  row?: RowConfig;
   /** The interface end for up, down, and each direction of an updown row or chart (I13). */
   end?: 'source' | 'target';
 }
 
 /** The end for the uses of one match block, or a decision to omit them (I9, I13). */
-export type UsePlan = (match: MatchV4) => 'source' | 'target' | 'drop';
+export type UsePlan = (match: MatchBlock) => 'source' | 'target' | 'drop';
 
 /** The fields that apply only to an edge cell (spec 3.8.6). */
 export const LINK_FIELDS = ['up', 'down', 'capacity', 'linkLabel', 'arrow'] as const;
@@ -33,7 +33,7 @@ export function fieldPath(cls: ResolvedClass, field: string): string {
   return cls.origins[field] ?? yamlPath(['classes', cls.name, field]);
 }
 
-function endOf(cell: CellMeta, plan: UsePlan | undefined, match: MatchV4): 'source' | 'target' | 'drop' {
+function endOf(cell: CellMeta, plan: UsePlan | undefined, match: MatchBlock): 'source' | 'target' | 'drop' {
   return plan ? plan(match) : cell.attrs.at === 'target' ? 'target' : 'source';
 }
 
@@ -62,7 +62,7 @@ export function listUses(cell: CellMeta, cls: ResolvedClass, plan?: UsePlan): Us
   const at = (field: string) => fieldPath(cls, field);
   const uses: Use[] = [];
   const add = (use: Use) => addUse(uses, cell, plan, use);
-  const feeds = (match: MatchV4, up: string, down: string) => {
+  const feeds = (match: MatchBlock, up: string, down: string) => {
     const end = endOf(cell, plan, match);
     return end === 'drop' ? undefined : { ...linkFeeds(end, up, down), end };
   };

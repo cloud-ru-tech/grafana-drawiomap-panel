@@ -1,5 +1,5 @@
 import type { Labels } from '@grafana/data';
-import type { MatchV4 } from '../model/v4';
+import type { MatchBlock } from '../model/v4';
 import { yamlPath } from '../model/yamlPath';
 import { scanPlaceholders } from './template';
 
@@ -74,7 +74,7 @@ function templateParts(value: string): Part[] | undefined {
 }
 
 /** Parse the template before any cell value can change its syntax. */
-export function parseMatchBlock(block: MatchV4 | Record<string, string | string[]>, path: string): ParseResult {
+export function parseMatchBlock(block: MatchBlock | Record<string, string | string[]>, path: string): ParseResult {
   const matchers: ParsedMatcher[] = [];
   const requiredAttrs = new Set<string>();
   const errors: Array<{ path: string; message: string }> = [];

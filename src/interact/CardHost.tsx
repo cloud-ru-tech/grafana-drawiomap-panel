@@ -1,9 +1,9 @@
 import React, { useLayoutEffect, useMemo, useSyncExternalStore, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { TimeRange } from '@grafana/data';
-import type { BindResultV4 } from '../binding/bindV4';
+import type { BindResult } from '../binding/bind';
 import { Card, SHEET_BELOW } from './Card';
-import { buildCardV4, type CardContextV4, type CardModelV4 } from './cardModel';
+import { buildCard, type CardContext, type CardModel } from './cardModel';
 import type { CardAction, CardStore } from './cardState';
 import { useCardDismiss } from './useCardState';
 
@@ -12,7 +12,7 @@ const portalSheet = (card: React.ReactElement, sheet: boolean) =>
   sheet && typeof document !== 'undefined' ? createPortal(card, document.body) : card;
 
 /** A card without rows and links has nothing to show: the cell opens no card. */
-export const hasContent = (model: CardModelV4 | undefined): model is CardModelV4 =>
+export const hasContent = (model: CardModel | undefined): model is CardModel =>
   !!model && (model.rows.length > 0 || model.links.length > 0);
 
 interface CardHostProps {
@@ -20,10 +20,10 @@ interface CardHostProps {
   cardRef: RefObject<HTMLDivElement>;
   /** The cell of the pinned card that the panel view read, and its model: the host builds no model a second time. */
   pinnedCell: string | undefined;
-  pinnedModel: CardModelV4 | undefined;
+  pinnedModel: CardModel | undefined;
   /** The bind result at the current clock: its patches name the cells that a card can show. */
-  bound: BindResultV4;
-  ctx: CardContextV4;
+  bound: BindResult;
+  ctx: CardContext;
   /** Shift hides the hover card (the hover focus mode `on`). */
   hidden: boolean;
   width: number;
@@ -55,7 +55,7 @@ export function CardHost(props: CardHostProps) {
   // The card resolves its rows only for the open cell. A data refresh updates it in place.
   const ownCell = fromPanel ? undefined : cell;
   const own = useMemo(
-    () => (ownCell === undefined ? undefined : buildCardV4(ownCell, bound, ctx)),
+    () => (ownCell === undefined ? undefined : buildCard(ownCell, bound, ctx)),
     [ownCell, bound, ctx]
   );
   const model = fromPanel ? pinnedModel : own;

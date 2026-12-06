@@ -1,14 +1,14 @@
-import { classChain, type ClassV4, type OverrideV4, type ParsedConfig, type RowV4 } from '../model/v4';
+import { classChain, type ClassConfig, type OverrideConfig, type ParsedConfig, type RowConfig } from '../model/v4';
 import { yamlPath } from '../model/yamlPath';
 
 /** A row with the YAML path of the class or the override that declares it (`classes.device.rows[0]`). */
-export type ResolvedRow = RowV4 & { origin: string };
+export type ResolvedRow = RowConfig & { origin: string };
 /**
  * A class after `extends` (spec 2.3). `chain` starts at the root and ends with the class. `abstract`: the class has
  * no `match` (A7). `origins` holds, for each field other than `rows`, the YAML path of the class or the override that
  * sets it (`classes.device.status`, `overrides.<cellId>.url`).
  */
-export type ResolvedClass = Omit<ClassV4, 'rows'> & {
+export type ResolvedClass = Omit<ClassConfig, 'rows'> & {
   name: string;
   chain: string[];
   rows: ResolvedRow[];
@@ -20,9 +20,9 @@ export type ResolvedClass = Omit<ClassV4, 'rows'> & {
  * Apply one layer of the chain: the rows append with their origin, each other field that the layer sets replaces,
  * with the path of the layer as its origin.
  */
-function applyLayer(base: ResolvedClass, layer: ClassV4 | OverrideV4, prefix: string): ResolvedClass {
+function applyLayer(base: ResolvedClass, layer: ClassConfig | OverrideConfig, prefix: string): ResolvedClass {
   const { rows = [], ...fields } = layer;
-  const set = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as OverrideV4;
+  const set = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as OverrideConfig;
   const next: ResolvedClass = {
     ...base,
     ...set,
@@ -59,6 +59,10 @@ export function resolveClasses(parsed: ParsedConfig): Map<string, ResolvedClass>
  * the override get the origin `overrides.<cellId>.rows[i]` (`overrides["<cellId>"]` for an id with a dot), so the
  * call needs the id of the cell.
  */
-export function effectiveClass(cls: ResolvedClass, override: OverrideV4 | undefined, cellId: string): ResolvedClass {
+export function effectiveClass(
+  cls: ResolvedClass,
+  override: OverrideConfig | undefined,
+  cellId: string
+): ResolvedClass {
   return override ? applyLayer(cls, override, yamlPath(['overrides', cellId])) : cls;
 }

@@ -19,7 +19,7 @@ export function inFieldUnit(amount: number, field: Field | undefined): number {
 
 // ---- the capacity of a link (spec 3.8.4, D15, A4) ----
 
-export interface CapacityV4Input {
+export interface CapacityInput {
   /** the `capacity` of the class: one refId for both directions, or one for each geometric direction */
   capacity?: string | { a2b: string; b2a: string };
   /** the cell attribute `cap`: `1G`, or `50M/10M` for a→b/b→a */
@@ -144,17 +144,17 @@ function attrPair(
 }
 
 /**
- * The v4 capacity of a link, per geometric direction (spec 3.8.4, I14): for each direction the first of the
+ * The capacity of a link, per geometric direction (spec 3.8.4, I14): for each direction the first of the
  * `capacity` refId of the class, the cell attribute `cap`, the cell attribute `capacity`, the same two attributes of
  * the measured end cell, else none (the half shows the raw rate and no percent). The one place of this chain: the
- * bind computes it once for each link, the halves and the card read it from `BindResultV4.capacity`. A speed that
+ * bind computes it once for each link, the halves and the card read it from `BindResult.capacity`. A speed that
  * falls through gives `capacity-fallback` with the reason; a `cap` (or a `capacity` when `cap` is absent) that does not
  * parse gives `bad-cap` and does not fall through to the end; two attributes with different values give
  * `cap-conflict`. The entries of the link name the link, those of the end cell name the end cell. The capacities
  * follow the geometry: `at=target` changes only the feeds (`linkFeeds`), not this result (A4); an end pair maps
  * transmit/receive to a→b/b→a with the end (I15).
  */
-export function capacityV4(input: CapacityV4Input): {
+export function capacity(input: CapacityInput): {
   a2b: LinkCapacity;
   b2a: LinkCapacity;
   report: ReportEntry[];

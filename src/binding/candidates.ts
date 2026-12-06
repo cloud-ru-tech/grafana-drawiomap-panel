@@ -2,7 +2,7 @@ import type { Labels } from '@grafana/data';
 import { canonicalAttrName, isWritableCellAttr } from '../model/cellAttrNames';
 import type { Series } from '../query/snapshot';
 import type { CellIndex } from '../types';
-import type { BindResultV4 } from './bindV4';
+import type { BindResult } from './bind';
 import type { EndContext } from './edgeEnds';
 import { createIdentity, isOwnOnly } from './identity';
 import { createRegexCache, parseMatchBlock, resolveBlock, type ParsedMatcher } from './matcher';
@@ -25,7 +25,7 @@ export interface CandidateContext {
 /** Find identity repairs for one selected cell. The bind never calls this function. */
 export function candidatesFor(
   cellId: string,
-  result: BindResultV4,
+  result: BindResult,
   seriesFor: (refId: string) => Series[],
   ctx: CandidateContext
 ): Candidate[] {

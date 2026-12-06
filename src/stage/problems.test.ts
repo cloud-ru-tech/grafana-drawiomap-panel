@@ -8,9 +8,9 @@ import {
 } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import type { ReportEntry } from '../binding/report';
-import { statusOfUse } from '../binding/statusV4';
+import { statusOfUse } from '../binding/statusEval';
 import type { Use } from '../binding/uses';
-import type { ConfigV4 } from '../model/v4';
+import type { BindingConfig } from '../model/v4';
 import { panelQueries } from '../query/panelQueries';
 import type { CellIndex, CellPatch, PatchMap } from '../types';
 import type { Status } from '../binding/status';
@@ -442,7 +442,7 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
   });
 
   it('wires missingAttrHint for __ attributes, reads parent for class-unknown-parent, and excludes non-icon kinds', () => {
-    const config: ConfigV4 = {
+    const config: BindingConfig = {
       version: 4,
       freshness: '3x',
       classes: { child: { extends: 'ghost' } },

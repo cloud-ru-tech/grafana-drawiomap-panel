@@ -24,8 +24,8 @@ import { writeYaml } from '../options/yamlConfig';
 import { fnv1a } from '../util/hash';
 import { DEFER_ABOVE } from '../stage/useStage';
 import type { Options } from '../types';
-import type { ConfigV4 } from '../model/v4';
-import { demoConfigV4 } from '../fixtures/demo-config';
+import type { BindingConfig } from '../model/v4';
+import { demoConfig } from '../fixtures/demo-config';
 import { openedPanelKey } from '../stage/testScene';
 import { LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';
 
@@ -41,13 +41,13 @@ vi.mock('../render/applier', async (importOriginal) => {
     },
   };
 });
-vi.mock('../binding/bindV4', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../binding/bindV4')>();
+vi.mock('../binding/bind', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../binding/bind')>();
   return {
     ...actual,
-    bindV4: (...args: Parameters<typeof actual.bindV4>) => {
+    bind: (...args: Parameters<typeof actual.bind>) => {
       work.binds++;
-      return actual.bindV4(...args);
+      return actual.bind(...args);
     },
   };
 });
@@ -127,13 +127,13 @@ const options: Options = {
   diagram: { xml: '<mxfile/>', svg, hash: fnv1a(svg), updatedAt: '2026-10-17T00:00:00Z' },
   zoom: { mode: 'fit', percent: 100, wheel: false, pan: false },
   linkWidth: { min: 2, max: 10 },
-  config: demoConfigV4,
+  config: demoConfig,
 };
 
 /** The demo config with a change to one class. */
-const withClass = (name: string, over: Partial<ConfigV4['classes'][string]>): ConfigV4 => ({
-  ...demoConfigV4,
-  classes: { ...demoConfigV4.classes, [name]: { ...demoConfigV4.classes[name], ...over } },
+const withClass = (name: string, over: Partial<BindingConfig['classes'][string]>): BindingConfig => ({
+  ...demoConfig,
+  classes: { ...demoConfig.classes, [name]: { ...demoConfig.classes[name], ...over } },
 });
 
 /**
@@ -342,7 +342,7 @@ describe('DrawioMapPanel', () => {
   it('attaches only the chart regions of the classes and keeps a query error inside its region', async () => {
     const restore = stubRegionGeometry();
     try {
-      const config: ConfigV4 = {
+      const config: BindingConfig = {
         version: 4,
         freshness: '3x',
         classes: { trend: { match: { key: 'device' }, chart: { kind: 'history', label: 'CPU chart', query: 'cpu' } } },
@@ -806,8 +806,8 @@ describe('DrawioMapPanel hover card', () => {
   });
 
   it('a link with no url, rows or status opens a card when its field has data links', async () => {
-    const { url: _url, urlTitle: _title, ...wan } = demoConfigV4.classes.wan;
-    const config: ConfigV4 = { ...demoConfigV4, classes: { ...demoConfigV4.classes, wan: { ...wan, rows: [] } } };
+    const { url: _url, urlTitle: _title, ...wan } = demoConfig.classes.wan;
+    const config: BindingConfig = { ...demoConfig, classes: { ...demoConfig.classes, wan: { ...wan, rows: [] } } };
     const p = props({ options: { ...options, config } });
     const interactive = (container: HTMLElement) =>
       container.querySelector(`[data-cell-id="${linkId}"]`)!.hasAttribute('data-dmap-interactive');
@@ -1492,7 +1492,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
         `<g data-cell-id="c${i}" data-meta-bind="dev" data-meta-key="k${i}" transform="translate(${(i % 6) * 60} ${Math.floor(i / 6) * 50})"><rect width="40" height="30"/><text>C${i}</text></g>`
     ).join('');
     const svgText = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 250">${cells}</svg>`;
-    const config: ConfigV4 = {
+    const config: BindingConfig = {
       version: 4,
       freshness: '3x',
       classes: { dev: { match: { key: 'key' }, status: 'q' } },
@@ -1676,7 +1676,7 @@ describe('DrawioMapPanel cards only for cells with content', () => {
     'chart-1',
   ]);
   /** A class with one metadata row: the card of each bound cell has that row and nothing else. */
-  const config: ConfigV4 = {
+  const config: BindingConfig = {
     version: 4,
     freshness: '3x',
     classes: { cards: { match: { key: 'key' }, rows: [{ kind: 'metadata', label: 'Role', text: '${key}' }] } },
@@ -2598,7 +2598,7 @@ describe('DrawioMapPanel refresh and freshness', () => {
   });
 
   /** One status cell of the class `dev`: the series of the panel target `q`, fresh for 400 ms after its sample. */
-  const freshnessConfig: ConfigV4 = {
+  const freshnessConfig: BindingConfig = {
     version: 4,
     freshness: '400ms',
     classes: { dev: { match: { key: 'key' }, status: 'q' } },
@@ -2716,7 +2716,7 @@ describe('DrawioMapPanel bindings popup', () => {
     fireEvent.click(button);
     const popup = await screen.findByTestId('dmap-bindings-popup');
     expect(popup.closest('[role="dialog"]')).not.toBeNull();
-    expect((within(popup).getByTestId('code-editor') as HTMLTextAreaElement).value).toBe(writeYaml(demoConfigV4));
+    expect((within(popup).getByTestId('code-editor') as HTMLTextAreaElement).value).toBe(writeYaml(demoConfig));
     expect(within(popup).getByTestId('dmap-popup-stage').querySelector('svg')).not.toBeNull();
     expect(within(popup).getByTestId('dmap-match-report')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
@@ -2926,7 +2926,7 @@ describe('DrawioMapPanel deferred diagram', () => {
 it('AC12: unmeasured links add no view warning or link patch', async () => {
   const diagramSvg =
     '<svg xmlns="http://www.w3.org/2000/svg"><g data-cell-id="l" data-meta-bind="lan"><path d="M0 0L100 100" fill="none" pointer-events="stroke"/></g></svg>';
-  const config: ConfigV4 = {
+  const config: BindingConfig = {
     version: 4,
     freshness: '3x',
     overrides: {},

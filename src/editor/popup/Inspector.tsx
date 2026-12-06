@@ -5,7 +5,7 @@ import { formattedValueToString, getValueFormat, type GrafanaTheme2 } from '@gra
 import { Button, IconButton, Input, useStyles2, useTheme2 } from '@grafana/ui';
 import { AttributeList, type EndAttrs } from './AttributeList';
 import { Suggestions } from './Suggestions';
-import type { BindResultV4 } from '../../binding/bindV4';
+import type { BindResult } from '../../binding/bind';
 import { candidatesFor } from '../../binding/candidates';
 import { effectiveClass } from '../../binding/classes';
 import type { EndContext } from '../../binding/edgeEnds';
@@ -28,13 +28,13 @@ export interface CellWrite {
   attrs: Record<string, string | null>;
 }
 
-export interface InspectorV4Props {
+export interface InspectorProps {
   /** The selected cells. The last one is the primary cell. */
   cellIds: string[];
   index: CellIndex;
   /** The edge ends of the draft diagram (spec 3.8.1), read once per diagram. */
   ends: EndContext;
-  bound: BindResultV4;
+  bound: BindResult;
   /** The indexed queries for key suggestions. */
   queries?: PanelQueries;
   validated: ReturnType<typeof validateConfig>;
@@ -77,7 +77,7 @@ const written = (use: Use) =>
     .join('; ');
 
 /** The matchers of a use with the attributes of the cell put in, or why they fail: the text comes from the bind (I26). */
-function resolvedText(bound: BindResultV4, cellId: string, use: Use): string {
+function resolvedText(bound: BindResult, cellId: string, use: Use): string {
   const resolved = bound.resolved.get(cellId)?.get(use.path);
   if (!resolved) {
     return '';
@@ -90,7 +90,7 @@ function resolvedText(bound: BindResultV4, cellId: string, use: Use): string {
 }
 
 /** A use of the cell has no series: the only case that has suggestions. */
-const problemOf = (id: string, bound: BindResultV4) =>
+const problemOf = (id: string, bound: BindResult) =>
   (bound.uses.get(id) ?? []).some((use) => bound.series.get(id)?.get(use.path)?.length === 0);
 
 /** The name of the target of a suggestion. Two ends of a link with one name get their cell id, as in the end rows. */
@@ -175,7 +175,7 @@ function capacityText(
  * an edge it shows the ends and sets or clears `at=target`. For a multi-select it assigns one class to all cells and
  * keeps the `key` of each cell.
  */
-export function InspectorV4(props: InspectorV4Props) {
+export function Inspector(props: InspectorProps) {
   const styles = useStyles2(getStyles);
   const { cellIds, index, onClose, error } = props;
   const listId = useId();
@@ -213,7 +213,7 @@ export function InspectorV4(props: InspectorV4Props) {
 }
 
 /** Write 2 of spec 5.5: one class on all selected cells. The `key` of each cell stays. */
-function AssignClass(props: { cells: CellMeta[]; listId: string; onWrite: InspectorV4Props['onWrite'] }) {
+function AssignClass(props: { cells: CellMeta[]; listId: string; onWrite: InspectorProps['onWrite'] }) {
   const styles = useStyles2(getStyles);
   const { cells, listId, onWrite } = props;
   const [bind, setBind] = useState('');
@@ -239,7 +239,7 @@ function AssignClass(props: { cells: CellMeta[]; listId: string; onWrite: Inspec
   );
 }
 
-function CellDetails(props: InspectorV4Props & { meta: CellMeta; listId: string }) {
+function CellDetails(props: InspectorProps & { meta: CellMeta; listId: string }) {
   const styles = useStyles2(getStyles);
   const { meta, ends, bound, validated, listId, onWrite } = props;
   const { bind } = meta.attrs;
@@ -328,7 +328,7 @@ function CellDetails(props: InspectorV4Props & { meta: CellMeta; listId: string 
 }
 
 /** The end cells of a link whose attributes the inspector shows: the measured end, else both ends. */
-function endCells(meta: CellMeta, ends: EndContext, bound: BindResultV4): EndAttrs[] {
+function endCells(meta: CellMeta, ends: EndContext, bound: BindResult): EndAttrs[] {
   if (!meta.isEdge) {
     return [];
   }
@@ -343,7 +343,7 @@ function endCells(meta: CellMeta, ends: EndContext, bound: BindResultV4): EndAtt
 }
 
 /** Write 1 of spec 5.5: `bind` and `key` of one cell. An empty field removes the attribute. */
-function BindKey(props: { meta: CellMeta; listId: string; onWrite: InspectorV4Props['onWrite'] }) {
+function BindKey(props: { meta: CellMeta; listId: string; onWrite: InspectorProps['onWrite'] }) {
   const styles = useStyles2(getStyles);
   const { meta, listId, onWrite } = props;
   const [bind, setBind] = useState(meta.attrs.bind ?? '');
@@ -413,7 +413,7 @@ export function endName(id: string | undefined, ends: EndContext): string | unde
 }
 
 /** The capacity of each direction with its source, from the bind (I25), or nothing for a link with none. */
-function CapacityLine({ meta, bound, ends }: { meta: CellMeta; bound: BindResultV4; ends: EndContext }) {
+function CapacityLine({ meta, bound, ends }: { meta: CellMeta; bound: BindResult; ends: EndContext }) {
   const styles = useStyles2(getStyles);
   const capacity = bound.capacity.get(meta.id);
   if (!capacity) {
@@ -427,7 +427,7 @@ function CapacityLine({ meta, bound, ends }: { meta: CellMeta; bound: BindResult
 }
 
 /** The ends of an edge, the measured end and the feed of each half (spec 3.8, 5.4, I23). Write 3 of spec 5.5. */
-function EdgeEnds(props: InspectorV4Props & { meta: CellMeta }) {
+function EdgeEnds(props: InspectorProps & { meta: CellMeta }) {
   const styles = useStyles2(getStyles);
   const { meta, ends, bound, validated, generated, onWrite } = props;
   const hasAt = Object.hasOwn(meta.attrs, 'at');

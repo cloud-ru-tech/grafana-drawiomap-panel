@@ -1,4 +1,4 @@
-import type { ConfigV4 } from '../model/v4';
+import type { BindingConfig } from '../model/v4';
 
 /**
  * The bindings of the authoring panel (src/fixtures/authoring.drawio). Fictional routers and constant values: no live
@@ -7,7 +7,7 @@ import type { ConfigV4 } from '../model/v4';
  * device-1 and device-2 carry bind=routers and key=router-1 or router-2; chart-1 carries bind=trend-region and
  * key=trend; link-1 carries bind=directional-link, key=node-rtr-a, port=wan1, at=source and cap=100M/50M.
  */
-export const authoringConfigV4: ConfigV4 = {
+export const authoringConfig: BindingConfig = {
   version: 4,
   freshness: '3x',
   classes: {

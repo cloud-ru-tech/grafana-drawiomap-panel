@@ -9,7 +9,7 @@ import {
 } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import type { QuerySnapshot, Series } from '../query/snapshot';
-import { statusOfUse } from './statusV4';
+import { statusOfUse } from './statusEval';
 
 const theme = createTheme();
 const READY: QuerySnapshot = { state: 'ready', frames: [] };

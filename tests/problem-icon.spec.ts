@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { APIRequestContext, Page } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import { expect, test } from './authoring-fixtures';
 
 const SHOT_DIR = path.join('test-results', 'problem-icon');
@@ -32,9 +32,9 @@ async function createProblemDashboard(
 ) {
   const demo = await (await request.get('/api/dashboards/uid/drawiomap-demo')).json();
   const panel = demo.dashboard.panels.find((p: { id: number }) => p.id === 1);
-  const demoConfig: ConfigV4 = panel.options.config;
+  const demoConfig: BindingConfig = panel.options.config;
   const noData = { match: { key: 'job="${key}-no-data"' } };
-  const config: ConfigV4 = {
+  const config: BindingConfig = {
     ...demoConfig,
     overrides: {
       ...demoConfig.overrides,

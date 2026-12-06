@@ -2,12 +2,12 @@ import type { DataFrame } from '@grafana/data';
 import { candidatesFor as findCandidates, type Candidate, type CandidateContext } from './binding/candidates';
 import { indexSeries } from './query/seriesIndex';
 import type { Series } from './query/snapshot';
-import { bindV4, type BindInputV4, type BindResultV4 } from './binding/bindV4';
+import { bind as bindPanel, type BindInput, type BindResult } from './binding/bind';
 import { createRegexCache, parseMatchBlock, resolveBlock } from './binding/matcher';
 import type { Status, StatusState } from './binding/status';
 import type { Use } from './binding/uses';
-import { chartRowV4 } from './interact/cardModel';
-import type { CellPatch, RowSlotV4, TextState } from './types';
+import { chartRow } from './interact/cardModel';
+import type { CellPatch, RowSlot, TextState } from './types';
 
 export { attrOf } from './binding/cellAttrs';
 export type { Candidate, CandidateContext } from './binding/candidates';
@@ -26,8 +26,8 @@ export {
 export { validateConfig } from './model/validate';
 export { buildCellIndex, cellMetas, mountSvg } from './render/svgStage';
 export { sanitizeSvg } from './render/sanitize';
-export { buildCardV4 as buildCard } from './interact/cardModel';
-export { buildLegendV4 as buildLegend } from './legend/model';
+export { buildCard } from './interact/cardModel';
+export { buildLegend } from './legend/model';
 export { fnv1a } from './util/hash';
 export { setCellAttrs } from './editor/setCellAttrs';
 
@@ -39,7 +39,7 @@ const candidateSeries = new WeakMap<DataFrame[], Map<string, Series[]>>();
  */
 export function candidatesFor(
   cellId: string,
-  result: BindResultV4,
+  result: BindResult,
   framesByRefId: ReadonlyMap<string, DataFrame[]>,
   ctx: CandidateContext
 ): Candidate[] {
@@ -76,7 +76,7 @@ type HarnessPatch = Omit<CellPatch, 'status' | 'staleAfter'> & {
   readonly statusV4?: HarnessStatus;
   readonly statusView?: HarnessStatus;
   readonly shape?: TextState;
-  readonly rowsV4?: RowSlotV4[];
+  readonly rowsV4?: RowSlot[];
 };
 
 // The earlier names are getters that are not enumerable: a copy, a comparison or a JSON text of a patch has only the
@@ -121,12 +121,12 @@ function withEarlierNames(patch: CellPatch): HarnessPatch {
 }
 
 /**
- * The bind of the panel (`bindV4`) for consumer scripts. Each patch is the patch of the panel, and it also answers
+ * The bind of the panel (`binding/bind.ts`) for consumer scripts. Each patch is the patch of the panel, and it also answers
  * to the field names that earlier versions of the harness gave. The panel code has only the present names: the
  * earlier ones are added here and nowhere else.
  */
-export function bind(input: BindInputV4): Omit<BindResultV4, 'patches'> & { patches: Map<string, HarnessPatch> } {
-  const bound = bindV4(input);
+export function bind(input: BindInput): Omit<BindResult, 'patches'> & { patches: Map<string, HarnessPatch> } {
+  const bound = bindPanel(input);
   const patches = new Map<string, HarnessPatch>();
   for (const [id, patch] of bound.patches) {
     patches.set(id, withEarlierNames(patch));
@@ -149,8 +149,8 @@ export function compileMatcher(
 export function historyOf(
   cellId: string,
   use: Use,
-  bound: Parameters<typeof chartRowV4>[1],
-  ctx: Parameters<typeof chartRowV4>[2]
+  bound: Parameters<typeof chartRow>[1],
+  ctx: Parameters<typeof chartRow>[2]
 ) {
-  return chartRowV4({ cellId, path: use.path, chart: { kind: 'history', query: use.refId } }, bound, ctx);
+  return chartRow({ cellId, path: use.path, chart: { kind: 'history', query: use.refId } }, bound, ctx);
 }

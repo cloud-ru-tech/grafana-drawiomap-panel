@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { METADATA_VARIABLE_MESSAGE } from '../binding/template';
-import { boilerPilot, netL2Pilot } from '../fixtures/pilots-v4';
+import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
 import { validateConfig } from './validate';
 
 const config = (classes: Record<string, unknown>, overrides?: Record<string, unknown>) => ({

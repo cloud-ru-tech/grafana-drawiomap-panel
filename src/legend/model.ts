@@ -307,12 +307,12 @@ function entryOf(block: LegendBlock, item: Item): LegendEntry | undefined {
 }
 
 /**
- * The entry of a v4 status cell. With the value of the status: the mapping entry of the value (`mappingKeyOf`), else
+ * The entry of a status cell. With the value of the status: the mapping entry of the value (`mappingKeyOf`), else
  * the first threshold step with its colour, so that a colour-only mapping and a step of the same colour each keep
  * their cells. With no value: the mapping with its text and colour, else the first threshold step with its colour.
  * Then, in both cases, the first entry with its colour.
  */
-function entryOfV4(block: LegendBlock, item: Item): LegendEntry | undefined {
+function statusEntryOf(block: LegendBlock, item: Item): LegendEntry | undefined {
   const isMapping = (e: LegendEntry) => e.key.startsWith('map-');
   const byColor = (e: LegendEntry) => e.color === item.color;
   let mapping: LegendEntry | undefined;
@@ -393,15 +393,15 @@ function scaleBlocks(items: Item[], ctx: LegendContext): LegendBlock[] {
   }));
 }
 
-/** The state entries of the v4 legend, in this order. They have the theme colours of the painter. */
-const STATE_ENTRIES_V4: Array<{ key: 'down' | 'stale' | 'missing'; label: string }> = [
+/** The state entries of the legend, in this order. They have the theme colours of the painter. */
+const STATE_ENTRIES: Array<{ key: 'down' | 'stale' | 'missing'; label: string }> = [
   { key: 'down', label: 'Down, no data' },
   { key: 'stale', label: 'Stale' },
   { key: 'missing', label: 'No data' },
 ];
 
 /**
- * The v4 legend (spec 3.4). First one block for each status refId in use, in the order of first use. The title is
+ * The legend (spec 3.4). First one block for each status refId in use, in the order of first use. The title is
  * the `displayName` of the field config of the refId, else the refId. `displayNameFromDS` and a name from the series
  * labels name one series, not the query, so the title never uses them. The entries are its value mappings and then
  * its threshold steps, each with its exact colour and text and the cells that show it. `fields` gives the field of
@@ -411,10 +411,10 @@ const STATE_ENTRIES_V4: Array<{ key: 'down' | 'stale' | 'missing'; label: string
  * the painter paints grey. Then the link load scale of the link halves. A status with no refId (an unavailable cell)
  * is not in this legend. Last, blocks with the same content merge into one (`mergeSame`).
  */
-export function buildLegendV4(patches: PatchMap, fields: Map<string, Field>, ctx: LegendContext): LegendBlock[] {
+export function buildLegend(patches: PatchMap, fields: Map<string, Field>, ctx: LegendContext): LegendBlock[] {
   const statusItems = new Map<string, Item[]>();
   const links: Item[] = [];
-  const states: Record<(typeof STATE_ENTRIES_V4)[number]['key'], string[]> = { down: [], stale: [], missing: [] };
+  const states: Record<(typeof STATE_ENTRIES)[number]['key'], string[]> = { down: [], stale: [], missing: [] };
   for (const patch of patches.values()) {
     addItem(links, states.missing, patch.cellId, patch.link?.a2b);
     addItem(links, states.missing, patch.cellId, patch.link?.b2a);
@@ -468,14 +468,14 @@ export function buildLegendV4(patches: PatchMap, fields: Map<string, Field>, ctx
     };
     for (const item of items) {
       push(block.cellIds, item.cellId);
-      const entry = entryOfV4(block, item);
+      const entry = statusEntryOf(block, item);
       if (entry) {
         push(entry.cellIds, item.cellId);
       }
     }
     out.push(block);
   }
-  const entries = STATE_ENTRIES_V4.filter(({ key }) => states[key].length).map(({ key, label }) => ({
+  const entries = STATE_ENTRIES.filter(({ key }) => states[key].length).map(({ key, label }) => ({
     key,
     label,
     color: statusColor({ state: key }, ctx.theme, ctx.staleColor),

@@ -3,7 +3,7 @@ import { css } from '@emotion/css';
 import type { FieldConfigSource, PanelData, PanelProps } from '@grafana/data';
 import { Alert, Button, CodeEditor, ConfirmModal, useTheme2, type Monaco, type MonacoEditor } from '@grafana/ui';
 import { isMap, isNode, isScalar, type Document } from 'yaml';
-import type { BindResultV4 } from '../../binding/bindV4';
+import type { BindResult } from '../../binding/bind';
 import { bindContextFor } from '../../binding/context';
 import { endContextOf, type EndContext } from '../../binding/edgeEnds';
 import { useYamlMarkers, type EditorInstance } from '../../options/useYamlMarkers';
@@ -17,7 +17,7 @@ import { fitCells, type ViewBox } from '../../render/zoom';
 import { useBoundDiagram } from '../../stage/useBoundDiagram';
 import { useStage } from '../../stage/useStage';
 import { withDefaults, type Diagram, type Options, type LinkWidthOptions } from '../../types';
-import { chartUsesV4 } from '../../visuals/ChartLayer';
+import { chartUses } from '../../visuals/ChartLayer';
 import { setCellAttrs } from '../setCellAttrs';
 import { history, pushVersion, redo, undo } from '../history';
 import { baseRevision, hasConflict } from '../revision';
@@ -27,7 +27,7 @@ import { reportCounts } from '../split/reportCounts';
 import { pathAt, readDraft } from '../split/yamlPath';
 import { parsePath } from '../../model/yamlPath';
 import { DiagramStage, type StageSelection } from './DiagramStage';
-import { InspectorV4, type CellWrite } from './InspectorV4';
+import { Inspector, type CellWrite } from './Inspector';
 import { classOfPath, MatchReport, type ReportFollow, type ReportPick } from './MatchReport';
 import { PluginDialog } from './PluginDialog';
 import { PopupLayout } from './PopupLayout';
@@ -211,11 +211,11 @@ export function SplitEditor({
     data,
     bindContext,
   });
-  const shown = useMemo((): BindResultV4 => ({ ...bound, patches }), [bound, patches]);
+  const shown = useMemo((): BindResult => ({ ...bound, patches }), [bound, patches]);
   // The edge ends of the inspector (spec 3.8.1): once per diagram, not per open of the inspector.
   const ends = useMemo((): EndContext => endContextOf(diagram?.xml, stage.index), [diagram?.xml, stage.index]);
   const chartLayer = useMemo(
-    () => ({ charts: chartUsesV4(bound), bound: shown, ctx: cardContext }),
+    () => ({ charts: chartUses(bound), bound: shown, ctx: cardContext }),
     [bound, shown, cardContext]
   );
   const entries = useMemo(() => [...yamlEntries, ...bound.report], [yamlEntries, bound.report]);
@@ -551,7 +551,7 @@ export function SplitEditor({
           </div>
           {selected.length ? (
             <div className={styles.inspector}>
-              <InspectorV4
+              <Inspector
                 cellIds={selected}
                 index={stage.index}
                 ends={ends}

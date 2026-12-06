@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { boilerPilot, netL2Pilot } from '../fixtures/pilots-v4';
-import { checkChains, parseConfig, OverrideV4 } from '../model/v4';
+import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
+import { checkChains, parseConfig, OverrideConfig } from '../model/v4';
 import { effectiveClass, resolveClasses, ResolvedClass } from './classes';
 
 const resolve = (classes: Record<string, unknown>) => {
@@ -209,7 +209,7 @@ describe('effectiveClass (S2.3 overrides, D6)', () => {
 
   it('requires the cell ID in its public signature', () => {
     expectTypeOf(effectiveClass).toEqualTypeOf<
-      (cls: ResolvedClass, override: OverrideV4 | undefined, cellId: string) => ResolvedClass
+      (cls: ResolvedClass, override: OverrideConfig | undefined, cellId: string) => ResolvedClass
     >();
   });
 

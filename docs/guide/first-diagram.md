@@ -113,4 +113,4 @@ See [How colours and thresholds work](colours.md#how-colours-and-thresholds-work
 - [Problems](problems.md): the problem icon, data and setup problems.
 - [Links](links.md): capacity from a series, arrow styles, value labels.
 - [Hover card](hover-card.md): which cells open a card.
-- `handDrawnConfigV4` in `src/fixtures/demo-config.ts`: the config of the demo panel.
+- `handDrawnConfig` in `src/fixtures/demo-config.ts`: the config of the demo panel.

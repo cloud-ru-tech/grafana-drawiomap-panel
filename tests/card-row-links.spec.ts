@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { Page } from '@playwright/test';
-import type { ConfigV4, RowV4 } from '../src/model/v4';
-import { demoConfigV4 } from '../src/fixtures/demo-config';
+import type { BindingConfig, RowConfig } from '../src/model/v4';
+import { demoConfig } from '../src/fixtures/demo-config';
 import { expect, promTarget, test, type PanelTarget } from './authoring-fixtures';
 
 /*
@@ -14,10 +14,10 @@ const demoPanel: { targets: PanelTarget[]; fieldConfig: { defaults: Record<strin
   JSON.parse(fs.readFileSync('provisioning/dashboards/demo.json', 'utf8')).panels[0];
 
 /** The demo config; the CPU row opens a new tab, the load row the current tab, the state row has no link. */
-function rowLinkConfig(): ConfigV4 {
-  const config = structuredClone(demoConfigV4);
-  const rows = config.classes['router-cpu'].rows as RowV4[];
-  config.classes['router-cpu'].rows = rows.map((row): RowV4 => {
+function rowLinkConfig(): BindingConfig {
+  const config = structuredClone(demoConfig);
+  const rows = config.classes['router-cpu'].rows as RowConfig[];
+  config.classes['router-cpu'].rows = rows.map((row): RowConfig => {
     if (row.kind === 'history' && row.label === 'CPU') {
       return { ...row, url: '/d/drawiomap-demo?var-job=${key}&var-metric=row-cpu' };
     }

@@ -1,5 +1,5 @@
 import { formattedValueToString, type Field, type PanelData } from '@grafana/data';
-import type { MatchV4 } from '../model/v4';
+import type { MatchBlock } from '../model/v4';
 import type { validateConfig } from '../model/validate';
 import { reduceAcross } from '../query/reduce';
 import { equalityKey } from '../query/seriesIndex';
@@ -12,11 +12,11 @@ import type {
   CellPatch,
   HalfState,
   PatchMap,
-  RowSlotV4,
+  RowSlot,
   SeriesInfo,
   TextState,
 } from '../types';
-import { capacityV4, type LinkCapacity } from './capacity';
+import { capacity, type LinkCapacity } from './capacity';
 import { effectiveClass, type ResolvedClass } from './classes';
 import { noDataColor } from './color';
 import { endContextOf, type EndContext } from './edgeEnds';
@@ -36,14 +36,14 @@ import { linkFeeds } from './linkFeeds';
 import { createRegexCache, parseMatchBlock, resolveBlock, type ParseResult, type ResolvedMatcher } from './matcher';
 import type { ReportEntry, UsePath } from './report';
 import type { StaleAge, Status, StatusProblemKind } from './status';
-import { NO_DATA_TEXT, statusOfUse } from './statusV4';
+import { NO_DATA_TEXT, statusOfUse } from './statusEval';
 import { directionHistory, shownField } from './rowData';
-import { resolveTemplateV4, type TemplateScopeV4 } from './template';
+import { resolveTemplate, type TemplateScope } from './template';
 import { defaultReduce } from './units';
 import { fieldPath, LINK_FIELDS, listUses, type Use } from './uses';
-import { resolveTitleV4, resolveUrlV4 } from '../interact/links';
+import { resolveTitle, resolveUrl } from '../interact/links';
 
-export interface BindInputV4 {
+export interface BindInput {
   index: CellIndex;
   /** The diagram XML: its drawn ends take precedence over the export-time portograph ends. */
   xml?: string;
@@ -54,7 +54,7 @@ export interface BindInputV4 {
   settled?: ReadonlySet<string>;
 }
 
-export interface BindResultV4 {
+export interface BindResult {
   patches: PatchMap;
   /** cell id → the uses of the cell (spec 3.2 step 4) */
   uses: Map<string, Use[]>;
@@ -230,16 +230,16 @@ function expectsOne(use: Use, eff: ResolvedClass): { reduce?: string } | undefin
 }
 
 /**
- * The v4 bind (spec 3.2 steps 3–12, 3.6–3.8, 4). It groups the cells by `bind`, lists the uses of each cell from its
+ * The bind (spec 3.2 steps 3–12, 3.6–3.8, 4). It groups the cells by `bind`, lists the uses of each cell from its
  * effective class, selects the series of each use, and gives the patches, the series of each use, the match report
  * and the stale deadlines. The clock is not an input: `atClock` applies the deadlines. The cells of an
  * invalid class, of an unknown class, of an abstract class and the cell of an invalid override are unavailable.
  */
-export function bindV4(input: BindInputV4): BindResultV4 {
+export function bind(input: BindInput): BindResult {
   const { index, data, ctx } = input;
   const { parsed, classes } = input.validated;
   const report = new Report(input.validated.report);
-  const out: BindResultV4 = {
+  const out: BindResult = {
     patches: new Map(),
     uses: new Map(),
     series: new Map(),
@@ -440,7 +440,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
   function bindCell(meta: CellMeta, eff: ResolvedClass): void {
     const cls = eff.name;
     let uses = listUses(meta, eff);
-    let required: Map<MatchV4, readonly string[]> | undefined;
+    let required: Map<MatchBlock, readonly string[]> | undefined;
     let end: MeasuredEnd | undefined;
     if (meta.isEdge) {
       required = new Map();
@@ -554,7 +554,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
             theme: ctx.theme,
           });
     }
-    const scope: TemplateScopeV4 = {
+    const scope: TemplateScope = {
       attr: attrOf(meta),
       from: (n) => attrOf(meta)(`from.${n}`),
       to: (n) => attrOf(meta)(`to.${n}`),
@@ -696,7 +696,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       return r && !r.problem ? { snapshot: r.snapshot, series: r.series } : { snapshot: NO_TARGET, series: [] };
     };
     const measuredAt = end?.end === 'source' || end?.end === 'target' ? end.end : undefined;
-    const capacity = capacityV4({
+    const linkCapacity = capacity({
       capacity: capacityQuery,
       cap: meta.attrs.cap,
       capacityAttr: meta.attrs.capacity,
@@ -711,14 +711,14 @@ export function bindV4(input: BindInputV4): BindResultV4 {
             }
           : undefined,
     });
-    for (const entry of capacity.report) {
+    for (const entry of linkCapacity.report) {
       const { cellIds, ...rest } = entry as CellsEntry;
       cellIds.forEach((id) => report.cell(rest as CellsFree, id));
     }
-    out.capacity.set(meta.id, { a2b: capacity.a2b, b2a: capacity.b2a });
+    out.capacity.set(meta.id, { a2b: linkCapacity.a2b, b2a: linkCapacity.b2a });
   }
 
-  /** Spec 3.8: the feed of each half (`linkFeeds`), its capacity (`BindResultV4.capacity`) and its state (`halfState`). */
+  /** Spec 3.8: the feed of each half (`linkFeeds`), its capacity (`BindResult.capacity`) and its state (`halfState`). */
   function linkHalves(
     meta: CellMeta,
     eff: ResolvedClass,
@@ -760,7 +760,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
   function templates(
     meta: CellMeta,
     eff: ResolvedClass,
-    scope: TemplateScopeV4,
+    scope: TemplateScope,
     patch: CellPatch,
     uses: Use[],
     quiet: string[],
@@ -768,7 +768,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
   ): void {
     const cls = eff.name;
     const resolves = (text: string, path: string): boolean => {
-      const r = resolveTemplateV4(text, scope);
+      const r = resolveTemplate(text, scope);
       r.missing
         .filter((attr) => !quiet.includes(attr))
         .forEach((attr) => report.cell({ kind: 'missing-attr', cls, path, attr }, meta.id));
@@ -778,9 +778,9 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       return !r.missing.length && !r.unresolved.length;
     };
     const title = (text: string | undefined, path: string): string | null | undefined =>
-      text === undefined ? undefined : resolves(text, path) ? resolveTitleV4(text, scope, ctx.replaceVariables) : null;
+      text === undefined ? undefined : resolves(text, path) ? resolveTitle(text, scope, ctx.replaceVariables) : null;
     const url = (text: string, path: string): string | null =>
-      resolves(text, path) ? resolveUrlV4(text, scope, ctx.replaceVariables) : null;
+      resolves(text, path) ? resolveUrl(text, scope, ctx.replaceVariables) : null;
     if (eff.url !== undefined) {
       const href = url(eff.url, fieldPath(eff, 'url'));
       const label = title(eff.urlTitle, fieldPath(eff, 'urlTitle'));
@@ -793,11 +793,11 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       }
     }
     // the link of a row that is not a drilldown: a URL that does not resolve drops the link, the row stays
-    const rowLink = (row: { url?: string; newTab?: boolean }, path: string): Pick<RowSlotV4, 'url' | 'newTab'> => {
+    const rowLink = (row: { url?: string; newTab?: boolean }, path: string): Pick<RowSlot, 'url' | 'newTab'> => {
       const href = row.url === undefined ? null : url(row.url, `${path}.url`);
       return href === null ? {} : { url: href, ...(row.newTab === false ? { newTab: false } : {}) };
     };
-    patch.rows = eff.rows.flatMap((row): RowSlotV4[] => {
+    patch.rows = eff.rows.flatMap((row): RowSlot[] => {
       const path = row.origin;
       if (row.kind === 'metadata') {
         return resolves(row.text, `${path}.text`)
@@ -806,7 +806,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
                 path,
                 kind: row.kind,
                 label: row.label,
-                text: resolveTemplateV4(row.text, scope).text,
+                text: resolveTemplate(row.text, scope).text,
                 ...rowLink(row, path),
               },
             ]

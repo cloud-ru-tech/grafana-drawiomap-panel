@@ -29,7 +29,7 @@ import {
 } from './check';
 import { yamlPath } from './yamlPath';
 
-export type MatchV4 = Record<string, string | string[]>;
+export type MatchBlock = Record<string, string | string[]>;
 
 // ---- the schema (spec 2.2) ----
 
@@ -57,7 +57,7 @@ const matcherText = string(
   )
 );
 const matcher = union<string | string[]>(matcherText, array(matcherText, true)); // A6: a list of matchers
-const match: Check<MatchV4> = refine(
+const match: Check<MatchBlock> = refine(
   record(ident, matcher),
   (m) => Object.keys(m).length > 0,
   'Add at least one label rule to match.'
@@ -113,15 +113,15 @@ const history = object({ ...historyShape, ...rowLink });
 const value = object({ ...valueShape, ...rowLink });
 const updown = object({ ...updownShape, ...rowLink });
 const metadata = object({ ...metadataShape, ...rowLink });
-type QueryRowV4 = Out<typeof history> | Out<typeof value> | Out<typeof updown>;
+type QueryRow = Out<typeof history> | Out<typeof value> | Out<typeof updown>;
 /** The look of a chart region: `background: none` draws no panel background under the chart. */
 const look = { background: optional(oneOf(['panel', 'none'])) };
 const chartHistory = object({ ...historyShape, ...look });
 const chartValue = object({ ...valueShape, ...look });
 const chartUpdown = object({ ...updownShape, ...look });
-export type ChartV4 = Out<typeof chartHistory> | Out<typeof chartValue> | Out<typeof chartUpdown>;
-export type RowV4 = QueryRowV4 | Out<typeof metadata> | Infer<typeof drilldownShape>;
-const row = discriminated<RowV4>({
+export type ChartConfig = Out<typeof chartHistory> | Out<typeof chartValue> | Out<typeof chartUpdown>;
+export type RowConfig = QueryRow | Out<typeof metadata> | Infer<typeof drilldownShape>;
+const row = discriminated<RowConfig>({
   history,
   value,
   updown,
@@ -129,7 +129,7 @@ const row = discriminated<RowV4>({
   drilldown: object(drilldownShape),
 });
 /** A9: a chart region fills the box of the cell. `value` draws a bar gauge. Same rules as the rows. */
-const chart = discriminated<ChartV4>({ history: chartHistory, value: chartValue, updown: chartUpdown });
+const chart = discriminated<ChartConfig>({ history: chartHistory, value: chartValue, updown: chartUpdown });
 /** A4: one refId for both directions, or one refId for each geometric direction. */
 const capacity = union<string | { a2b: string; b2a: string }>(refId, object({ a2b: refId, b2a: refId }));
 /** The head style of each link half. */
@@ -187,11 +187,11 @@ const envelope = object({
   classes: record(ident, unknown),
   overrides: withDefault(record(string(notEmpty, notProto), unknown), {}), // key: the draw.io cell id
 });
-export type ClassV4 = Out<typeof klass>;
-export type OverrideV4 = Out<typeof override>;
-export type ConfigV4 = Omit<Out<typeof envelope>, 'classes' | 'overrides'> & {
-  classes: Record<string, ClassV4>;
-  overrides: Record<string, OverrideV4>;
+export type ClassConfig = Out<typeof klass>;
+export type OverrideConfig = Out<typeof override>;
+export type BindingConfig = Omit<Out<typeof envelope>, 'classes' | 'overrides'> & {
+  classes: Record<string, ClassConfig>;
+  overrides: Record<string, OverrideConfig>;
 };
 
 /** The low end of a Y range: a number, or "auto" for the data minimum. */
@@ -199,7 +199,7 @@ export type LowerBound = Out<typeof lowerBound>;
 /** The half range of an up/down chart: a number, "auto" (the data) or "capacity". The same shape as in v3. */
 export type RangeMax = number | 'auto' | 'capacity';
 /** The value label beside each link half (A13). */
-export type LinkLabelMode = NonNullable<ClassV4['linkLabel']>;
+export type LinkLabelMode = NonNullable<ClassConfig['linkLabel']>;
 /** The head style of each link half. */
 export type ArrowStyle = (typeof ARROW_STYLES)[number];
 
@@ -211,7 +211,7 @@ export interface ParsedConfig {
    * `invalidClasses` for the valid state. Both records have no prototype. null when the envelope did not parse or
    * the version is old.
    */
-  config: ConfigV4 | null;
+  config: BindingConfig | null;
   /** Each invalid class with its entries: its `schema` entries, or the chain entry of step 3. */
   invalidClasses: Map<string, ReportEntry[]>;
   /** Each invalid override, by cell id, with its `schema` entries. */
@@ -255,7 +255,7 @@ const schemaEntries = (issues: Issue[]): ReportEntry[] =>
  */
 export function classChain(
   name: string,
-  classes: Readonly<Record<string, ClassV4>>,
+  classes: Readonly<Record<string, ClassConfig>>,
   invalidClasses: ReadonlyMap<string, ReportEntry[]>
 ): { chain: string[] } | { error: ChainKind } {
   const chain = [name];
@@ -307,7 +307,11 @@ export function parseConfig(input: unknown): ParsedConfig {
     return result;
   }
   // no prototype: a cell with bind="constructor" or the id "toString" finds nothing
-  const config: ConfigV4 = { ...parsedEnvelope.value, classes: Object.create(null), overrides: Object.create(null) };
+  const config: BindingConfig = {
+    ...parsedEnvelope.value,
+    classes: Object.create(null),
+    overrides: Object.create(null),
+  };
   const invalid = (target: Map<string, ReportEntry[]>, name: string, entries: ReportEntry[]) => {
     target.set(name, entries);
     result.report.push(...entries);

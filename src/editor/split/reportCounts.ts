@@ -1,4 +1,4 @@
-import type { BindResultV4 } from '../../binding/bindV4';
+import type { BindResult } from '../../binding/bind';
 import type { ResolvedClass } from '../../binding/classes';
 import type { UsePath } from '../../binding/report';
 import { badgeOf, firstUses } from './cellsForPath';
@@ -34,7 +34,7 @@ const add = (counts: SeriesCounts, n: number) => {
  * path. A class also counts its unmeasured links and its cells that read an inherited value (spec I10, 8.3). Each class of `classes` has an entry; a cell whose `bind` names no such class counts nowhere.
  */
 export function reportCounts(
-  bound: BindResultV4,
+  bound: BindResult,
   classes: Map<string, ResolvedClass>
 ): { perClass: Map<string, ClassCounts>; perUse: Map<UsePath, SeriesCounts> } {
   const perClass = new Map<string, ClassCounts>(

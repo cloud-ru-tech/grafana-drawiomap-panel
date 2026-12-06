@@ -3,20 +3,20 @@ import type { Labels } from '@grafana/data';
 /** A mark that no variable syntax of replaceVariables reads: no `\w`, no `{`, no `[`. */
 const BREAK = '\uE001';
 /**
- * The v4 `encode` of a value that goes through replaceVariables afterwards: a BREAK after each "$" and "[" of the
+ * The `encode` of a value that goes through replaceVariables afterwards: a BREAK after each "$" and "[" of the
  * value, so that no `$name`, `${name}` or `[[name]]` starts in it, and a BREAK at each end, so that the text around
- * the placeholder cannot join the value into one (`$si${key}`, `[[${key}]]`). See unshieldV4.
+ * the placeholder cannot join the value into one (`$si${key}`, `[[${key}]]`). See unshield.
  */
-export const shieldV4 = (v: string): string => `${BREAK}${v.replace(/[$[]/g, (c) => c + BREAK)}${BREAK}`;
-/** Removes the marks of shieldV4, after replaceVariables. A U+E001 that the text has of its own goes too. */
-export const unshieldV4 = (v: string): string => v.replaceAll(BREAK, '');
+export const shield = (v: string): string => `${BREAK}${v.replace(/[$[]/g, (c) => c + BREAK)}${BREAK}`;
+/** Removes the marks of shield, after replaceVariables. A U+E001 that the text has of its own goes too. */
+export const unshield = (v: string): string => v.replaceAll(BREAK, '');
 
 /**
- * The scope of a v4 template (spec 3.3). `attr` reads a cell attribute; `${id}` reads the attribute `id`, the
+ * The scope of a template (spec 3.3). `attr` reads a cell attribute; `${id}` reads the attribute `id`, the
  * draw.io cell id. `from` and `to` read the cells at the edge ends. `labels` and `value` are set only when the
  * status use of the cell selects exactly one series.
  */
-export interface TemplateScopeV4 {
+export interface TemplateScope {
   attr: (n: string) => string | undefined;
   from?: (n: string) => string | undefined;
   to?: (n: string) => string | undefined;
@@ -100,16 +100,16 @@ export function checkTemplate(text: string, place: 'url' | 'title' | 'metadata')
 }
 
 /**
- * Replaces the placeholders of the v4 scope (spec 3.3). `missing` holds the attributes that the cell or an edge end
+ * Replaces the placeholders of the scope (spec 3.3). `missing` holds the attributes that the cell or an edge end
  * does not have (`port`, `from.key`): the `missing-attr` entries. `unresolved` holds `labels.x` and `value` when the
  * scope has no single status series: the `template-unresolved` entries. The function keeps a placeholder that it
  * does not replace, a dashboard variable (`$var`, `$__name`, `${var:format}`) and a bad `${` as they are.
  * `encode` applies to each substituted value only. A label that the one status series does not have gives "", as in
  * PromQL.
  */
-export function resolveTemplateV4(
+export function resolveTemplate(
   text: string,
-  scope: TemplateScopeV4,
+  scope: TemplateScope,
   encode: (v: string) => string = (v) => v
 ): { text: string; missing: string[]; unresolved: string[] } {
   const missing = new Set<string>();

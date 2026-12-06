@@ -6,8 +6,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
-import { authoringConfigV4 } from '../src/fixtures/authoring-config';
-import { demoConfigV4, handDrawnConfigV4 } from '../src/fixtures/demo-config';
+import { authoringConfig } from '../src/fixtures/authoring-config';
+import { demoConfig, handDrawnConfig } from '../src/fixtures/demo-config';
 
 const root = process.cwd(); // npm scripts run from the repo root
 const dom = new JSDOM('');
@@ -22,8 +22,8 @@ Object.assign(globalThis, {
 });
 
 const PANELS = [
-  { id: 1, svg: 'fixtures/demo/svg/demo-l3.svg', xml: 'fixtures/demo/demo-l3.drawio', config: demoConfigV4 },
-  { id: 2, svg: 'fixtures/demo/svg/hand-drawn.svg', xml: 'fixtures/hand/hand-drawn.drawio', config: handDrawnConfigV4 },
+  { id: 1, svg: 'fixtures/demo/svg/demo-l3.svg', xml: 'fixtures/demo/demo-l3.drawio', config: demoConfig },
+  { id: 2, svg: 'fixtures/demo/svg/hand-drawn.svg', xml: 'fixtures/hand/hand-drawn.drawio', config: handDrawnConfig },
 ];
 
 const PROMETHEUS = { type: 'prometheus', uid: 'victoriametrics' };
@@ -127,7 +127,7 @@ async function main() {
     targets: AUTHORING_TARGETS,
     fieldConfig: { defaults: {}, overrides: [HEALTH_OVERRIDE] },
     options: {
-      config: authoringConfigV4,
+      config: authoringConfig,
       diagram: {
         svg: authoringSvg,
         xml: authoringXml,
