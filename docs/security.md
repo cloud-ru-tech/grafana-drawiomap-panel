@@ -68,6 +68,37 @@ The plugin has no external editor. An `editorUrl` value that an older version sa
 | Read files through the panel          | only image files inside `drawio/`. These are public plugin files.                                                                                                     | `src/editor/files.test.ts`                  |
 | Open a popup                          | yes. The popup inherits the sandbox (no `allow-popups-to-escape-sandbox`).                                                                                            | browser rule, not tested                    |
 | Navigate the frame                    | yes. The new document is also sandboxed and has no channel. With a copy of the token it can open a channel, but it gets nothing that the frame does not have already. | analysis, not tested                        |
+| Read the CSP nonce, send data out     | yes (accepted, see below). It can read the page CSP nonce from its own DOM, and it can send data out through a popup or a navigation.                                 | analysis, not tested                        |
+
+`allow-popups` is an accepted trade-off. draw.io opens help pages and links in a new window, so the sandbox keeps it.
+The preload scripts of the srcdoc carry the CSP nonce of the Grafana page, so script in the frame can read the nonce
+from its own DOM. The nonce does not give access to the Grafana page: the frame has an opaque origin. It only helps a
+second bug that injects HTML into the Grafana page during the same page load. The CSP `<meta>` blocks `fetch` and
+XHR, but no CSP rule blocks a popup or a navigation. Script in the frame can put the data that it has (the diagram in
+the editor) into the URL of a popup or of a navigation, and so send it to another host. The frame has no Grafana
+session, no Grafana API and no other panel data, so it can only send the diagram that the user opened.
+
+## Diagram content in view mode
+
+`src/render/sanitize.ts` cleans every diagram before the panel shows it. Besides DOMPurify and the structural pass
+(`<switch>` image fallbacks, external `<use>`, `<style>` elements), it removes three more kinds of content:
+
+- **data-\* attributes.** The panel reads only `data-cell-id` and `data-meta-*` from a diagram. The panel writes other
+  data-\* names on its own elements (for example `data-dmap-control`, `data-tooltip-open`, `data-dmap-legend-row`,
+  `data-dmap-chart`, `data-plugin-sandbox`). A diagram that carries such a name could look like a panel element, so
+  the sanitizer removes every data-\* attribute outside the allowlist. draw.io needs no other data-\* attribute to
+  draw a diagram. A DOMPurify hook on a DOMPurify instance of the sanitizer removes them. The hook only removes
+  attributes, so a kept `data-meta-*` value still takes the normal DOMPurify checks.
+- **Remote image URLs.** View mode loads nothing from another host for a diagram. The `href` and `xlink:href` of an
+  `<image>` or an `<feImage>` stay only when they are an embedded `data:image/...` URL or a local `#fragment`. The
+  sanitizer removes every other URL (`https:`, `http:`, `//host`, a relative path). The element stays, with no
+  image. The export of the editor embeds the image files of `drawio/` as `data:` URLs, so these images still show.
+- **External URLs in CSS.** The sanitizer removes a `style` attribute when it references anything that is not a
+  local `#id`: a `url()` (also when it has no closing parenthesis), `@import`, `image-set()`, `-webkit-image-set()`,
+  `src()` and `image()` (these take plain strings). A backslash removes the style too: a CSS escape can spell any of
+  these names (`u\72 l(`). draw.io does not write a backslash in a style.
+
+The HTML of a label (`<img src>` inside a `foreignObject`) is not in this list: DOMPurify checks its URL scheme only.
 
 ## Theme variables of the SVG
 
@@ -102,8 +133,13 @@ the svg root can only change the colour of an inline `var(--ge-*)` use inside th
 
 ## Cache of the sanitized SVG
 
-`sanitizeSvg` keeps its result in a module-level cache (8 entries, 8 MB). The key is the exact input string and
-`SANITIZER_VERSION`, compared by full string equality, so no other diagram can reach a stored output. The cache holds
+`sanitizeSvg` keeps its result in a module-level cache: at most 8 entries and 16 MiB of output (2 bytes for each
+UTF-16 character). One diagram with up to 8 million characters of output fits; a larger output is not stored, and
+the least recently used entries go first when the cache is full. The key is the exact input string, compared by full
+string equality, so no other diagram can reach a stored output. The key has no `SANITIZER_VERSION` prefix: the cache
+lives in the sanitizer module, so the code that reads an entry is the code that stored it, and a prefix would copy
+each input. The input strings do not count against the 16 MiB: the panel options hold the same strings, and the entry
+limit bounds how many old inputs the cache keeps. The cache holds
 strings and numbers only, never a DOM node: each mount parses its own copy, and a hit returns copies of the counts and
 warnings. A hit returns what `sanitizeSvgUncached` returns for that input. A change to `PURIFY_CONFIG` or to a sanitizer
 step needs a new `SANITIZER_VERSION` (a test pins a digest of the options). Tests: `src/render/sanitizeCache.test.ts`.
@@ -125,6 +161,10 @@ The `url` of a class, the `drilldown` rows and the `url` of another card row are
 steps and the same check. The panel fills the cell values (percent-encoded and shielded), runs `replaceVariables`,
 then checks the final text (`src/binding/url.ts`). It shows a relative URL, an `http` or `https` URL, and an `ssh://`
 URL. Every other scheme is not shown. A row link has `rel="noopener noreferrer"`, as the footer links.
+
+The Grafana data links of a field (`field.getLinks()`) take the same check before they go into the card footer
+(`src/interact/cardModel.ts`). Grafana fills them from series values too, so a `javascript:` or `data:` link, or an
+`ssh://` link that a client could read as options, is not shown.
 
 An `ssh://` link starts the SSH client of the viewer's system after a click and the prompt of the browser. A value of a
 series label can come from a party with less privilege than the dashboard editor, so the check refuses an `ssh` URL
@@ -149,7 +189,8 @@ a new tab would stay blank. Accepted risk: a browser with no handler for `ssh` c
   into this list only after a check that no code path of the embed loads it: ELK and Mermaid layouts, org chart,
   rough (sketch) style, freehand, VSDX import and PNG/SVG/XML export gave no 404 and no new console error.
 - Images in diagrams: the export embeds the image files of `drawio/` through the panel. Images on other hosts stay as
-  URLs; the panel sanitizer and the CSP decide about them.
+  URLs in the stored diagram, and the panel sanitizer removes them in view mode (see "Diagram content in view mode").
+  To show such an image, embed it in the diagram.
 - The panel answers file requests of the frame. This adds code on the panel side. The URL check uses the URL parser
   (it removes dot segments, also `%2e%2e`), a prefix check on `drawio/`, and a list of image types.
 - Plugin CDN (not tested): scripts and images load cross-origin and need no CORS. The panel reads export images with
