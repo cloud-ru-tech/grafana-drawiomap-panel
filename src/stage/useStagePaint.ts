@@ -37,6 +37,7 @@ export function useStagePaint(stage: Stage, patches: PatchMap, options: StagePai
   // the painter of the root lives as long as the stage: its font watch starts now and ends with the stage
   useEffect(() => {
     const painter = stage.root ? stagePainter(stage.root, stage.index) : undefined;
+    painter?.connect();
     return () => painter?.dispose();
   }, [stage.root, stage.index]);
 

@@ -39,6 +39,11 @@ export interface StagePainter {
    * `rect` is the rendered size of the svg when the caller knows it; without it one rect is read.
    */
   viewChanged(rect?: StageRect): void;
+  /**
+   * Starts the font watch of the labels: a web font that loads late cuts the strokes under the labels again. The host
+   * that paints the root connects it and disposes it; a second call does nothing.
+   */
+  connect(): void;
   /** Stops the font watch of the labels and forgets the applied state: the next painter of the root paints all. */
   dispose(): void;
 }
@@ -52,7 +57,8 @@ const painters = new WeakMap<SVGSVGElement, RootPainter>();
 /**
  * The painter of a stage root, one per root: the panel and the popup have different roots, so they never share an
  * applied state. A call with the index of a new stage paints that index from then on (the applier counts the state
- * of another index as empty). The painter watches the web fonts of the labels until `dispose`.
+ * of another index as empty). It watches the web fonts of the labels only from `connect` to `dispose`, so a painter
+ * that only lays the root out (`viewChanged`) holds no listener.
  */
 export function stagePainter(root: SVGSVGElement, index: CellIndex): StagePainter {
   const known = painters.get(root);
@@ -61,7 +67,7 @@ export function stagePainter(root: SVGSVGElement, index: CellIndex): StagePainte
     return known;
   }
   let applied: Applied | undefined;
-  const stopFonts = watchLinkLabelFonts(root);
+  let stopFonts: (() => void) | undefined;
   const painter: RootPainter = {
     index,
     paint(patches, opts) {
@@ -80,8 +86,12 @@ export function stagePainter(root: SVGSVGElement, index: CellIndex): StagePainte
     viewChanged(rect) {
       setLinkLabelScale(root, rect);
     },
+    connect() {
+      stopFonts ??= watchLinkLabelFonts(root);
+    },
     dispose() {
-      stopFonts();
+      stopFonts?.();
+      stopFonts = undefined;
       applied = undefined;
       if (painters.get(root) === painter) {
         painters.delete(root);

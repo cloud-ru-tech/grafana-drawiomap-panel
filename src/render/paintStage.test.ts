@@ -108,13 +108,17 @@ describe('stagePainter', () => {
     painter.dispose();
   });
 
-  it('watches the web fonts from its creation until dispose', () => {
+  it('watches the web fonts from connect until dispose; a painter that only lays out watches none', () => {
     const fonts = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
     const { root, index } = build();
     const painter = stagePainter(root, index);
-    // a second call for the root gets the same painter and starts no second watch
+    painter.viewChanged({ width: 400, height: 200 });
+    expect(fonts.addEventListener).not.toHaveBeenCalled();
+    painter.connect();
+    // a second call for the root gets the same painter; a second connect starts no second watch
     expect(stagePainter(root, index)).toBe(painter);
+    stagePainter(root, index).connect();
     expect(fonts.addEventListener).toHaveBeenCalledTimes(1);
     painter.dispose();
     expect(fonts.removeEventListener).toHaveBeenCalledWith('loadingdone', fonts.addEventListener.mock.calls[0][1]);
