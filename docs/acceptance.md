@@ -164,7 +164,7 @@ centred horizontally`: `expect(g.bottom).toBeGreaterThan(50)`, received `0`. The
   P3-09 also moves the focus into the code box when the split editor opens (P3 item 13), on all variants.
 - P3-sbx fixed the 8 failed tests on 3243. The rows "P3-sbx" are the same settings and specs, on ports 3252 and 3253.
   - 7 chart tooltip tests (`card-tooltip.spec.ts` :92, :145, :213, :252; `visual-regions.spec.ts` :153, :214;
-    `binding-v4.spec.ts` :87): `dmap-chart-tooltip` did not show. `src/visuals/ChartHover.tsx` rendered it through
+    `bindings.spec.ts` :87): `dmap-chart-tooltip` did not show. `src/visuals/ChartHover.tsx` rendered it through
     the Grafana `Portal`, and in the sandbox the portal container is a detached mock element. The tooltip and
     `PluginDialog` now render into a plugin host in `document.body` with `data-plugin-sandbox`
     (`src/util/sandboxHost.tsx`).
