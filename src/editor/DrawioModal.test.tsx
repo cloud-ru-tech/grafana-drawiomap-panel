@@ -390,6 +390,88 @@ describe('DrawioModal during panel refreshes', () => {
   });
 });
 
+describe('DrawioModal image request limits', () => {
+  const image = new URL('public/plugins/simnv-drawiomap-panel/drawio/img/a.png', document.baseURI).href;
+  const imageFetch = vi.fn<() => Promise<Response>>();
+  const request = (port: ReturnType<typeof hello>, id: number) => {
+    port.onmessage?.({ data: JSON.stringify({ dmapFetch: id, url: image }) });
+  };
+  const reply = (id: number, dataUri = '') => JSON.stringify({ dmapFile: id, dataUri });
+  const success = (id: number) => reply(id, 'data:image/png;base64,AQID');
+  const imageResponse = () => new Response(new Uint8Array([1, 2, 3]));
+  const open = async () => {
+    const view = render(
+      <DrawioModal xml="" title="t" mode="edit" isDark={false} onSave={() => {}} onClose={() => {}} />
+    );
+    await screen.findByTitle('draw.io');
+    return { view, port: hello() };
+  };
+
+  beforeEach(() => {
+    forgetProbes();
+    imageFetch.mockReset();
+    imageFetch.mockImplementation(async () => imageResponse());
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => (url === image ? imageFetch() : jsResponse()))
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('holds at most eight requests through the body read and frees a slot after a failed read', async () => {
+    const failReads: Array<(reason: Error) => void> = [];
+    imageFetch.mockImplementation(async () => {
+      const res = imageResponse();
+      res.arrayBuffer = () => new Promise<ArrayBuffer>((_resolve, reject) => failReads.push(reject));
+      return res;
+    });
+    const { port } = await open();
+    await act(async () => {
+      for (let id = 1; id <= 8; id++) {
+        request(port, id);
+      }
+    });
+    expect(failReads).toHaveLength(8);
+    request(port, 9);
+    expect(imageFetch).toHaveBeenCalledTimes(8);
+    expect(port.postMessage).toHaveBeenCalledWith(reply(9));
+
+    await act(async () => failReads[0](new Error('read failed')));
+    expect(port.postMessage).toHaveBeenCalledWith(reply(1));
+    imageFetch.mockImplementationOnce(async () => imageResponse());
+    await act(async () => request(port, 10));
+    expect(imageFetch).toHaveBeenCalledTimes(9);
+    expect(port.postMessage).toHaveBeenCalledWith(success(10));
+    await act(async () => failReads.slice(1).forEach((fail) => fail(new Error('read failed'))));
+  });
+
+  it('keeps the total cap across frame hellos and resets it on the next modal open', async () => {
+    const { view, port } = await open();
+    for (let start = 1; start <= 256; start += 8) {
+      await act(async () => {
+        for (let id = start; id < start + 8; id++) {
+          request(port, id);
+        }
+      });
+    }
+    expect(imageFetch).toHaveBeenCalledTimes(256);
+    expect(port.postMessage).toHaveBeenCalledWith(success(256));
+    request(port, 257);
+    expect(port.postMessage).toHaveBeenCalledWith(reply(257));
+
+    const reloaded = hello();
+    request(reloaded, 258);
+    expect(reloaded.postMessage).toHaveBeenCalledWith(reply(258));
+    expect(imageFetch).toHaveBeenCalledTimes(256);
+
+    view.unmount();
+    const next = await open();
+    await act(async () => request(next.port, 1));
+    expect(imageFetch).toHaveBeenCalledTimes(257);
+    expect(next.port.postMessage).toHaveBeenCalledWith(success(1));
+  });
+});
+
 const SVG_URI = 'data:image/svg+xml,%3Csvg%2F%3E';
 
 describe('DrawioModal export', () => {

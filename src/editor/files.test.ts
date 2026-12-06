@@ -65,8 +65,27 @@ describe('readEditorFile', () => {
     });
     expect(JSON.parse(await readEditorFile({ id: 3, url: BASE + 'img/a.png' }, BASE, failing)).dataUri).toBe('');
   });
-  it('rejects files larger than the limit', async () => {
-    const fetchFn = vi.fn(async () => new Response(new Uint8Array(11), { status: 200 }));
+  it.each(['11', '9999999999999999999999999999'])(
+    'rejects Content-Length %s without buffering the body',
+    async (length) => {
+      const res = new Response(new Uint8Array(10), { headers: { 'Content-Length': length } });
+      const readBody = vi.spyOn(res, 'arrayBuffer');
+      const fetchFn = vi.fn(async () => res);
+      const reply = await readEditorFile({ id: 4, url: BASE + 'img/a.png' }, BASE, fetchFn, 10);
+      expect(JSON.parse(reply)).toEqual({ dmapFile: 4, dataUri: '' });
+      expect(readBody).not.toHaveBeenCalled();
+    }
+  );
+  it.each(['10', '11.5', '1e3', '-11', '11, 12'])('buffers when Content-Length is %s', async (length) => {
+    const fetchFn = vi.fn(
+      async () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Length': length } })
+    );
+    const reply = await readEditorFile({ id: 4, url: BASE + 'img/a.png' }, BASE, fetchFn, 10);
+    expect(JSON.parse(reply).dataUri).toBe('data:image/png;base64,AQID');
+  });
+  it.each([undefined, '10'])('rejects an oversized body with Content-Length %s', async (length) => {
+    const headers = length === undefined ? undefined : { 'Content-Length': length };
+    const fetchFn = vi.fn(async () => new Response(new Uint8Array(11), { headers }));
     const reply = await readEditorFile({ id: 4, url: BASE + 'img/a.png' }, BASE, fetchFn, 10);
     expect(JSON.parse(reply).dataUri).toBe('');
   });
