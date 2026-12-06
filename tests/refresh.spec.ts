@@ -116,6 +116,89 @@ test.describe('panel queries', () => {
     }
     await expect(panel.locator('[data-cell-id^="device-"][data-dmap-status="normal"]')).toHaveCount(COUNT);
   });
+
+  test('refresh keeps settled non-empty cells normal and settled empty-query status and problem count unchanged', async ({
+    page,
+    createDiagram,
+    gotoDashboardPage,
+    selectors,
+  }) => {
+    const mixedSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="440" height="80" viewBox="0 0 440 80">
+      <g data-cell-id="0" data-meta-pg-schema="1">${Array.from(
+        { length: COUNT },
+        (_, i) =>
+          `<g data-cell-id="device-${i}" data-meta-pg-id="device-${i}" data-meta-pg-kind="node" data-meta-pg-schema="1" data-meta-bind="devices" data-meta-key="device-${i}" transform="translate(${i * 110} 10)"><rect width="80" height="50" fill="#d5e8d4" stroke="#82b366"/><text x="8" y="30">Device ${i}</text></g>`
+      ).join(
+        ''
+      )}<g data-cell-id="missing-0" data-meta-pg-id="missing-0" data-meta-pg-kind="node" data-meta-pg-schema="1" data-meta-bind="absent" data-meta-key="missing-0" transform="translate(${COUNT * 110} 10)"><rect width="80" height="50" fill="#d5e8d4" stroke="#82b366"/><text x="8" y="30">Missing 0</text></g></g>
+    </svg>`;
+    const mixedConfig: ConfigV4 = {
+      version: 4,
+      freshness: '3x',
+      classes: {
+        devices: { match: { key: 'device' }, status: 'health' },
+        absent: { match: { key: 'device' }, status: 'empty_q', missing: 'down' },
+      },
+      overrides: {},
+    };
+    const mixedUid = await createDiagram(mixedConfig, {
+      svg: mixedSvg,
+      targets: [...targets, promTarget('empty_q', 'absent(vector(1))', { range: true })],
+    });
+    const dashboard = await gotoDashboardPage({ uid: mixedUid });
+    const panel = page.getByTestId('dmap-panel');
+    const normalDevices = panel.locator('[data-cell-id^="device-"][data-dmap-status="normal"]');
+    const missingCell = panel.locator('[data-cell-id="missing-0"]');
+    const icon = panel.getByTestId('dmap-problem-icon');
+
+    await expect(normalDevices).toHaveCount(COUNT);
+    await expect(missingCell).toHaveAttribute('data-dmap-status', 'down');
+    await expect(missingCell).toHaveAttribute('data-dmap-reason', 'No data');
+    await expect(panel).toHaveAttribute('data-dmap-problems', '1');
+    await expect(icon).toHaveText('1');
+
+    const held = await holdQueries(page);
+    try {
+      await dashboard.getByGrafanaSelector(selectors.components.RefreshPicker.runButtonV2).click();
+      await expect.poll(() => held.held).toBeGreaterThan(0);
+      // Hold past Grafana's 200 ms Loading delay and sample throughout the pending refresh.
+      const samples: Array<{
+        normal: number;
+        missingStatus: string | null;
+        missingReason: string | null;
+        problems: string | null;
+        iconCount: number;
+        iconText: string | null;
+      }> = [];
+      while (samples.length < 12) {
+        samples.push({
+          normal: await normalDevices.count(),
+          missingStatus: await missingCell.getAttribute('data-dmap-status'),
+          missingReason: await missingCell.getAttribute('data-dmap-reason'),
+          problems: await panel.getAttribute('data-dmap-problems'),
+          iconCount: await icon.count(),
+          iconText: (await icon.count()) ? await icon.textContent() : null,
+        });
+        await page.waitForTimeout(50);
+      }
+      expect(
+        samples.filter(
+          (s) =>
+            s.normal !== COUNT ||
+            s.missingStatus !== 'down' ||
+            s.missingReason !== 'No data' ||
+            s.problems !== '1' ||
+            s.iconCount !== 1 ||
+            s.iconText !== '1'
+        )
+      ).toEqual([]);
+    } finally {
+      held.release();
+    }
+    await expect(normalDevices).toHaveCount(COUNT);
+    await expect(missingCell).toHaveAttribute('data-dmap-status', 'down');
+    await expect(panel).toHaveAttribute('data-dmap-problems', '1');
+  });
 });
 
 // The split editor reads the data of the panel and runs no query (spec 5.1). v4 has no hold of the panel behind the

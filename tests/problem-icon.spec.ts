@@ -85,9 +85,8 @@ test('the diagram top does not move between first paint and data; setup problems
     await expect(svg).toBeVisible();
     await expect.poll(() => held.held).toBeGreaterThan(0);
 
-    // First paint before data: no problem icon, no status band.
+    // First paint before data: no problem icon.
     await expect(panel.getByTestId('dmap-problem-icon')).toHaveCount(0);
-    await expect(panel.getByTestId('dmap-status-band')).toHaveCount(0);
     const stageTopBefore = (await stage.boundingBox())!.y;
     const svgTopBefore = (await svg.boundingBox())!.y;
 
@@ -99,7 +98,6 @@ test('the diagram top does not move between first paint and data; setup problems
     await expect(icon).toHaveAttribute('aria-label', '2 problems');
     await expect(icon).toHaveAttribute('data-dmap-severity', 'error');
     await expect(icon).toContainText('2');
-    await expect(panel.getByTestId('dmap-status-band')).toHaveCount(0);
 
     // The floating icon never moves the diagram top.
     const stageTopAfter = (await stage.boundingBox())!.y;

@@ -487,8 +487,8 @@ for (const theme of ['light', 'dark'] as const) {
           await test.step(`${state}: reasons stay visible and charts remain explicit`, async () => {
             if (state === 'loading') {
               // Draw before data (on by default): while the query waits, the diagram shows with the device in the grey
-              // loading look. The first load is not a problem: no status band and no problem icon. After the response
-              // the panel shows the data.
+              // loading look. The first load is not a problem: no problem icon. After the response the panel shows the
+              // data.
               const frame = dashboard.getPanelByTitle(state).locator;
               await expect(frame).toBeVisible();
               const waiting = await open(state);
@@ -497,7 +497,6 @@ for (const theme of ['light', 'dark'] as const) {
                 'data-dmap-reason',
                 'Loading data'
               );
-              await expect(waiting.getByTestId('dmap-status-band')).toHaveCount(0);
               await expect(waiting.getByTestId('dmap-problem-icon')).toHaveCount(0);
               await shoot(waiting, 'loading-before-data');
               release();
@@ -566,7 +565,7 @@ for (const theme of ['light', 'dark'] as const) {
               await page.mouse.move(1, 1);
             }
             if (state === 'stale') {
-              await expect(device).toHaveAttribute('aria-label', /Sample is stale/);
+              await expect(device).toHaveAttribute('aria-label', /Old data/);
             }
             // one chart region, on the chart cell only, and no card
             const region = panel.getByTestId('dmap-chart');

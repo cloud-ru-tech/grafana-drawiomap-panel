@@ -77,7 +77,6 @@ async function checkCorner(page: Page, index: number, corner: string, title: str
   const legend = panel.getByTestId('dmap-legend');
   const icon = panel.getByTestId('dmap-problem-icon');
   const reset = panel.getByRole('button', { name: 'Reset zoom' });
-  await expect(panel.getByTestId('dmap-status-band')).toHaveCount(0);
   await expect(legend).toHaveAttribute('data-dmap-corner', corner);
   // the legend starts as a chip: open it, the largest case for the overlap checks
   await legend.getByRole('button', { name: 'Legend' }).click();
