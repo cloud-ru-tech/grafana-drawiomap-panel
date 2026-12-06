@@ -1,20 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import type { DataFrame, FieldConfigSource, PanelData, PanelProps } from '@grafana/data';
+import type { FieldConfigSource, PanelData, PanelProps } from '@grafana/data';
 import { Alert, Button, CodeEditor, ConfirmModal, useTheme2, type Monaco, type MonacoEditor } from '@grafana/ui';
 import { isMap, isNode, isScalar, type Document } from 'yaml';
 import type { BindResultV4 } from '../../binding/bindV4';
 import { bindContextFor } from '../../binding/context';
 import { endContextOf, type EndContext } from '../../binding/edgeEnds';
-import { snapshotV4 } from '../../binding/rowData';
 import { useYamlMarkers, type EditorInstance } from '../../options/useYamlMarkers';
 import { check, rangeOf, toYaml } from '../../options/ConfigYamlEditor';
 import { readYaml } from '../../options/yamlConfig';
 import { isEmptyConfig } from '../../model/starter';
 import { StarterNotice, starterText } from '../../options/StarterNotice';
 import { configUpdate } from '../../options/storedConfig';
-import { refIdsOf } from '../../query/panelTargets';
-import { indexSeries } from '../../query/seriesIndex';
+import { panelQueries } from '../../query/panelQueries';
 import { fitCells, type ViewBox } from '../../render/zoom';
 import { useBoundDiagram } from '../../stage/useBoundDiagram';
 import { useStage } from '../../stage/useStage';
@@ -221,14 +219,7 @@ export function SplitEditor({
     [bound, shown, cardContext]
   );
   const entries = useMemo(() => [...yamlEntries, ...bound.report], [yamlEntries, bound.report]);
-  // The frames of each query, one array for each refId, for the key suggestions of the inspector.
-  const framesByRefId = useMemo(() => {
-    const byRef = new Map<string, DataFrame[]>();
-    for (const frame of data.series) {
-      byRef.set(frame.refId ?? '', [...(byRef.get(frame.refId ?? '') ?? []), frame]);
-    }
-    return byRef;
-  }, [data.series]);
+  const queries = panelQueries(data);
   const counts = useMemo(() => reportCounts(bound, validated.classes), [bound, validated.classes]);
 
   // The highlight: the cells of the path under the cursor, or the cells of the report entry of the last click.
@@ -288,14 +279,11 @@ export function SplitEditor({
     (): CompletionSource => ({
       pathAt: (value, offset) => pathAt(readDraft(value).doc, value, offset),
       draft,
-      refIds: refIdsOf(data),
+      refIds: queries.refIds,
       cells: [...stage.index.values()].map((entry) => entry.meta),
-      series: (refId) => {
-        const snapshot = snapshotV4(data, refId);
-        return snapshot.state === 'ready' ? indexSeries(snapshot.frames, refId).series : [];
-      },
+      series: (refId) => queries.query(refId).series,
     }),
-    [draft, data, stage.index]
+    [draft, queries, stage.index]
   );
   const sourceRef = useRef(source);
   useEffect(() => {
@@ -510,7 +498,7 @@ export function SplitEditor({
   const emptyConfig = read.ok && isEmptyConfig(read.value);
   const insertStarter = () => {
     if (diagram) {
-      onEdit(starterText(diagram, refIdsOf(data)));
+      onEdit(starterText(diagram, queries.refIds));
       settle();
     }
   };
@@ -568,7 +556,7 @@ export function SplitEditor({
                 index={stage.index}
                 ends={ends}
                 bound={bound}
-                framesByRefId={framesByRefId}
+                queries={queries}
                 validated={validated}
                 classNames={classNames}
                 generated={options.build !== undefined}

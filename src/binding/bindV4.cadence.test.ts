@@ -5,7 +5,8 @@ import { validateConfig } from '../model/validate';
 import type { CellEntry } from '../types';
 import { bindV4 } from './bindV4';
 import { bindContextFor } from './context';
-import * as freshness from './freshness';
+import * as seriesIndex from '../query/seriesIndex';
+import * as timing from '../query/timing';
 
 const ctx = bindContextFor({
   theme: createTheme(),
@@ -23,8 +24,8 @@ const frame = (job: string, times: number[]): DataFrame => ({
   ],
 });
 
-/** Data with no request: no step, so the cadence is the median step of the samples. */
-function bindWithoutRequest(frames: DataFrame[]) {
+/** Data with no request: no step, so the cadence is the median step of the samples. Each call binds the same data. */
+function binderWithoutRequest(frames: DataFrame[]) {
   const metas = frames.map((f) =>
     cellMetaFromAttrs(f.fields[1].labels!.job, { bind: 'host', key: f.fields[1].labels!.job }, false)
   );
@@ -36,7 +37,7 @@ function bindWithoutRequest(frames: DataFrame[]) {
     version: 4,
     classes: { host: { match: { key: 'job' }, status: 'up', freshness: '1x' } },
   });
-  return bindV4({ index, validated, data, ctx });
+  return () => bindV4({ index, validated, data, ctx });
 }
 
 afterEach(() => {
@@ -46,10 +47,23 @@ afterEach(() => {
 it('finds the cadence of a query once per bind, not once per cell', () => {
   const frames = [...Array.from({ length: 20 }, (_, i) => frame(`h${i}`, [0, 60_000, 120_000])), frame('old', [0])];
   // The test files of the logic project share one module cache, so the spy replaces the export instead of mocking it.
-  const spy = vi.spyOn(freshness, 'cadenceOf');
-  const r = bindWithoutRequest(frames);
+  const spy = vi.spyOn(timing, 'cadenceOf');
+  const r = binderWithoutRequest(frames)();
   expect(spy).toHaveBeenCalledTimes(1);
   // the median step is 60 s, so one factor of the cadence is 60 s: only the cell with the sample at 0 is stale
   expect(r.patches.get('h0')?.status).toMatchObject({ state: 'normal' });
   expect(r.patches.get('old')?.status).toMatchObject({ state: 'stale' });
+});
+
+it('indexes the series and finds the cadence once for each data object, not once for each bind', () => {
+  const bind = binderWithoutRequest([frame('h0', [0, 60_000, 120_000]), frame('old', [0])]);
+  const index = vi.spyOn(seriesIndex, 'indexSeries');
+  const cadence = vi.spyOn(timing, 'cadenceOf');
+  const first = bind();
+  // a settled keystroke of the bindings editor binds the same data again
+  const second = bind();
+  expect(index).toHaveBeenCalledTimes(1);
+  expect(cadence).toHaveBeenCalledTimes(1);
+  expect(second.patches.get('old')?.status).toEqual(first.patches.get('old')?.status);
+  expect(second.series.get('h0')?.get('status')).toEqual(first.series.get('h0')?.get('status'));
 });

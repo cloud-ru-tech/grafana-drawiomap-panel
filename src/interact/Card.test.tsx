@@ -38,8 +38,6 @@ const readyHistory = (values: number[]) => ({
   timestamps: values.map((_, i) => i),
   values,
   latestValue: values.at(-1),
-  fetchedAt: 0,
-  fromCache: false,
 });
 const line = (values: Array<number | null>, label = 'Traffic') => ({
   label,

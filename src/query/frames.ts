@@ -13,48 +13,49 @@ import {
 import type { QuerySnapshot } from './snapshot';
 
 export type HistoryModel =
+  /** a row that cannot draw its series (mixed units, a binding problem): the card shows the message */
+  | { state: 'unsupported'; message: string }
   | Exclude<QuerySnapshot, { state: 'ready' }>
   | {
       state: 'ready';
       field: Field<number | null>;
       timeField: Field<number>;
-      /** The arrays of the result (the boundary copy of the controller), shared by every model: nobody writes to them. */
+      /** The arrays of the result (the boundary copy of the panel frames), shared by every model: nobody writes to them. */
       timestamps: readonly number[];
       values: ReadonlyArray<number | null>;
       latestValue?: number;
       latestDisplayValue?: DisplayValue;
       sampleAt?: number;
-      fetchedAt: number;
-      fromCache: boolean;
     };
-/**
- * The one display processor of a field: the row text and the chart tooltip both use it.
- * A field with a changed unit or decimals must have no `display` (see shownField), so it is rebuilt from the config.
- */
-export function fieldDisplay(field: Field, theme: GrafanaTheme2 = createTheme(), timeZone?: string): DisplayProcessor {
-  return field.display ?? getDisplayProcessor({ field, theme, timeZone });
-}
 
-const processors = new WeakMap<GrafanaTheme2, WeakMap<Field, DisplayProcessor>>();
+const defaultTheme = createTheme();
+const processors = new WeakMap<Field, WeakMap<GrafanaTheme2, Map<string | undefined, DisplayProcessor>>>();
 
 /**
- * `fieldDisplay` with a cache for a field without `display`: a processor is built once for each field object and
- * theme. This holds only because a field is never changed after it is made (Grafana makes new field objects for
- * each data event): a changed field would keep a stale format. Grafana fields have `display` and skip the cache.
+ * The one display processor of a field: the cell text, the row text and the chart tooltip all use it. Grafana attaches
+ * `field.display` (the effective config with the overrides) to panel data. A field without it (a field with a changed
+ * unit or decimals, see shownField; the shared capacity field) gets a processor that is built once for each field
+ * object, theme and time zone. This holds only because a field is never changed after it is made (Grafana makes new
+ * field objects for each data event): a changed field would keep a stale format.
  */
-export function cachedFieldDisplay(field: Field, theme: GrafanaTheme2): DisplayProcessor {
+export function fieldDisplay(field: Field, theme = defaultTheme, timeZone?: string): DisplayProcessor {
   if (field.display) {
     return field.display;
   }
-  let byField = processors.get(theme);
-  if (!byField) {
-    byField = new WeakMap();
-    processors.set(theme, byField);
+  let byTheme = processors.get(field);
+  if (!byTheme) {
+    byTheme = new WeakMap();
+    processors.set(field, byTheme);
   }
-  let processor = byField.get(field);
+  let byZone = byTheme.get(theme);
+  if (!byZone) {
+    byZone = new Map();
+    byTheme.set(theme, byZone);
+  }
+  let processor = byZone.get(timeZone);
   if (!processor) {
-    processor = fieldDisplay(field, theme);
-    byField.set(field, processor);
+    processor = getDisplayProcessor({ field, theme, timeZone });
+    byZone.set(timeZone, processor);
   }
   return processor;
 }

@@ -66,8 +66,6 @@ const history = (values: Array<number | null>, unit = 'bps', decimals?: number):
   timeField: { name: 'Time', type: FieldType.time, config: {}, values: [0, 50, 100] },
   timestamps: [0, 50, 100],
   values,
-  fetchedAt: 0,
-  fromCache: false,
 });
 const series = (...h: HistoryModel[]): HoverSeries[] =>
   h.map((history, i) => ({ name: i ? 'down' : 'up', color: i ? '#00f' : '#f00', history }));

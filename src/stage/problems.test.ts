@@ -11,7 +11,7 @@ import type { ReportEntry } from '../binding/report';
 import { statusOfUse } from '../binding/statusV4';
 import type { Use } from '../binding/uses';
 import type { ConfigV4 } from '../model/v4';
-import { snapshotV4 } from '../binding/rowData';
+import { panelQueries } from '../query/panelQueries';
 import type { CellIndex, CellPatch, PatchMap } from '../types';
 import type { Status } from '../binding/status';
 import {
@@ -622,8 +622,8 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
       timeRange: { from: dateTime(0), to: dateTime(1000), raw: { from: 'now-1h', to: 'now' } },
       request: { targets: [{ refId: 'A' }, { refId: 'B' }] } as never,
     };
-    const snapB = snapshotV4(partialLoading, 'B', new Set());
-    expect(snapB).toEqual({ state: 'loading' });
+    const snapB = panelQueries(partialLoading, new Set()).query('B');
+    expect(snapB.state).toBe('loading');
     const status = statusOfUse(snapB, [], { refId: 'B', missing: 'down', theme: createTheme() });
     expect(status.kind).toBe('loading');
     const list = run({

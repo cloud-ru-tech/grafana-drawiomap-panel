@@ -13,7 +13,7 @@ const series = (times: number[], values: Array<number | null>, unit = 'bps'): Se
   values,
   field: { name: 'Value', type: FieldType.number, config: { unit }, values },
 });
-const snapshot = { state: 'ready' as const, frames: [], fetchedAt: 1, fromCache: false };
+const snapshot = { state: 'ready' as const, frames: [] };
 
 /** The general path: align and reduce, the way directionHistory did before the one-series shortcut. */
 function general(item: Series, how: 'sum' | 'max' | 'mean') {

@@ -67,7 +67,7 @@ describe.skipIf(!process.env.DMAP_BENCH)('series bench', () => {
       copyFrames(result);
     });
     // 4. the history of a direction for every cell: one series each
-    const snapshot: QuerySnapshot = { state: 'ready', frames: result, fetchedAt: 1, fromCache: false };
+    const snapshot: QuerySnapshot = { state: 'ready', frames: result };
     const { series: all, report } = indexSeries(result, 'Q');
     expect(report).toEqual([]);
     passes('history of a direction, every cell', () => {

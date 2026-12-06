@@ -11,20 +11,21 @@ import type { CardContext, CellPatch } from '../types';
 import { defaultUrlTitle } from './links';
 import { halfState, type HalfContext } from '../binding/engine';
 import type { StatusState } from '../binding/status';
-import { cachedFieldDisplay, fieldDisplay, type HistoryModel } from '../query/frames';
+import { fieldDisplay, type HistoryModel } from '../query/frames';
 import { noDataColor, schemeColor } from '../binding/color';
 import { combinedTop, yDomain, type LowerBound } from '../visuals/domain';
 import type { BindInputV4, BindResultV4 } from '../binding/bindV4';
 import { effectiveClass } from '../binding/classes';
 import { diagramTitle } from '../binding/diagramTitle';
 import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
-import { cadenceOf, freshnessMs, staleCheck } from '../binding/freshness';
+import { freshnessMs, staleCheck } from '../binding/freshness';
 import { linkFeeds } from '../binding/linkFeeds';
 import { isAllowedUrl, opensApp } from '../binding/url';
-import { directionHistory, isInstant, shownField, snapshotV4 } from '../binding/rowData';
+import { directionHistory, shownField } from '../binding/rowData';
 import { defaultReduce } from '../binding/units';
 import type { Use } from '../binding/uses';
 import { reduceAcross, unitFactors } from '../query/reduce';
+import { panelQueries } from '../query/panelQueries';
 import type { QuerySnapshot, Series } from '../query/snapshot';
 import type { ChartV4, RowV4 } from '../model/v4';
 import type { UsePath } from '../binding/report';
@@ -93,7 +94,7 @@ function halfContext(ctx: CardContext): HalfContext {
     theme: ctx.theme,
     fieldThresholds: ctx.fieldThresholds,
     linkWidth: { min: 0, max: 0 },
-    display: (series, value) => cachedFieldDisplay(series.field, ctx.theme)(value),
+    display: (series, value) => fieldDisplay(series.field, ctx.theme)(value),
   };
 }
 
@@ -312,16 +313,16 @@ function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseR
   const cls = bind === undefined ? undefined : ctx.validated.classes.get(bind);
   const eff = cls && config ? effectiveClass(cls, config.overrides[cellId], cellId) : undefined;
   const uses = bound.uses.get(cellId) ?? [];
-  const targets = ctx.data.request ? new Set(ctx.data.request.targets.map((t) => t.refId)) : undefined;
+  const panel = panelQueries(ctx.data, ctx.settled);
 
   const dataOf = (path: string): UseData | undefined => {
     const use = uses.find((u) => u.path === path);
     if (!use) {
       return undefined;
     }
-    const snapshot = snapshotV4(ctx.data, use.refId, ctx.settled);
+    const snapshot = panel.query(use.refId);
     const series = bound.series.get(cellId)?.get(path) ?? [];
-    if (targets && !targets.has(use.refId)) {
+    if (panel.hasTargets && !panel.has(use.refId)) {
       return { use, snapshot, series, problem: 'Unknown query' };
     }
     for (const entry of bound.report) {
@@ -348,11 +349,11 @@ function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseR
       if (!eff || !config || d.problem || d.snapshot.state !== 'ready') {
         continue;
       }
+      const query = panel.query(d.use.refId);
       const check = staleCheck(d.series, {
-        timeRange: ctx.data.timeRange,
-        request: ctx.data.request,
-        freshnessMs: freshnessMs(eff.freshness ?? config.freshness, cadenceOf(d.use.refId, ctx.data.request, d.series)),
-        instant: isInstant(ctx.data, d.use.refId),
+        range: panel.range,
+        freshnessMs: freshnessMs(eff.freshness ?? config.freshness, query.cadenceMs),
+        instant: query.instant,
       });
       stale ||= check.stale;
       if (check.deadline !== undefined) {
@@ -373,10 +374,10 @@ function noSeries(d: UseData, editing = false): { text: string; state: HistoryMo
     return editing ? { text: d.problem, state: 'unsupported' } : { text: NO_DATA_LABEL, state: 'empty' };
   }
   const state = d.snapshot.state;
-  if (state === 'error' || state === 'unsupported') {
+  if (state === 'error') {
     return { text: 'Query failed', state: 'error' };
   }
-  if (state === 'loading' || state === 'idle') {
+  if (state === 'loading') {
     return { text: 'Loading data', state: 'loading' };
   }
   if (!d.series.length) {
@@ -557,9 +558,7 @@ function updownRow(
     const missing = noSeries(d, !!ctx.editing);
     if (missing) {
       const history: HistoryModel =
-        missing.state === 'empty'
-          ? { state: 'empty', fetchedAt: 0, fromCache: false }
-          : { state: 'unsupported', message: missing.text };
+        missing.state === 'empty' ? { state: 'empty' } : { state: 'unsupported', message: missing.text };
       return { direction, label, mirrored, history, text: missing.text, color: noDataColor(ctx.theme) };
     }
     const reduced = directionHistory(d, row.reduce);

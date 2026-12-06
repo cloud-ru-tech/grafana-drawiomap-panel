@@ -162,7 +162,7 @@ describe('v4 demo configs', () => {
       const selected = data.filter(
         (s) => s.refId === effective.status && matches(effective.match, { key: `node-${name}` }, s.labels)
       );
-      return statusOfUse({ state: 'ready', frames: [], fetchedAt: 1000, fromCache: false }, selected, {
+      return statusOfUse({ state: 'ready', frames: [] }, selected, {
         refId: effective.status!,
         missing: effective.missing ?? 'nodata',
         theme: createTheme(),

@@ -49,7 +49,7 @@ function strictlyRising(times: readonly number[]): boolean {
 /**
  * Index the first numeric field of each frame for one query.
  * A key with one frame uses the arrays of the frame as they are: check() has verified length and order, and the
- * controller has copied them at the boundary. A key with several frames merges the samples by time.
+ * panel has copied them at the data boundary. A key with several frames merges the samples by time.
  */
 export function indexSeries(frames: DataFrame[], refId: string): { series: Series[]; report: ReportEntry[] } {
   const report: ReportEntry[] = [];

@@ -132,7 +132,5 @@ export function lineHistory(line: ChartLine): HistoryModel {
     timeField: { name: 'Time', type: FieldType.time, config: {}, values: line.times },
     timestamps: line.times,
     values: line.values,
-    fetchedAt: 0,
-    fromCache: false,
   };
 }

@@ -1,7 +1,7 @@
 import { formatLabels } from './formatLabels';
 import React, { useId, useMemo, useState } from 'react';
 import { css } from '@emotion/css';
-import { formattedValueToString, type DataFrame, getValueFormat, type GrafanaTheme2 } from '@grafana/data';
+import { formattedValueToString, getValueFormat, type GrafanaTheme2 } from '@grafana/data';
 import { Button, IconButton, Input, useStyles2, useTheme2 } from '@grafana/ui';
 import { AttributeList, type EndAttrs } from './AttributeList';
 import { Suggestions } from './Suggestions';
@@ -17,6 +17,7 @@ import { listUses, type Use } from '../../binding/uses';
 import type { validateConfig } from '../../model/validate';
 import { fieldDisplay } from '../../query/frames';
 import { reduceValues } from '../../query/reduce';
+import type { PanelQueries } from '../../query/panelQueries';
 import type { Series } from '../../query/snapshot';
 import { canonicalAttrName } from '../../model/cellAttrNames';
 import type { CellIndex, CellMeta } from '../../types';
@@ -34,8 +35,8 @@ export interface InspectorV4Props {
   /** The edge ends of the draft diagram (spec 3.8.1), read once per diagram. */
   ends: EndContext;
   bound: BindResultV4;
-  /** The frames of the panel data for each query, for the key suggestions. */
-  framesByRefId?: ReadonlyMap<string, DataFrame[]>;
+  /** The indexed queries for key suggestions. */
+  queries?: PanelQueries;
   validated: ReturnType<typeof validateConfig>;
   /** The class names of the draft: the items of the bind field (spec 5.6). */
   classNames: string[];
@@ -252,14 +253,16 @@ function CellDetails(props: InspectorV4Props & { meta: CellMeta; listId: string 
   const override = validated.parsed.config?.overrides[meta.id];
   const text = cls && effectiveClass(cls, override, meta.id).text;
   const uses = bound.uses.get(meta.id) ?? [];
-  const { framesByRefId, index } = props;
+  const { queries, index } = props;
   const problem = problemOf(meta.id, bound);
   // Only the selected cell, and only when a use has no series: the bind never runs the search. The search
   // reads the data of the panel, so an unrelated render (the YAML text, the cursor, the zoom) does not repeat it.
   const candidates = useMemo(
     () =>
-      problemOf(meta.id, bound) && framesByRefId ? candidatesFor(meta.id, bound, framesByRefId, { index, ends }) : [],
-    [meta.id, bound, framesByRefId, index, ends]
+      problemOf(meta.id, bound) && queries
+        ? candidatesFor(meta.id, bound, (refId) => queries.query(refId).series, { index, ends })
+        : [],
+    [meta.id, bound, queries, index, ends]
   );
   return (
     <>

@@ -10,6 +10,14 @@ describe('fieldDisplay', () => {
     const own = getDisplayProcessor({ field: { ...field, config: { unit: 'percent' } }, theme: createTheme() });
     expect(fieldDisplay({ ...field, display: own })(5).suffix).toBe('%');
   });
+  it('reuses the fallback for the same field, theme and time zone', () => {
+    const field = { name: 'v', type: FieldType.number, config: {}, values: [1] };
+    const theme = createTheme();
+    const utc = fieldDisplay(field, theme, 'utc');
+    expect(fieldDisplay(field, theme, 'utc')).toBe(utc);
+    expect(fieldDisplay(field, theme, 'browser')).not.toBe(utc);
+    expect(fieldDisplay(field, createTheme(), 'utc')).not.toBe(utc);
+  });
   it('drops the old display processor when the unit is overridden', () => {
     const frame = toDataFrame({
       fields: [

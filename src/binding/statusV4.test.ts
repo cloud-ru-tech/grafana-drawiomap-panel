@@ -12,8 +12,8 @@ import type { QuerySnapshot, Series } from '../query/snapshot';
 import { statusOfUse } from './statusV4';
 
 const theme = createTheme();
-const READY: QuerySnapshot = { state: 'ready', frames: [], fetchedAt: 0, fromCache: false };
-const EMPTY: QuerySnapshot = { state: 'empty', fetchedAt: 0, fromCache: false };
+const READY: QuerySnapshot = { state: 'ready', frames: [] };
+const EMPTY: QuerySnapshot = { state: 'empty' };
 
 const mappings: ValueMapping[] = [
   {
@@ -148,12 +148,10 @@ describe('statusOfUse: no data, failed and loading (3.6)', () => {
   });
   it.each([
     ['a failed query', { state: 'error', message: 'boom' }, 'Query failed', 'query-failed'],
-    ['an unsupported result', { state: 'unsupported', message: 'no frames' }, 'Unsupported data', 'unsupported-data'],
     ['a first load', { state: 'loading' }, 'Loading data', 'loading'],
-    ['a query that did not start', { state: 'idle' }, 'Loading data', 'loading'],
   ] as const)('%s is missing and never down', (_, snapshot, reason, kind) => {
     for (const o of [opts, down]) {
-      expect(statusOfUse(snapshot as QuerySnapshot, [], o)).toEqual({
+      expect(statusOfUse(snapshot, [], o)).toEqual({
         state: 'missing',
         text: '–',
         refId: 'up',

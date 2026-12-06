@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { LoadingState, type PanelData } from '@grafana/data';
+import type { PanelData } from '@grafana/data';
 import { bindV4, type BindResultV4 } from '../binding/bindV4';
 import { atClock } from '../binding/freshness';
 import type { CardContextV4 } from '../interact/cardModel';
 import { validateConfig } from '../model/validate';
 import type { BindContext, CellIndex, PatchMap } from '../types';
+import { settledRefIds, updateSettled } from '../query/panelQueries';
 import { useClock } from '../visuals/useSampleStale';
 
 export interface BoundDiagramInputs {
@@ -27,61 +28,6 @@ export interface BoundDiagram {
   patches: PatchMap;
   /** The inputs of the cards and the chart regions. */
   cardContext: CardContextV4;
-}
-
-/**
- * RefIds that have completed at least one load (`Done`, `Streaming`, or `Error`). Keeping these lets a later refresh
- * preserve a previous empty result instead of flickering to `loading`, while an unsettled refId on a partial first load
- * still reads as `loading`.
- */
-function settledRefIds(data: PanelData): string[] {
-  if (data.state !== LoadingState.Done && data.state !== LoadingState.Streaming && data.state !== LoadingState.Error) {
-    return [];
-  }
-  if (data.request) {
-    return data.request.targets.map((t) => t.refId).filter((refId): refId is string => Boolean(refId));
-  }
-  const refs: string[] = [];
-  for (const frame of data.series) {
-    if (frame.refId) {
-      refs.push(frame.refId);
-    }
-  }
-  // Grafana 12.3 and 12.4 still set only the deprecated `error` for some request failures.
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  for (const err of [...(data.errors ?? []), ...(data.error ? [data.error] : [])]) {
-    if (err.refId) {
-      refs.push(err.refId);
-    }
-  }
-  return refs;
-}
-
-/**
- * Updates the settled set for `data`: drops refIds removed from `data.request.targets` so a removed and re-added query
- * counts as a first load again, and adds refIds settled by `Done`, `Streaming`, or `Error`. Returns `settled` unchanged
- * when its membership does not change.
- */
-function updateSettled(settled: ReadonlySet<string>, data: PanelData): ReadonlySet<string> {
-  const currentTargets = data.request
-    ? new Set(data.request.targets.map((t) => t.refId).filter((refId): refId is string => Boolean(refId)))
-    : undefined;
-  const incoming = settledRefIds(data);
-  const dropped = currentTargets ? [...settled].some((refId) => !currentTargets.has(refId)) : false;
-  const added = incoming.some((refId) => !settled.has(refId));
-  if (!dropped && !added) {
-    return settled;
-  }
-  const next = new Set<string>();
-  for (const refId of settled) {
-    if (!currentTargets || currentTargets.has(refId)) {
-      next.add(refId);
-    }
-  }
-  for (const refId of incoming) {
-    next.add(refId);
-  }
-  return next;
 }
 
 /**
