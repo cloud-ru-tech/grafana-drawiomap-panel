@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canFitGridHeight, fitGridHeight, freeRows, GRID_ROW_PX } from './gridHeight';
 import type { ZoomOptions } from '../types';
 
@@ -57,7 +57,7 @@ function scene(height: number, opts: { row?: boolean; repeat?: boolean } = {}) {
   item.state.body = panel;
   (row ?? grid).state.children = [item];
   (window as any).__grafanaSceneContext = root;
-  return { grid, row, item };
+  return { root, grid, row, item, panel, make };
 }
 
 describe('fitGridHeight', () => {
@@ -92,6 +92,54 @@ describe('fitGridHeight', () => {
     expect(grid.state.children).not.toBe(gridChildren);
     scene(12, { repeat: true });
     expect(canFitGridHeight(7)).toBe(false);
+  });
+  it('keeps the grid item it found: the next calls for the scene walk no node', () => {
+    const { root, grid, item } = scene(12);
+    const walked = [root, grid, item].map((node) => vi.spyOn(node, 'forEachChild'));
+    const visits = () => walked.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+    expect(canFitGridHeight(7)).toBe(true);
+    const first = visits();
+    expect(first).toBeGreaterThan(0);
+    for (let i = 0; i < 20; i++) {
+      expect(canFitGridHeight(7)).toBe(true);
+    }
+    expect(fitGridHeight(7, 2)).toBe(true);
+    expect(item.state.height).toBe(10);
+    // the item is checked again, the scene is not walked again
+    expect(visits()).toBe(first);
+  });
+  it('walks the scene again when the item it found is no longer the grid item of the panel', () => {
+    const { root, grid, item, panel, make } = scene(12);
+    expect(canFitGridHeight(7)).toBe(true);
+    // the panel moves to a new grid item: the old item has no body and is out of the grid
+    const moved = make({ x: 0, y: 8, width: 12, height: 9, body: panel }, grid);
+    panel.parent = moved;
+    moved.children.push(panel);
+    item.state.body = undefined;
+    grid.state.children = [moved];
+    grid.children = [moved];
+    const walk = vi.spyOn(root, 'forEachChild');
+    expect(fitGridHeight(7, 3)).toBe(true);
+    expect(walk).toHaveBeenCalledTimes(1);
+    expect(moved.state.height).toBe(6);
+    expect(item.state.height).toBe(12);
+    // the item leaves the scene: its parents no longer reach the root
+    grid.parent = undefined;
+    root.children = [];
+    expect(canFitGridHeight(7)).toBe(false);
+    expect(walk).toHaveBeenCalledTimes(2);
+  });
+  it('walks the scene again when a read of the item it found throws', () => {
+    const { root, item } = scene(12);
+    expect(canFitGridHeight(7)).toBe(true);
+    Object.defineProperty(item.state, 'height', {
+      get() {
+        throw new Error('height');
+      },
+    });
+    const walk = vi.spyOn(root, 'forEachChild');
+    expect(canFitGridHeight(7)).toBe(false);
+    expect(walk).toHaveBeenCalledTimes(1);
   });
   it('finds no grid item in a scene of another shape', () => {
     const { item } = scene(12);
