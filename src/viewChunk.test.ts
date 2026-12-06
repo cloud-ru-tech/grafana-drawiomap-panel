@@ -13,6 +13,7 @@ const EDITOR_ONLY = [
   'editor/popup/PluginDialog.tsx',
   'editor/popup/usePopupKeys.ts',
   'editor/popup/overlayStack.ts',
+  'editor/popup/formatLabels.ts',
   'editor/split/yamlPath.ts',
   // the draw.io modal behind the Diagram option
   'editor/DrawioModal.tsx',
@@ -30,6 +31,7 @@ const EDITOR_ONLY = [
   'options/ConfigYamlEditor.tsx',
   'options/yamlConfig.ts',
   'options/storedConfig.ts',
+  'options/useYamlMarkers.ts',
 ];
 
 /** Each file of the main chunk, with the import chain from module.ts that reaches it. */

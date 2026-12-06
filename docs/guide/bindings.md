@@ -19,7 +19,7 @@ Only page 1 of a multi-page diagram is shown, and only page 1 is bound. The **Di
 
 A binding joins a cell of the diagram to the series of the panel queries. The config has **classes**. A class says what its cells show: a status, a text, hover rows, a chart, and for a link the two directions and the capacity. A cell joins a class with its attribute `bind`. Its other attributes (`key`, `port`, and so on) tell which series belong to the cell.
 
-Set `version: 4` in the binding config. Any other version produces a schema error at `version`. The diagram still renders and its cells stay unbound.
+Set `version: 4` in the binding config. Any other version fails schema validation cleanly; the diagram still renders and its cells stay unbound.
 
 The queries are the targets of the panel. A class names a target by its **refId** (`A`, `up`, `lan_tx`). The panel runs no query of its own.
 

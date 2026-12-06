@@ -47,6 +47,7 @@ export function BarGaugeView({
         height={barHeight}
         theme={theme}
         orientation={VizOrientation.Horizontal}
+        // String literal avoids a runtime @grafana/schema import (not a Grafana external) in dist/module.js.
         displayMode={'basic' as BarGaugeDisplayMode.Basic}
         isOverflow={false}
       />
