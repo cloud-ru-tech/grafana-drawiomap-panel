@@ -1,7 +1,7 @@
 import type { Labels } from '@grafana/data';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import type { MatchV4 } from '../model/v4';
+import type { MatchBlock } from '../model/v4';
 import { REPORT_KINDS, type ReportEntry, type UsePath } from './report';
 
 describe('S4 report contract', () => {
@@ -187,6 +187,6 @@ describe('S4 report contract', () => {
   });
 
   it('accepts one matcher or a list per cell attribute', () => {
-    expectTypeOf<MatchV4>().toEqualTypeOf<Record<string, string | string[]>>();
+    expectTypeOf<MatchBlock>().toEqualTypeOf<Record<string, string | string[]>>();
   });
 });

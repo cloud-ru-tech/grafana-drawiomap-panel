@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import { expect, PanelEditPage, test as base, type DashboardPage } from '@grafana/plugin-e2e';
 import type { Page, TestInfo } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
-import { authoringConfigV4 } from '../src/fixtures/authoring-config';
+import type { BindingConfig } from '../src/model/v4';
+import { authoringConfig } from '../src/fixtures/authoring-config';
 
 export { expect };
 
@@ -73,7 +73,7 @@ export const authoringTargets = (): PanelTarget[] => structuredClone(authoringPa
 export const authoringFieldConfig = (): FieldConfig => structuredClone(authoringPanel.fieldConfig);
 /** One panel of `createDiagram` with `panels`. */
 export type DiagramPanel = {
-  config: ConfigV4;
+  config: BindingConfig;
   title?: string;
   svg?: string;
   /** the targets of this panel; default: the `targets` setting */
@@ -98,9 +98,9 @@ const HOME_SETTLE_MS = 10_000;
 
 export const test = base.extend<{
   /** A new copy of the authoring config for each test: a test can change it. */
-  config: ConfigV4;
+  config: BindingConfig;
   createDiagram: (
-    config: ConfigV4,
+    config: BindingConfig,
     settings?: {
       clones?: number;
       svg?: string;
@@ -174,7 +174,7 @@ export const test = base.extend<{
     { auto: true },
   ],
   config: async ({}, use) => {
-    await use(structuredClone(authoringConfigV4));
+    await use(structuredClone(authoringConfig));
   },
   createDiagram: async ({ request }, use, testInfo) => {
     const dashboards: string[] = [];

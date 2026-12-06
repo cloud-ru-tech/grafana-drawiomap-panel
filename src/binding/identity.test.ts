@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellMetaFromAttrs } from '../adapter/portograph';
-import type { MatchV4 } from '../model/v4';
+import type { MatchBlock } from '../model/v4';
 import type { CellIndex, CellMeta } from '../types';
 import { edgeEnds, type EndContext } from './edgeEnds';
 import {
@@ -451,10 +451,10 @@ describe('identity names (I6, AC3)', () => {
 });
 
 describe('usePlan (I9, I13)', () => {
-  const ownMatch: MatchV4 = { key: 'job' };
-  const dependentMatch: MatchV4 = { port: 'device' };
-  const geometricMatch: MatchV4 = { id: 'edge="${from.key}"' };
-  const blocks = new Map<MatchV4, readonly string[]>([
+  const ownMatch: MatchBlock = { key: 'job' };
+  const dependentMatch: MatchBlock = { port: 'device' };
+  const geometricMatch: MatchBlock = { id: 'edge="${from.key}"' };
+  const blocks = new Map<MatchBlock, readonly string[]>([
     [ownMatch, ['key']],
     [dependentMatch, ['port']],
     [geometricMatch, ['id', 'from.key', 'to.port', 'cap', 'label', 'pg-kind']],
@@ -496,7 +496,7 @@ describe('usePlan (I9, I13)', () => {
   });
 
   it('uses required placeholder names as well as the record keys of a match', () => {
-    const match: MatchV4 = { id: 'job="${site}"' };
+    const match: MatchBlock = { id: 'job="${site}"' };
     const parsed = parseMatchBlock(match, 'classes.link.match');
     if (!parsed.ok) {
       throw new Error('the match must parse');

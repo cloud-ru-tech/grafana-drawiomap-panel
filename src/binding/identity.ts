@@ -1,4 +1,4 @@
-import type { MatchV4 } from '../model/v4';
+import type { MatchBlock } from '../model/v4';
 import type { CellMeta } from '../types';
 import { endAttr, type EndContext } from './edgeEnds';
 import type { UsePlan } from './uses';
@@ -72,7 +72,7 @@ export type MeasuredEnd =
  * Plan each match's feed or drop its dependent uses when unmeasured (I9, I13).
  * `blocks` maps each match used by the cell to its parsed required names.
  */
-export function usePlan(meta: CellMeta, blocks: ReadonlyMap<MatchV4, readonly string[]>, end: MeasuredEnd): UsePlan {
+export function usePlan(meta: CellMeta, blocks: ReadonlyMap<MatchBlock, readonly string[]>, end: MeasuredEnd): UsePlan {
   return (match) => {
     if (Object.hasOwn(meta.attrs, 'at')) {
       return meta.attrs.at === 'target' ? 'target' : 'source';

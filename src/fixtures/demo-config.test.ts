@@ -12,24 +12,24 @@ import {
   type Labels,
 } from '@grafana/data';
 
-import { bindV4 } from '../binding/bindV4';
+import { bind } from '../binding/bind';
 import { effectiveClass } from '../binding/classes';
 import { bindContextFor } from '../binding/context';
 import { createRegexCache, parseMatchBlock, resolveBlock } from '../binding/matcher';
-import { statusOfUse } from '../binding/statusV4';
+import { statusOfUse } from '../binding/statusEval';
 import { toBitsPerSecond } from '../binding/units';
-import { resolveUrlV4 } from '../interact/links';
-import type { ConfigV4, MatchV4 } from '../model/v4';
+import { resolveUrl } from '../interact/links';
+import type { BindingConfig, MatchBlock } from '../model/v4';
 import { validateConfig } from '../model/validate';
 import type { Series } from '../query/snapshot';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
-import { authoringConfigV4 } from './authoring-config';
-import { demoConfigV4, handDrawnConfigV4 } from './demo-config';
+import { authoringConfig } from './authoring-config';
+import { demoConfig, handDrawnConfig } from './demo-config';
 
-const fixtures: Array<[string, ConfigV4]> = [
-  ['demo-l3', demoConfigV4],
-  ['hand-drawn', handDrawnConfigV4],
-  ['authoring', authoringConfigV4],
+const fixtures: Array<[string, BindingConfig]> = [
+  ['demo-l3', demoConfig],
+  ['hand-drawn', handDrawnConfig],
+  ['authoring', authoringConfig],
 ];
 
 const sample = (
@@ -47,7 +47,7 @@ const sample = (
   field: { name: 'Value', type: FieldType.number, config, values: [value] },
 });
 
-function matches(match: MatchV4 | undefined, attrs: Record<string, string>, labels: Record<string, string>) {
+function matches(match: MatchBlock | undefined, attrs: Record<string, string>, labels: Record<string, string>) {
   expect(match).toBeDefined();
   const parsed = parseMatchBlock(match!, 'match');
   expect(parsed.ok).toBe(true);
@@ -81,7 +81,7 @@ describe('v4 demo configs', () => {
   });
 
   it('keeps separate link halves and one traffic row for each demo link class', () => {
-    const { classes } = validateConfig(demoConfigV4);
+    const { classes } = validateConfig(demoConfig);
     for (const [name, up, down] of [
       ['links', 'lan_tx', 'lan_rx'],
       ['lan-speed', 'lan_tx', 'lan_rx'],
@@ -113,7 +113,7 @@ describe('v4 demo configs', () => {
       sample('lan_rx', { job: key, device: 'br-lan' }, rx),
       sample('speed', { job: key, device: 'br-lan' }, speed, { unit: 'Bps' }),
     ];
-    const cls = validateConfig(demoConfigV4).classes.get('lan-speed')!;
+    const cls = validateConfig(demoConfig).classes.get('lan-speed')!;
     const read = (refId: string | undefined) =>
       data.find((s) => s.refId === refId && matches(cls.match, attrs, s.labels));
     // at=target: the key names the router end, so a→b is its receive rate (down) and b→a its transmit rate (up)
@@ -155,10 +155,10 @@ describe('v4 demo configs', () => {
         ],
       })
     );
-    const cls = validateConfig(demoConfigV4).classes.get('node-up')!;
+    const cls = validateConfig(demoConfig).classes.get('node-up')!;
     const status = (name: string) => {
       const id = `pg-node~${name}`;
-      const effective = effectiveClass(cls, demoConfigV4.overrides[id], id);
+      const effective = effectiveClass(cls, demoConfig.overrides[id], id);
       const selected = data.filter(
         (s) => s.refId === effective.status && matches(effective.match, { key: `node-${name}` }, s.labels)
       );
@@ -174,18 +174,18 @@ describe('v4 demo configs', () => {
   });
 
   it('keeps the CPU dashboard destination as a drilldown beside its history', () => {
-    const rows = validateConfig(demoConfigV4).classes.get('router-cpu')!.rows;
+    const rows = validateConfig(demoConfig).classes.get('router-cpu')!.rows;
     const drilldown = rows.find((row) => row.kind === 'drilldown');
     expect(drilldown).toBeDefined();
     if (drilldown?.kind === 'drilldown') {
       expect(
-        resolveUrlV4(drilldown.url, { attr: (name) => (name === 'key' ? 'node-rtr-a' : undefined) }, (text) => text)
+        resolveUrl(drilldown.url, { attr: (name) => (name === 'key' ? 'node-rtr-a' : undefined) }, (text) => text)
       ).toBe('/d/drawiomap-demo?var-job=node-rtr-a&var-metric=cpu');
     }
   });
 
   it('keeps node health, grey no-data policy and the history rows', () => {
-    const { classes } = validateConfig(demoConfigV4);
+    const { classes } = validateConfig(demoConfig);
     const node = classes.get('node-up')!;
     expect(node.status).toBe('up');
     expect(node.missing ?? 'nodata').toBe('nodata');
@@ -202,13 +202,13 @@ describe('v4 demo configs', () => {
   });
 
   it('keeps hand-drawn traffic and the cell URL', () => {
-    const cls = validateConfig(handDrawnConfigV4).classes.get('hand-links')!;
+    const cls = validateConfig(handDrawnConfig).classes.get('hand-links')!;
     expect(cls).toMatchObject({ up: 'wan_tx', down: 'wan_rx', url: '/d/drawiomap-demo?cell=${id}' });
     expect(cls.rows).toMatchObject([{ kind: 'updown', up: 'wan_tx', down: 'wan_rx' }]);
   });
 
   it('keeps the authoring detail history, asymmetric traffic and chart region', () => {
-    const { classes } = validateConfig(authoringConfigV4);
+    const { classes } = validateConfig(authoringConfig);
     const routers = classes.get('routers')!;
     expect(routers.status).toBe('health');
     expect(matches(routers.match, { key: 'router-1' }, { device: 'router-1' })).toBe(true);
@@ -232,8 +232,8 @@ describe('v4 demo configs', () => {
         expect(value).toMatch(/^\/d\/drawiomap-demo\?/);
       } else if (key === 'match') {
         // All identities come from the demo cells.
-        expect(Object.values(value as MatchV4).flat()).toEqual(expect.arrayContaining([expect.any(String)]));
-        for (const matcher of Object.values(value as MatchV4).flat()) {
+        expect(Object.values(value as MatchBlock).flat()).toEqual(expect.arrayContaining([expect.any(String)]));
+        for (const matcher of Object.values(value as MatchBlock).flat()) {
           expect(['job', 'device']).toContain(matcher);
         }
       } else if (value && typeof value === 'object') {
@@ -251,14 +251,9 @@ describe('v4 demo configs', () => {
     );
 
   it.each([
-    ['demo-l3', '../../fixtures/demo/svg/demo-l3.svg', '../../fixtures/demo/demo-l3.drawio', demoConfigV4],
-    [
-      'hand-drawn',
-      '../../fixtures/demo/svg/hand-drawn.svg',
-      '../../fixtures/hand/hand-drawn.drawio',
-      handDrawnConfigV4,
-    ],
-    ['authoring', './authoring.svg', './authoring.drawio', authoringConfigV4],
+    ['demo-l3', '../../fixtures/demo/svg/demo-l3.svg', '../../fixtures/demo/demo-l3.drawio', demoConfig],
+    ['hand-drawn', '../../fixtures/demo/svg/hand-drawn.svg', '../../fixtures/hand/hand-drawn.drawio', handDrawnConfig],
+    ['authoring', './authoring.svg', './authoring.drawio', authoringConfig],
   ] as const)(
     'binds each concrete class of %s to cells of its diagram, in the SVG and the XML',
     (_n, svg, xml, config) => {
@@ -277,7 +272,7 @@ describe('v4 demo configs', () => {
       new Set<string>(
         dashboard.panels.find((p: { id: number }) => p.id === id).targets.map((t: { refId: string }) => t.refId)
       );
-    const used = (config: ConfigV4) => {
+    const used = (config: BindingConfig) => {
       const out = new Set<string>();
       const visit = (value: unknown, key = '') => {
         if (typeof value === 'string' && ['status', 'up', 'down', 'query', 'capacity'].includes(key)) {
@@ -289,9 +284,9 @@ describe('v4 demo configs', () => {
       visit(config.classes);
       return out;
     };
-    expect(refIds(1)).toEqual(used(demoConfigV4));
-    expect(refIds(2)).toEqual(used(handDrawnConfigV4));
-    expect(refIds(3)).toEqual(used(authoringConfigV4));
+    expect(refIds(1)).toEqual(used(demoConfig));
+    expect(refIds(2)).toEqual(used(handDrawnConfig));
+    expect(refIds(3)).toEqual(used(authoringConfig));
   });
 
   // AC16: the demo with the inferred identity selects the same series as the golden record of the old export
@@ -342,10 +337,10 @@ describe('v4 demo configs', () => {
     const bindOf = (svg: string, xml: string) => {
       const index = buildCellIndex(mountSvg(document.createElement('div'), read(svg)));
       const range = { from: dateTime(0), to: dateTime(120_000), raw: { from: dateTime(0), to: dateTime(120_000) } };
-      const result = bindV4({
+      const result = bind({
         index,
         xml: read(xml),
-        validated: validateConfig(demoConfigV4),
+        validated: validateConfig(demoConfig),
         data: { series: frames(), state: LoadingState.Done, timeRange: range },
         ctx: bindContextFor({
           theme: createTheme(),

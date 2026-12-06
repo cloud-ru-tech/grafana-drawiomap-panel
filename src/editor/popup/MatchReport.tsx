@@ -4,7 +4,7 @@ import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { Tab, TabsBar, useStyles2 } from '@grafana/ui';
 import type { ReportEntry, UsePath } from '../../binding/report';
-import type { ConfigV4 } from '../../model/v4';
+import type { BindingConfig } from '../../model/v4';
 import { yamlPath } from '../../model/yamlPath';
 import {
   classOfPath,
@@ -33,7 +33,7 @@ export interface MatchReportProps {
   /** The `yaml` entries of the code box, then the report of the bind. */
   entries: ReportEntry[];
   counts: { perClass: Map<string, ClassCountsView>; perUse: ReturnType<typeof reportCounts>['perUse'] };
-  config?: ConfigV4 | null;
+  config?: BindingConfig | null;
   onPick: (pick: ReportPick) => void;
   /** The group of the cursor or of the clicked cell. A group with no tab keeps the tab. */
   follow?: ReportFollow;
@@ -195,7 +195,7 @@ function GroupBody({
   onPick,
 }: {
   group: Group;
-  config?: ConfigV4 | null;
+  config?: BindingConfig | null;
   onPick: (pick: ReportPick) => void;
 }) {
   const styles = useStyles2(getStyles);

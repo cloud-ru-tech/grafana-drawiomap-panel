@@ -10,7 +10,7 @@ import {
 } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../../adapter/portograph';
-import { bindV4 } from '../../binding/bindV4';
+import { bind } from '../../binding/bind';
 import { bindContextFor } from '../../binding/context';
 import { validateConfig } from '../../model/validate';
 import type { CellEntry, CellMeta } from '../../types';
@@ -57,7 +57,7 @@ function bound(config: unknown, cells: Cell[], frames: DataFrame[], refs: string
     },
   };
   const validated = validateConfig(config);
-  return { result: bindV4({ index, validated, data, ctx }), classes: validated.classes };
+  return { result: bind({ index, validated, data, ctx }), classes: validated.classes };
 }
 
 /**

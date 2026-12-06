@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createTheme, dateTime, FieldColorModeId, getDefaultTimeRange, ThemeContext } from '@grafana/data';
 import { SparklineView, type ChartLine } from './SparklineView';
 import { Card, HOVER_CHART_DWELL_MS } from '../interact/Card';
-import type { CardModelV4, HistoryRowV4 } from '../interact/cardModel';
+import type { CardModel, HistoryRow } from '../interact/cardModel';
 
 const { sparkline } = vi.hoisted(() => ({
   sparkline: vi.fn((_props: any) => <canvas data-testid="grafana-sparkline" />),
@@ -134,7 +134,7 @@ describe('SparklineView: N lines in one chart', () => {
 });
 
 describe('Card: a history row with N lines', () => {
-  const row = (over: Partial<HistoryRowV4> = {}): HistoryRowV4 => ({
+  const row = (over: Partial<HistoryRow> = {}): HistoryRow => ({
     key: 'r0',
     kind: 'history',
     title: 'Clients',
@@ -147,7 +147,7 @@ describe('Card: a history row with N lines', () => {
     format: (v) => `${v} clients`,
     ...over,
   });
-  const cardOf = (r: HistoryRowV4): CardModelV4 => ({ title: 'AP 1', rows: [r], links: [] });
+  const cardOf = (r: HistoryRow): CardModel => ({ title: 'AP 1', rows: [r], links: [] });
   /** A hover card after the pointer stayed on its cell: the charts mount after the dwell. */
   const renderHover = (ui: React.ReactElement) => {
     vi.useFakeTimers();

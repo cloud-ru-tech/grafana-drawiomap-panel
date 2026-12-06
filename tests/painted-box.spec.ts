@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { demoConfigV4 } from '../src/fixtures/demo-config';
+import { demoConfig } from '../src/fixtures/demo-config';
 import { cursorToLine, inspector, openSplitEditor, popupCell, popupStage } from './authoring-controls';
 import { expect, promTarget, test, withDemoBindings, type PanelTarget } from './authoring-fixtures';
 
@@ -196,8 +196,8 @@ test('view mode: the focus ring and the card that Enter pins sit at a cell with 
 }) => {
   const prom = await readProvisionedDataSource({ fileName: 'victoriametrics.yaml' });
   const datasource = { uid: prom.uid, type: prom.type };
-  const uid = await createDiagram(demoConfigV4, {
-    panels: [{ config: demoConfigV4, svg: legacyHtml, title: 'html labels' }],
+  const uid = await createDiagram(demoConfig, {
+    panels: [{ config: demoConfig, svg: legacyHtml, title: 'html labels' }],
     targets: demoPanel.targets.map((t) => promTarget(t.refId, String(t.expr), { ...t, datasource })),
     fieldConfig: demoPanel.fieldConfig,
     height: 18,

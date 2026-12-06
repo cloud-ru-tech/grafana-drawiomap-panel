@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import { expect, observeQueries, promTarget, quietNetwork, test, testdataTarget } from './authoring-fixtures';
 
 // Three fictional devices. Each device has its own health series; the class `devices` reads them by the key.
@@ -12,7 +12,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="330" height="80" vie
   ).join('')}</g>
 </svg>`;
 
-const statusConfig: ConfigV4 = {
+const statusConfig: BindingConfig = {
   version: 4,
   freshness: '3x',
   classes: { devices: { match: { key: 'device' }, status: 'health' } },
@@ -132,7 +132,7 @@ test.describe('panel queries', () => {
         ''
       )}<g data-cell-id="missing-0" data-meta-pg-id="missing-0" data-meta-pg-kind="node" data-meta-pg-schema="1" data-meta-bind="absent" data-meta-key="missing-0" transform="translate(${COUNT * 110} 10)"><rect width="80" height="50" fill="#d5e8d4" stroke="#82b366"/><text x="8" y="30">Missing 0</text></g></g>
     </svg>`;
-    const mixedConfig: ConfigV4 = {
+    const mixedConfig: BindingConfig = {
       version: 4,
       freshness: '3x',
       classes: {
@@ -212,7 +212,7 @@ test.describe('popup open', () => {
     selectors,
   }) => {
     // The authoring link reads one random walk in both directions; its card shows the value.
-    const live: ConfigV4 = {
+    const live: BindingConfig = {
       ...config,
       classes: {
         'directional-link': {

@@ -17,11 +17,11 @@ import { okHalf } from '../binding/halfTestKit';
 const bound = vi.hoisted(() => ({ patches: new Map() as Map<string, unknown> }));
 /** The stage index of each applier call. */
 const applied = vi.hoisted(() => [] as unknown[]);
-vi.mock('../binding/bindV4', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../binding/bindV4')>();
+vi.mock('../binding/bind', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../binding/bind')>();
   return {
     ...actual,
-    bindV4: () => ({ patches: bound.patches, uses: new Map(), series: new Map(), report: [], deadlines: [] }),
+    bind: () => ({ patches: bound.patches, uses: new Map(), series: new Map(), report: [], deadlines: [] }),
   };
 });
 vi.mock('../render/applier', async (importOriginal) => {

@@ -7,7 +7,7 @@ import type { HistoryModel } from '../query/frames';
 
 /*
  * The state of a link half and of a card direction (spec 3.8): the colour, the width and the text of one direction
- * from its history and its capacity. The v4 bind (`bindV4`) and the card (`buildCardV4`) share it.
+ * from its history and its capacity. The bind (`bind`) and the card (`buildCard`) share it.
  */
 
 const seriesOf = new WeakMap<HistoryModel, Map<string, SeriesInfo>>();

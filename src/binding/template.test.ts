@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   checkTemplate,
   formatBareVariables,
-  resolveTemplateV4,
+  resolveTemplate,
   scanPlaceholders,
-  shieldV4,
-  unshieldV4,
-  type TemplateScopeV4,
+  shield,
+  unshield,
+  type TemplateScope,
 } from './template';
 
 const attrs = (o: Record<string, string>) => (n: string) => o[n];
@@ -27,7 +27,7 @@ describe('scanPlaceholders', () => {
   });
 });
 
-const scope: TemplateScopeV4 = {
+const scope: TemplateScope = {
   attr: attrs({ id: 'c1', key: 'sw-a', 'path-role': 'uplink', label: 'Switch A', cellTitle: 'T', percent: '7' }),
   from: attrs({ key: 'rtr-a', port: 'wan1' }),
   to: attrs({ key: 'sw-a', port: 'ge0' }),
@@ -38,83 +38,83 @@ const scope: TemplateScopeV4 = {
 const BAD_DOLLAR = 'Write ${attr} for a cell attribute, or $var / ${var:format} for a dashboard variable.';
 const METADATA_VAR = 'A metadata text cannot read a dashboard variable.';
 
-describe('resolveTemplateV4', () => {
+describe('resolveTemplate', () => {
   it('substitutes the cell attributes, the edge ends, the labels and the value', () => {
-    const r = resolveTemplateV4('${id} ${key} ${from.key}:${from.port} ${to.port} ${labels.job} ${value}', scope);
+    const r = resolveTemplate('${id} ${key} ${from.key}:${from.port} ${to.port} ${labels.job} ${value}', scope);
     expect(r).toEqual({ text: 'c1 sw-a rtr-a:wan1 ge0 node 41 Mb/s', missing: [], unresolved: [] });
   });
 
   it('reads a name with "-" as an attribute', () => {
-    expect(resolveTemplateV4('${path-role}', scope).text).toBe('uplink');
+    expect(resolveTemplate('${path-role}', scope).text).toBe('uplink');
   });
 
   it('reads ${label} as the attribute label', () => {
-    expect(resolveTemplateV4('${label}', scope).text).toBe('Switch A');
+    expect(resolveTemplate('${label}', scope).text).toBe('Switch A');
   });
 
   it('reads the dropped v3 roots as attributes (A5)', () => {
-    const r = resolveTemplateV4('${cell.key} ${cellTitle} ${percent}', scope);
+    const r = resolveTemplate('${cell.key} ${cellTitle} ${percent}', scope);
     expect(r.text).toBe('${cell.key} T 7');
     expect(r.missing).toEqual(['cell.key']);
   });
 
   it('gives a missing attribute in missing and keeps the placeholder', () => {
-    const r = resolveTemplateV4('/d/x?p=${port}&q=${from.nope}', scope);
+    const r = resolveTemplate('/d/x?p=${port}&q=${from.nope}', scope);
     expect(r.text).toBe('/d/x?p=${port}&q=${from.nope}');
     expect(r.missing).toEqual(['port', 'from.nope']);
     expect(r.unresolved).toEqual([]);
   });
 
   it('gives a missing edge end as a missing from. or to. attribute', () => {
-    const r = resolveTemplateV4('${from.key} ${to.key}', { attr: attrs({}) });
+    const r = resolveTemplate('${from.key} ${to.key}', { attr: attrs({}) });
     expect(r.missing).toEqual(['from.key', 'to.key']);
   });
 
   it('counts an empty attribute value as present', () => {
-    const r = resolveTemplateV4('[${port}]', { attr: attrs({ port: '' }) });
+    const r = resolveTemplate('[${port}]', { attr: attrs({ port: '' }) });
     expect(r).toEqual({ text: '[]', missing: [], unresolved: [] });
   });
 
   it('reads ${__url_time_range} as a missing attribute (A5)', () => {
-    const r = resolveTemplateV4('/d/x?${__url_time_range}', scope);
+    const r = resolveTemplate('/d/x?${__url_time_range}', scope);
     expect(r.missing).toEqual(['__url_time_range']);
   });
 
   it('gives ${labels.x} and ${value} with no single status series in unresolved (template-unresolved)', () => {
-    const r = resolveTemplateV4('${labels.job} ${value}', { attr: attrs({}) });
+    const r = resolveTemplate('${labels.job} ${value}', { attr: attrs({}) });
     expect(r.unresolved).toEqual(['labels.job', 'value']);
     expect(r.missing).toEqual([]);
     expect(r.text).toBe('${labels.job} ${value}');
   });
 
   it('gives an absent label of the one status series as an empty string, as PromQL does', () => {
-    expect(resolveTemplateV4('[${labels.site}]', scope).text).toBe('[]');
+    expect(resolveTemplate('[${labels.site}]', scope).text).toBe('[]');
   });
 
   it('reads no label from the prototype of the labels object', () => {
-    expect(resolveTemplateV4('[${labels.constructor}][${labels.toString}]', scope).text).toBe('[][]');
-    const own: TemplateScopeV4 = { attr: attrs({}), labels: { constructor: 'a', toString: 'b' } };
-    expect(resolveTemplateV4('${labels.constructor} ${labels.toString}', own).text).toBe('a b');
+    expect(resolveTemplate('[${labels.constructor}][${labels.toString}]', scope).text).toBe('[][]');
+    const own: TemplateScope = { attr: attrs({}), labels: { constructor: 'a', toString: 'b' } };
+    expect(resolveTemplate('${labels.constructor} ${labels.toString}', own).text).toBe('a b');
   });
 
   it('leaves the dashboard variable forms and the bad ${ forms as they are', () => {
     const t = '$job $__url_time_range ${job:csv} ${__from:date:iso} ${job.x:csv} ${} ${a b';
-    expect(resolveTemplateV4(t, scope)).toEqual({ text: t, missing: [], unresolved: [] });
+    expect(resolveTemplate(t, scope)).toEqual({ text: t, missing: [], unresolved: [] });
   });
 
   it('applies encode to the substituted values only', () => {
-    const r = resolveTemplateV4('/d/x?a=${key}&b=$job', { attr: attrs({ key: 'a&b c' }) }, encodeURIComponent);
+    const r = resolveTemplate('/d/x?a=${key}&b=$job', { attr: attrs({ key: 'a&b c' }) }, encodeURIComponent);
     expect(r.text).toBe('/d/x?a=a%26b%20c&b=$job');
   });
 
   it('does not read a placeholder in a substituted value', () => {
-    const r = resolveTemplateV4('${key}', { attr: attrs({ key: '${port}', port: 'x' }) }, shieldV4);
-    expect(r.text).toBe(shieldV4('${port}'));
+    const r = resolveTemplate('${key}', { attr: attrs({ key: '${port}', port: 'x' }) }, shield);
+    expect(r.text).toBe(shield('${port}'));
     expect(r.missing).toEqual([]);
   });
 
-  it('unshieldV4 removes the marks of shieldV4 and gives back the value', () => {
-    expect(unshieldV4(shieldV4('$job [[x]]'))).toBe('$job [[x]]');
+  it('unshield removes the marks of shield and gives back the value', () => {
+    expect(unshield(shield('$job [[x]]'))).toBe('$job [[x]]');
   });
 });
 
@@ -185,6 +185,6 @@ describe('formatBareVariables', () => {
   });
 
   it('does not change a shielded $', () => {
-    expect(formatBareVariables(`/d/x?a=${shieldV4('$job')}`)).toBe(`/d/x?a=${shieldV4('$job')}`);
+    expect(formatBareVariables(`/d/x?a=${shield('$job')}`)).toBe(`/d/x?a=${shield('$job')}`);
   });
 });

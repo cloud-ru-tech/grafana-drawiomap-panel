@@ -1,8 +1,15 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ReportEntry } from '../binding/report';
-import { boilerPilot, netL2Pilot } from '../fixtures/pilots-v4';
-import { parseConfig, type ArrowStyle, type ClassV4, type MatchV4, type OverrideV4, type ParsedConfig } from './v4';
+import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
+import {
+  parseConfig,
+  type ArrowStyle,
+  type ClassConfig,
+  type MatchBlock,
+  type OverrideConfig,
+  type ParsedConfig,
+} from './v4';
 
 const schemaEntries = (entries: ReportEntry[] | undefined) => (entries ?? []).filter((e) => e.kind === 'schema');
 
@@ -276,13 +283,13 @@ describe('parseConfig (S2.5)', () => {
 describe('the schema types', () => {
   it('exports the arrow styles and keeps the class and override fields optional', () => {
     expectTypeOf<ArrowStyle>().toEqualTypeOf<'point' | 'triangle' | 'none'>();
-    expectTypeOf<ClassV4['arrow']>().toEqualTypeOf<ArrowStyle | undefined>();
-    expectTypeOf<OverrideV4['arrow']>().toEqualTypeOf<ArrowStyle | undefined>();
+    expectTypeOf<ClassConfig['arrow']>().toEqualTypeOf<ArrowStyle | undefined>();
+    expectTypeOf<OverrideConfig['arrow']>().toEqualTypeOf<ArrowStyle | undefined>();
   });
 
-  it('types the match schema as MatchV4', () => {
-    expectTypeOf<OverrideV4['match']>().toEqualTypeOf<MatchV4 | undefined>();
-    expectTypeOf<ClassV4['match']>().toEqualTypeOf<MatchV4 | undefined>();
+  it('types the match schema as MatchBlock', () => {
+    expectTypeOf<OverrideConfig['match']>().toEqualTypeOf<MatchBlock | undefined>();
+    expectTypeOf<ClassConfig['match']>().toEqualTypeOf<MatchBlock | undefined>();
   });
 
   it('keeps the ParsedConfig shape of the plan', () => {

@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, TestInfo } from '@playwright/test';
 import { expect, saveDashboard, svg, test } from './authoring-fixtures';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 
 const DEMO = { uid: 'drawiomap-demo' };
 
@@ -14,7 +14,7 @@ async function screenshot(target: Locator, info: TestInfo, name: string) {
 async function greyNodeDashboard(request: APIRequestContext, uid: string) {
   const demo = await (await request.get(`/api/dashboards/uid/${DEMO.uid}`)).json();
   const panel = demo.dashboard.panels.find((p: { id: number }) => p.id === 1);
-  const config: ConfigV4 = {
+  const config: BindingConfig = {
     ...panel.options.config,
     overrides: { 'pg-node~proxy-b': { match: { key: 'job="${key}-no-data"' } } },
   };
@@ -236,7 +236,7 @@ for (const scenario of [
     gotoDashboardPage,
     request,
   }) => {
-    const config: ConfigV4 = {
+    const config: BindingConfig = {
       version: 4,
       freshness: '3x',
       classes: {

@@ -1,5 +1,5 @@
 import { devices } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import { expect, test } from './authoring-fixtures';
 
 // Chromium with the iPhone 13 viewport, touch and no hover. The webkit browser of the preset needs a separate worker.
@@ -16,7 +16,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="390" height="2000" v
 </svg>`;
 
 /** A card of two metadata rows on the link. */
-const linkCard: ConfigV4 = {
+const linkCard: BindingConfig = {
   version: 4,
   freshness: '3x',
   classes: {

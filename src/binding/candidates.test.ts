@@ -4,7 +4,7 @@ import { cellMetaFromAttrs } from '../adapter/portograph';
 import { panelQueries } from '../query/panelQueries';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex } from '../types';
-import { bindV4 } from './bindV4';
+import { bind } from './bind';
 import { candidatesFor, type Candidate } from './candidates';
 import { bindContextFor } from './context';
 import { endContextOf } from './edgeEnds';
@@ -28,7 +28,7 @@ function setup(match: Record<string, string | string[]>, cells: Cell[], frames: 
   );
   const timeRange = { from: dateTime(0), to: dateTime(1000), raw: { from: dateTime(0), to: dateTime(1000) } };
   const data = { state: LoadingState.Done, series: frames, timeRange };
-  const result = bindV4({
+  const result = bind({
     index,
     xml,
     validated: validateConfig({ version: 4, classes: { host: { match, status: 'up' } } }),

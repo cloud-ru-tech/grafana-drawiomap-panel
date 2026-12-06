@@ -1,4 +1,4 @@
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import { expect, test, promTarget } from './authoring-fixtures';
 
 // One empty health query matches 26 fictional devices.
@@ -11,7 +11,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="660" height="330" vi
   ).join('')}</g>
 </svg>`;
 
-const emptyConfig: ConfigV4 = {
+const emptyConfig: BindingConfig = {
   version: 4,
   freshness: '3x',
   classes: { health: { match: { key: 'device' }, status: 'health' } },
@@ -24,7 +24,7 @@ test('stale cells get one stale problem row and the Stale legend entry, never th
   gotoDashboardPage,
 }, testInfo) => {
   // Each device has a value, and a freshness of 1 ms makes each sample stale at once (spec 3.5, A10).
-  const config: ConfigV4 = {
+  const config: BindingConfig = {
     ...emptyConfig,
     classes: { health: { match: { key: 'device' }, status: 'health', freshness: '1ms' } },
   };

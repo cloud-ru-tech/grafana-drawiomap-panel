@@ -15,9 +15,9 @@ import { inPortalControl, TooltipBox } from '../visuals/ChartHover';
 import { getTipStyles, useAnchoredTip } from './anchoredTip';
 import { ProblemList } from './ProblemList';
 import { problemColor, worstSeverity, type ProblemItem } from '../stage/problems';
-import type { RowLight } from './rowHighlight';
 import { followTop } from '../util/followViewport';
 import { CONTROL_OPEN_ATTR } from '../interact/useCardState';
+import { problemLit, type ProblemHighlight } from '../legend/highlightStore';
 
 /** Height in px of every item in the top-left row (32 px touch target). */
 const ROW_SIZE = 32;
@@ -160,7 +160,7 @@ interface Props {
   /** The resolved Stale colour of the panel, used when the worst problem severity is stale. */
   staleColor?: string;
   /** The highlight light of the rows of the pinned list: a row with cells lights them on the map. */
-  light?: RowLight;
+  light?: ProblemHighlight;
   onReset: () => void;
   onEditBindings: () => void;
   /** The drawn height of the row in px, also when it wraps to more lines; 0 when there is no row or no layout. */
@@ -198,7 +198,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
   const [pinned, setPinned] = useState<{ x: number; y: number; height: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // a row with cells lights them: the list fades so that the cells under it show; a row with no cells does not fade it
-  const faded = useSyncExternalStore(light?.subscribe ?? noSubscribe, light?.lit ?? notLit);
+  const faded = useSyncExternalStore(light?.subscribe ?? noSubscribe, light ? () => problemLit(light.get()) : notLit);
   const closeList = useCallback((focusIcon: boolean) => {
     setPinned(null);
     if (focusIcon) {

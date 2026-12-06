@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { colorManipulator, createTheme, getDefaultTimeRange } from '@grafana/data';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Card, HOVER_CHART_DWELL_MS } from './Card';
-import type { CardModelV4, CardRowV4, HistoryRowV4 } from './cardModel';
+import type { CardModel, CardRow, HistoryRow } from './cardModel';
 import { statusTextColor } from '../binding/color';
 import type { StatusState } from '../binding/status';
 
@@ -46,7 +46,7 @@ const line = (values: Array<number | null>, label = 'Traffic') => ({
   values,
   noData: !values.some((v) => v !== null),
 });
-const historyRow = (over: Partial<HistoryRowV4> = {}): HistoryRowV4 => ({
+const historyRow = (over: Partial<HistoryRow> = {}): HistoryRow => ({
   key: 'r',
   kind: 'history',
   title: 'Traffic',
@@ -58,7 +58,7 @@ const historyRow = (over: Partial<HistoryRowV4> = {}): HistoryRowV4 => ({
   stale: false,
   ...over,
 });
-const valueRow = (over: { text?: string; stale?: boolean; staleAfter?: number } = {}): CardRowV4 => ({
+const valueRow = (over: { text?: string; stale?: boolean; staleAfter?: number } = {}): CardRow => ({
   key: 'v',
   kind: 'value',
   title: 'Temperature',
@@ -82,7 +82,7 @@ const directions = (mirrored: boolean) => [
       ]
     : []),
 ];
-const updownRow = (mirrored = true): CardRowV4 => ({
+const updownRow = (mirrored = true): CardRow => ({
   key: 'r',
   kind: 'updown',
   title: 'Traffic',
@@ -92,16 +92,16 @@ const updownRow = (mirrored = true): CardRowV4 => ({
   domain: mirrored ? [-10, 10] : [0, 10],
   directions: directions(mirrored),
 });
-const cardOf = (...rows: CardRowV4[]): CardModelV4 => ({ title: 'wan1', links: [], rows });
+const cardOf = (...rows: CardRow[]): CardModel => ({ title: 'wan1', links: [], rows });
 const chartPx = () => {
   const box = screen.getByTestId('dmap-card-spark') as HTMLElement;
   return { box: box.style.height, svg: box.querySelector('svg')?.getAttribute('height') };
 };
-const renderCard = (model: CardModelV4) =>
+const renderCard = (model: CardModel) =>
   render(<Card model={model} pinned={true} x={20} y={20} width={800} height={600} onClose={() => {}} />);
 
 it('shows a history row that has no chart as its text, and keeps a failure local to its row', () => {
-  const failed = (key: string, title: string, text: string, state: HistoryRowV4['state']) =>
+  const failed = (key: string, title: string, text: string, state: HistoryRow['state']) =>
     historyRow({ key, title, text, state, lines: [], domain: [0, 1] });
   renderCard(
     cardOf(failed('a', 'CPU', 'Loading data', 'loading'), valueRow(), failed('c', 'Disk', 'Query failed', 'error'))
@@ -210,7 +210,7 @@ it('sets the hover width of a history chart to the chart width, not the row', ()
   expect(screen.getByTestId('dmap-chart-hover').style.width).toBe('264px');
 });
 it('renders the inline variant in the page flow: no sheet, no close button, no placement, full width', () => {
-  const model: CardModelV4 = {
+  const model: CardModel = {
     title: 'Router',
     links: [{ title: 'Docs', href: '/docs', target: '_blank', origin: {} as never }],
     rows: [valueRow()],
@@ -231,14 +231,14 @@ it('renders the inline variant in the page flow: no sheet, no close button, no p
   expect(screen.queryByText('Click for links')).toBeNull();
 });
 it('keeps the floating card a sheet below the breakpoint', () => {
-  const model: CardModelV4 = { title: 'Router', links: [], rows: [] };
+  const model: CardModel = { title: 'Router', links: [], rows: [] };
   render(<Card model={model} pinned={true} x={0} y={0} width={300} height={300} onClose={() => {}} />);
   expect(screen.getByTestId('dmap-card').getAttribute('data-sheet')).toBe('true');
   expect(screen.getByTestId('dmap-card').getAttribute('data-variant')).toBe('floating');
 });
 it('shows the close button and the footer links of a pinned card, and calls onClose', () => {
   const onClose = vi.fn();
-  const model: CardModelV4 = {
+  const model: CardModel = {
     title: 'Router',
     links: [{ title: 'Docs', href: '/docs', target: '_blank', origin: {} as never }],
     rows: [],
@@ -250,7 +250,7 @@ it('shows the close button and the footer links of a pinned card, and calls onCl
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 it('shows the hint "Click for links" and no close button in a hover card with links', () => {
-  const model: CardModelV4 = {
+  const model: CardModel = {
     title: 'Router',
     links: [{ title: 'Docs', href: '/docs', target: '_blank', origin: {} as never }],
     rows: [],
@@ -389,7 +389,7 @@ const frames = () => {
   flush.pending = () => queue.size;
   return flush;
 };
-const followModel: CardModelV4 = { title: 'Router', links: [], rows: [] };
+const followModel: CardModel = { title: 'Router', links: [], rows: [] };
 const panelRect = () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 }) as DOMRect;
 type FollowProps = Partial<React.ComponentProps<typeof Card>>;
 const follow = (props: FollowProps = {}) => {
@@ -549,7 +549,7 @@ describe('deferred charts', () => {
       transitions.queue?.splice(0).forEach((cb) => cb());
     });
   const dwell = (ms = HOVER_CHART_DWELL_MS) => act(() => vi.advanceTimersByTime(ms));
-  const threeRows = (): CardModelV4 =>
+  const threeRows = (): CardModel =>
     cardOf(historyRow({ key: 'h', title: 'CPU', text: '2 %' }), { ...updownRow(), key: 'c' }, valueRow());
   const boxes = () => screen.getAllByTestId('dmap-card-spark').map((el) => [el.style.height, el.childElementCount]);
   it('a hover card has the texts and empty chart boxes in the first commit; the charts come in the transition', () => {
@@ -645,7 +645,7 @@ describe('deferred charts', () => {
 });
 
 describe('the status row', () => {
-  const statusRow = (status: StatusState): CardRowV4 => ({
+  const statusRow = (status: StatusState): CardRow => ({
     key: 'status',
     kind: 'status',
     title: status,

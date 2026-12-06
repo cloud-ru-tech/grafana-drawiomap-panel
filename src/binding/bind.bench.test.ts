@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { buildBenchFixture, buildInferredBenchFixture } from '../fixtures/benchBind';
 import { validateConfig } from '../model/validate';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
-import { bindV4 } from './bindV4';
+import { bind } from './bind';
 import { bindContextFor } from './context';
 
 describe('the v4 bind bench', () => {
@@ -31,7 +31,7 @@ describe('the v4 bind bench', () => {
     for (let run = 0; run < 20; run++) {
       const data = { ...fixture.data };
       const start = performance.now();
-      const result = bindV4({ index, validated, data, ctx });
+      const result = bind({ index, validated, data, ctx });
       times.push(performance.now() - start);
       expect(result.report.map((entry) => entry.kind)).toEqual(['orphan-series']);
       expect([...result.patches.keys()]).toEqual(fixture.cellIds);
@@ -66,7 +66,7 @@ describe('the v4 bind bench', () => {
     for (let run = 0; run < 20; run++) {
       const data = { ...inferred.data };
       const start = performance.now();
-      const result = bindV4({ index: inferredIndex, validated, data, ctx });
+      const result = bind({ index: inferredIndex, validated, data, ctx });
       times.push(performance.now() - start);
       expect(result.report.map((entry) => entry.kind)).toEqual(['orphan-series']);
       expect([...result.patches.keys()]).toEqual(inferred.cellIds);
@@ -91,7 +91,7 @@ describe('the v4 bind bench', () => {
       version: 4,
       classes: { device: { match: { key: matcher }, status: 'status' } },
     });
-    const result = bindV4({ index, validated, data: { ...fixture.data }, ctx });
+    const result = bind({ index, validated, data: { ...fixture.data }, ctx });
     expect(result.patches.size).toBe(300);
     if (matcher.includes('z')) {
       expect(result.report.some((entry) => entry.kind === 'matcher-error')).toBe(true);
@@ -148,7 +148,7 @@ describe('the v4 link-half bench', () => {
     const times: number[] = [];
     for (let run = 0; run < 20; run++) {
       const start = performance.now();
-      const result = bindV4({ index, validated, data: { ...data }, ctx });
+      const result = bind({ index, validated, data: { ...data }, ctx });
       times.push(performance.now() - start);
       expect(result.patches.get('l0')?.link?.a2b).toMatchObject({ status: 'ok', capacity: 1e10 });
     }

@@ -1,5 +1,5 @@
 import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import { expect, test } from './authoring-fixtures';
 
 /**
@@ -25,9 +25,9 @@ async function cornerDashboard(request: APIRequestContext, uid: string, title: s
   const panel = demo.dashboard.panels.find((p: { id: number }) => p.id === 1);
   // The demo config, plus two nodes that select no series (grey, a band row) and an override of a cell that the
   // diagram does not have (a warning).
-  const demoConfig: ConfigV4 = panel.options.config;
+  const demoConfig: BindingConfig = panel.options.config;
   const noData = { match: { key: 'job="${key}-no-data"' } };
-  const config: ConfigV4 = {
+  const config: BindingConfig = {
     ...demoConfig,
     overrides: {
       ...demoConfig.overrides,

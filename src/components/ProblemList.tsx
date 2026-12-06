@@ -3,7 +3,8 @@ import { css, cx } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { IconButton, useStyles2, useTheme2 } from '@grafana/ui';
 import { formatProblemParts, problemColor, type ProblemDetailPart, type ProblemItem } from '../stage/problems';
-import { type RowLight, useRowHighlight } from './rowHighlight';
+import { useRowHighlight } from './rowHighlight';
+import type { ProblemHighlight } from '../legend/highlightStore';
 
 const getStyles = (theme: GrafanaTheme2) => ({
   head: css`
@@ -143,7 +144,7 @@ export function ProblemList({
   /** The resolved Stale colour of the panel, for stale-severity markers. */
   staleColor?: string;
   /** The highlight light of the rows: a row with cells lights them on the map. */
-  light?: RowLight;
+  light?: ProblemHighlight;
 }) {
   const styles = useStyles2(getStyles);
   const theme = useTheme2();

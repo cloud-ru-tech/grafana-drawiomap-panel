@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cellMetaFromAttrs } from '../adapter/portograph';
-import { netL2Pilot } from '../fixtures/pilots-v4';
-import type { MatchV4 } from '../model/v4';
+import { netL2Pilot } from '../fixtures/pilots';
+import type { MatchBlock } from '../model/v4';
 import { validateConfig } from '../model/validate';
 import { effectiveClass } from './classes';
 import { listUses } from './uses';
@@ -263,7 +263,7 @@ describe('listUses', () => {
       overrides: { e1: { rows: [{ kind: 'value', query: 'extra', match: { id: 'edge' } }] } },
     });
     const cls = effectiveClass(classes.get('link')!, parsed.config!.overrides.e1, 'e1');
-    const plan = (match: MatchV4) => ('site' in match ? 'drop' : 'id' in match ? 'source' : 'target');
+    const plan = (match: MatchBlock) => ('site' in match ? 'drop' : 'id' in match ? 'source' : 'target');
     const uses = listUses(edge({ bind: 'link' }), cls, plan);
     expect(uses.map((u) => [u.path, u.refId, u.end])).toEqual([
       ['classes.base.status', 'state', undefined],

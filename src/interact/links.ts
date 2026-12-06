@@ -2,10 +2,10 @@ import type { ScopedVars } from '@grafana/data';
 import {
   checkTemplate,
   formatBareVariables,
-  resolveTemplateV4,
-  shieldV4,
-  unshieldV4,
-  type TemplateScopeV4,
+  resolveTemplate,
+  shield,
+  unshield,
+  type TemplateScope,
 } from '../binding/template';
 import { isAllowedUrl } from '../binding/url';
 
@@ -20,50 +20,50 @@ export function defaultUrlTitle(href: string, cardTitle: string): string {
 }
 
 /**
- * Step 1 of the URL and title order: the scope placeholders. `encode` must end in shieldV4, so that neither a value
+ * Step 1 of the URL and title order: the scope placeholders. `encode` must end in shield, so that neither a value
  * nor the text around it (`$${key}`, `[[${key}]]`) gives a dashboard variable. Null when the text has a schema error
  * or a placeholder that the cell cannot fill: the panel does not show the item.
  */
-function substituteV4(
+function substitute(
   text: string,
   place: 'url' | 'title',
-  scope: TemplateScopeV4,
+  scope: TemplateScope,
   encode: (v: string) => string
 ): string | null {
   if (checkTemplate(text, place).length > 0) {
     return null;
   }
-  const r = resolveTemplateV4(text, scope, encode);
+  const r = resolveTemplate(text, scope, encode);
   return r.missing.length > 0 || r.unresolved.length > 0 ? null : r.text;
 }
 
 /**
- * The URL order of spec 3.3 (A17): the scope placeholders with shieldV4(encodeURIComponent(value)), the bare dashboard
- * variables as ${name:percentencode}, replaceVariables, unshieldV4, then isAllowedUrl on the final text.
+ * The URL order of spec 3.3 (A17): the scope placeholders with shield(encodeURIComponent(value)), the bare dashboard
+ * variables as ${name:percentencode}, replaceVariables, unshield, then isAllowedUrl on the final text.
  * Null when the panel does not show the URL.
  */
-export function resolveUrlV4(
+export function resolveUrl(
   url: string,
-  scope: TemplateScopeV4,
+  scope: TemplateScope,
   replaceVariables: (s: string, v?: ScopedVars) => string
 ): string | null {
-  const text = substituteV4(url, 'url', scope, (v) => shieldV4(encodeURIComponent(v)));
+  const text = substitute(url, 'url', scope, (v) => shield(encodeURIComponent(v)));
   if (text === null) {
     return null;
   }
-  const href = unshieldV4(replaceVariables(formatBareVariables(text)));
+  const href = unshield(replaceVariables(formatBareVariables(text)));
   return isAllowedUrl(href) ? href : null;
 }
 
 /**
- * A title (urlTitle, a drilldown label) is text: the scope placeholders with shieldV4(value), replaceVariables, then
- * unshieldV4. No encoding and no format step. Null when the panel does not show the title.
+ * A title (urlTitle, a drilldown label) is text: the scope placeholders with shield(value), replaceVariables, then
+ * unshield. No encoding and no format step. Null when the panel does not show the title.
  */
-export function resolveTitleV4(
+export function resolveTitle(
   title: string,
-  scope: TemplateScopeV4,
+  scope: TemplateScope,
   replaceVariables: (s: string, v?: ScopedVars) => string
 ): string | null {
-  const text = substituteV4(title, 'title', scope, shieldV4);
-  return text === null ? null : unshieldV4(replaceVariables(text));
+  const text = substitute(title, 'title', scope, shield);
+  return text === null ? null : unshield(replaceVariables(text));
 }

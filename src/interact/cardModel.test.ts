@@ -16,18 +16,18 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bindContextFor } from '../binding/context';
-import { bindV4 } from '../binding/bindV4';
+import { bind } from '../binding/bind';
 import { validateConfig } from '../model/validate';
 import type { Status } from '../binding/status';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import type { Series } from '../query/snapshot';
 import {
-  buildCardV4,
+  buildCard,
   chartHeight,
   opensCard,
   SPARK_HEIGHT,
   staleDeadline,
-  type CardContextV4,
+  type CardContext,
   type ConfiguredCardRow,
   type DirectionRowModel,
 } from './cardModel';
@@ -71,13 +71,13 @@ function panelData(series: DataFrame[]): PanelData {
 }
 
 /** Bind the class `rtr` to the frames and build the card of the cell. */
-function card(cls: Record<string, unknown>, frames: DataFrame[], over: Partial<CardContextV4> = {}) {
+function card(cls: Record<string, unknown>, frames: DataFrame[], over: Partial<CardContext> = {}) {
   const index = indexOf();
   const validated = validateConfig({ version: 4, classes: { rtr: { match: { key: 'job' }, ...cls } } });
   const data = panelData(frames);
-  const bound = bindV4({ index, validated, data, ctx: bindCtx });
-  const ctx: CardContextV4 = { theme, replaceVariables: (s) => s, index, validated, data, ...over };
-  return buildCardV4('rtr', bound, ctx);
+  const bound = bind({ index, validated, data, ctx: bindCtx });
+  const ctx: CardContext = { theme, replaceVariables: (s) => s, index, validated, data, ...over };
+  return buildCard('rtr', bound, ctx);
 }
 
 const job = { job: 'node-rtr-a' };

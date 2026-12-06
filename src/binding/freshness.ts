@@ -33,10 +33,13 @@ export function freshnessMs(policy: string, cadence: number | undefined): number
   return /^\d+(?:ms|s|m|h)$/.test(policy) ? durationMs(policy) : undefined;
 }
 
-/** Check age at an absolute range end, or give the clock the first relative deadline. Capacity callers skip this check. */
+/**
+ * Check age at an absolute range end, or give the clock the first relative deadline. Capacity callers skip this check.
+ * `range` is read only when a sample needs the check: an instant query, no limit or no sample never reads it.
+ */
 export function staleCheck(
   series: Series[],
-  ctx: { range: QueryRange; freshnessMs?: number; instant: boolean }
+  ctx: { range: () => QueryRange; freshnessMs?: number; instant: boolean }
 ): { stale: boolean; deadline?: number; reason?: string; oldest?: number; relative?: boolean; lag?: number } {
   if (ctx.instant || ctx.freshnessMs === undefined || !Number.isFinite(ctx.freshnessMs) || ctx.freshnessMs < 0) {
     return { stale: false };
@@ -59,7 +62,7 @@ export function staleCheck(
   if (!Number.isFinite(oldest)) {
     return { stale: false };
   }
-  const { to, relative, lagMs: lag } = ctx.range;
+  const { to, relative, lagMs: lag } = ctx.range();
   if (!relative) {
     return { stale: isPast(oldest + ctx.freshnessMs, to), oldest, relative: false };
   }

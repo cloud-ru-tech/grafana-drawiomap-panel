@@ -10,7 +10,7 @@ import {
 } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../../adapter/portograph';
-import { bindV4 } from '../../binding/bindV4';
+import { bind } from '../../binding/bind';
 import { bindContextFor } from '../../binding/context';
 import { validateConfig } from '../../model/validate';
 import type { CellEntry, CellMeta } from '../../types';
@@ -56,7 +56,7 @@ function counts(config: unknown, cells: Cell[], frames: DataFrame[], refs: strin
     },
   };
   const validated = validateConfig(config);
-  return reportCounts(bindV4({ index, xml, validated, data, ctx }), validated.classes);
+  return reportCounts(bind({ index, xml, validated, data, ctx }), validated.classes);
 }
 
 describe('reportCounts (spec 4 "Counts")', () => {

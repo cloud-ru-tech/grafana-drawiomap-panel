@@ -5,8 +5,8 @@ import { getDataSourceSrv, locationService } from '@grafana/runtime';
 import type { DataSourceRef } from '@grafana/schema';
 import { useTheme2 } from '@grafana/ui';
 import { bindContextFor } from '../binding/context';
-import type { BindResultV4 } from '../binding/bindV4';
-import { buildCardV4, opensCard } from '../interact/cardModel';
+import type { BindResult } from '../binding/bind';
+import { buildCard, opensCard } from '../interact/cardModel';
 import { CardHost, hasContent } from '../interact/CardHost';
 import { pinnedCellOf } from '../interact/cardState';
 import { hoverKind } from '../adapter/portograph';
@@ -40,7 +40,7 @@ import { useStagePaint } from '../stage/useStagePaint';
 import { useBoundDiagram } from '../stage/useBoundDiagram';
 import { describeQueries } from '../stage/queryFailures';
 import { buildProblems } from '../stage/problems';
-import { ChartLayer, chartUsesV4 } from '../visuals/ChartLayer';
+import { ChartLayer, chartUses } from '../visuals/ChartLayer';
 import { inPortalControl } from '../visuals/ChartHover';
 import { FOLLOWING_ATTR, useFollowViewport } from '../util/followViewport';
 import { legendCorners } from './legendCorners';
@@ -54,11 +54,10 @@ import { canFitGridHeight, fitGridHeight, freeRows, useDashboardEditing } from '
 import { beforeFirstResult } from '../stage/drawBeforeData';
 import { CornerControls, cornerRowHeight } from './CornerControls';
 import { Legend } from '../legend/Legend';
-import { buildLegendV4 } from '../legend/model';
+import { buildLegend } from '../legend/model';
 import { highlightCells, LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';
 import { bindSymbolLegend } from '../legend/symbolRows';
 import { createHighlightStore } from '../legend/highlightStore';
-import { rowLight } from './rowHighlight';
 import { currentAddress, subscribe } from '../editor/popup/popupBus';
 import { LazyBindingsPopup } from './LazyBindingsPopup';
 
@@ -187,9 +186,9 @@ function datasourceName(ref: DataSourceRef | string): string | undefined {
 
 /**
  * The field of each status refId, from the first series that a status use selects: the legend takes the title and
- * the scale of a refId from it (`buildLegendV4`).
+ * the scale of a refId from it (`buildLegend`).
  */
-function statusFields(bound: BindResultV4): Map<string, Field> {
+function statusFields(bound: BindResult): Map<string, Field> {
   const fields = new Map<string, Field>();
   for (const [cellId, uses] of bound.uses) {
     for (const use of uses) {
@@ -341,7 +340,7 @@ function DrawioMapPanelView(props: ViewProps) {
     editing,
   });
   // The bind result at the current clock: the cards and the chart regions read the stale status.
-  const shown = useMemo((): BindResultV4 => ({ ...bound, patches }), [bound, patches]);
+  const shown = useMemo((): BindResult => ({ ...bound, patches }), [bound, patches]);
   const showProblems = opts.problems.show;
   const result = useMemo(() => {
     const queryInfo = describeQueries(data.request, datasourceName, replaceVariables);
@@ -375,7 +374,7 @@ function DrawioMapPanelView(props: ViewProps) {
   // The pinned card resolves its rows here: the pin, the focus and Shift depend on its content. A data refresh
   // updates it in place.
   const pinnedModel = useMemo(
-    () => (pinnedCell === undefined ? undefined : buildCardV4(pinnedCell, shown, cardContext)),
+    () => (pinnedCell === undefined ? undefined : buildCard(pinnedCell, shown, cardContext)),
     [pinnedCell, shown, cardContext]
   );
   // Only the cell kinds of the Hover kinds option open a card (the canvas, groups and the legend do not by default),
@@ -397,7 +396,7 @@ function DrawioMapPanelView(props: ViewProps) {
     if (!legendOptions.show) {
       return [];
     }
-    return buildLegendV4(result.patches, statusFields(bound), {
+    return buildLegend(result.patches, statusFields(bound), {
       theme,
       fieldThresholds: fieldConfig.defaults.thresholds,
       staleColor,
@@ -405,14 +404,13 @@ function DrawioMapPanelView(props: ViewProps) {
     });
   }, [legendOptions.show, result.patches, bound, theme, fieldConfig.defaults.thresholds, staleColor, linkWidth]);
   // The chart regions: one for each cell whose effective class has a `chart` (spec 3.9).
-  const charts = useMemo(() => chartUsesV4(bound), [bound]);
+  const charts = useMemo(() => chartUses(bound), [bound]);
   const legendMembers = useMemo(() => [...new Set(legendBlocks.flatMap((b) => b.cellIds))], [legendBlocks]);
   // The active entry of the panel legend and the marks of a legend row inside the diagram (portograph rows with a
   // symbol). They are not state: a hover writes the store, and only the highlight effect below reads it, so a hover
   // does not render the view.
+  // The problem list writes the store too: a pointer enter or focus on a row lights its cells on the map.
   const [highlight] = useState(createHighlightStore);
-  // the problem list: a pointer enter or focus on a row lights its cells on the map
-  const [lightProblem] = useState(() => rowLight(highlight, 'list'));
   const legendRef = useRef<HTMLElement>(null);
   // The last data timestamp shares the bottom row with the legend: it reads the box of the legend at its corner.
   const [legendBox, setLegendBox] = useState<Box | null>(null);
@@ -460,8 +458,8 @@ function DrawioMapPanelView(props: ViewProps) {
   }, [stage.root, stage.index, interactive]);
 
   // After the patches (the same frame order): mark the cells of the legend entry under the pointer. The effect runs
-  // again for a new stage or new data; a change of the store paints in the next frame with no render. A warning row or
-  // a problem list row comes first, then the rows of the diagram, then the panel legend.
+  // again for a new stage or new data; a change of the store paints in the next frame with no render. A problem list
+  // row comes first, then the rows of the diagram, then the panel legend.
   const hasBlocks = legendBlocks.length > 0;
   useEffect(() => {
     if (!stage.root) {
@@ -475,10 +473,10 @@ function DrawioMapPanelView(props: ViewProps) {
       }
       frame = requestAnimationFrame(() => {
         frame = undefined;
-        const { legend, rows, warning } = highlight.get();
+        const { legend, rows, problem } = highlight.get();
         // a problem list row (the pointer is on the list, not on the map): every other cell dims
-        if (warning?.cells.length) {
-          highlightCells(root, stage.index, [...stage.index.keys()], [...warning.cells]);
+        if (problem?.cells.length) {
+          highlightCells(root, stage.index, [...stage.index.keys()], [...problem.cells]);
         } else if (rows) {
           highlightCells(root, stage.index, rows.members, rows.hits);
         } else {
@@ -674,7 +672,7 @@ function DrawioMapPanelView(props: ViewProps) {
           width={width}
           problems={problems}
           staleColor={staleColor}
-          light={lightProblem}
+          light={highlight}
           onReset={resetView}
           onRowHeight={setCornerRow}
           fitRows={canFit ? fitRows : 0}

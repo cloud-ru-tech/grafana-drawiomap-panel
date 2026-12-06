@@ -7,14 +7,14 @@ import {
   type GrafanaTheme2,
   LinkModel,
 } from '@grafana/data';
-import type { CardContext, CellPatch } from '../types';
+import type { CardDisplayContext, CellPatch } from '../types';
 import { defaultUrlTitle } from './links';
 import { halfState, type HalfContext } from '../binding/engine';
 import type { StatusState } from '../binding/status';
 import { fieldDisplay, type HistoryModel } from '../query/frames';
 import { noDataColor, schemeColor } from '../binding/color';
 import { combinedTop, yDomain, type LowerBound } from '../visuals/domain';
-import type { BindInputV4, BindResultV4 } from '../binding/bindV4';
+import type { BindInput, BindResult } from '../binding/bind';
 import { effectiveClass } from '../binding/classes';
 import { diagramTitle } from '../binding/diagramTitle';
 import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
@@ -27,13 +27,13 @@ import type { Use } from '../binding/uses';
 import { reduceAcross, unitFactors } from '../query/reduce';
 import { panelQueries } from '../query/panelQueries';
 import type { QuerySnapshot, Series } from '../query/snapshot';
-import type { ChartV4, RowV4 } from '../model/v4';
+import type { ChartConfig, RowConfig } from '../model/v4';
 import type { UsePath } from '../binding/report';
 import type { ChartLine } from '../visuals/SparklineView';
 
 export interface ConfiguredCardRow {
   key: string;
-  kind: RowV4['kind'] | 'status';
+  kind: RowConfig['kind'] | 'status';
   /** the state of a status row: its word takes the status colour */
   status?: StatusState;
   title: string;
@@ -89,7 +89,7 @@ export interface DirectionRowModel {
 }
 
 /** The link-half context of a card: the field of the series formats the values and the capacity. */
-function halfContext(ctx: CardContext): HalfContext {
+function halfContext(ctx: CardDisplayContext): HalfContext {
   return {
     theme: ctx.theme,
     fieldThresholds: ctx.fieldThresholds,
@@ -118,7 +118,7 @@ export function opensCard(patch: CellPatch, series?: ReadonlyMap<UsePath, Series
  * that row. A link whose target is already in `links` is not added again. A link whose URL `isAllowedUrl` refuses is
  * not added: Grafana fills the link templates from series values, the same input as the card row URLs.
  */
-function fieldLinksV4(cellId: string, bound: BindResultV4, links: LinkModel[]): void {
+function fieldLinks(cellId: string, bound: BindResult, links: LinkModel[]): void {
   const byPath = bound.series.get(cellId);
   const seen = new Set<Field>();
   for (const use of bound.uses.get(cellId) ?? []) {
@@ -143,26 +143,26 @@ function fieldLinksV4(cellId: string, bound: BindResultV4, links: LinkModel[]): 
 /** The most lines of one history chart; the other series give "+N more" (spec 3.7, D9). */
 export const MAX_LINES = 8;
 
-/** A v4 history row: up to MAX_LINES lines in one Y range, then "+N more". */
-export interface HistoryRowV4 extends ConfiguredCardRow {
+/** A history row: up to MAX_LINES lines in one Y range, then "+N more". */
+export interface HistoryRow extends ConfiguredCardRow {
   kind: 'history';
   lines: ChartLine[];
   more: number;
   domain: [number, number];
   stale: boolean;
 }
-export type CardRowV4 =
-  HistoryRowV4 | (ConfiguredCardRow & { kind: 'value' | 'updown' | 'metadata' | 'status'; stale: boolean });
+export type CardRow =
+  HistoryRow | (ConfiguredCardRow & { kind: 'value' | 'updown' | 'metadata' | 'status'; stale: boolean });
 
-export interface CardModelV4 {
+export interface CardModel {
   title: string;
-  rows: CardRowV4[];
+  rows: CardRow[];
   links: LinkModel[];
 }
 
 /** The bind inputs give the class, frames, range and optional XML for the drawn link title. */
-export type CardContextV4 = CardContext &
-  Pick<BindInputV4, 'index' | 'xml' | 'validated' | 'data' | 'settled'> & {
+export type CardContext = CardDisplayContext &
+  Pick<BindInput, 'index' | 'xml' | 'validated' | 'data' | 'settled'> & {
     /** Panel edit shows setup details in card rows; view mode hides setup internals. */
     editing?: boolean;
   };
@@ -188,17 +188,17 @@ interface UseData {
 }
 
 /**
- * The card of a v4 cell (spec 3.7, 3.5 step 6, 3.6): a status row when the status is not normal, then the rows of the
+ * The card of a cell (spec 3.7, 3.5 step 6, 3.6): a status row when the status is not normal, then the rows of the
  * effective class in their order. A `history` row draws up to MAX_LINES lines in one `yDomain` range, a `value` row
  * reduces across its series, an `updown` row reduces each direction at each timestamp. The URL of the cell, the data
  * links of its series and the `drilldown` rows are the footer links, in this order; the `url` of another row is the
  * link of that row (`href`). A row is stale when one of its series is stale; on a relative range the row gives the
  * deadline (`staleAfter`) and the card reads the clock.
  */
-export function buildCardV4(cellId: string, bound: BindResultV4, ctx: CardContextV4): CardModelV4 {
+export function buildCard(cellId: string, bound: BindResult, ctx: CardContext): CardModel {
   const meta = ctx.index.get(cellId)?.meta;
   const title = meta ? diagramTitle(meta, ctx.index, ctx.xml) : cellId;
-  const card: CardModelV4 = { title, rows: [], links: [] };
+  const card: CardModel = { title, rows: [], links: [] };
   const patch = bound.patches.get(cellId);
   if (!patch) {
     return card;
@@ -212,7 +212,7 @@ export function buildCardV4(cellId: string, bound: BindResultV4, ctx: CardContex
       origin: patch,
     });
   }
-  fieldLinksV4(cellId, bound, card.links);
+  fieldLinks(cellId, bound, card.links);
   const slots = patch.rows ?? [];
   const status = patch.status;
   // a state that is not normal and its reason come first; a normal status shows only on a card with no rows
@@ -256,7 +256,7 @@ export function buildCardV4(cellId: string, bound: BindResultV4, ctx: CardContex
       }
       return;
     }
-    const row = queryRowV4(key, slot.kind, slot.path, reader, ctx);
+    const row = queryRow(key, slot.kind, slot.path, reader, ctx);
     if (row) {
       card.rows.push({ ...row, ...link });
     }
@@ -269,22 +269,22 @@ export function buildCardV4(cellId: string, bound: BindResultV4, ctx: CardContex
  * `history` chart draws up to MAX_LINES lines, a `value` chart gives the reduced value for a bar gauge, an `updown`
  * chart gives its two directions. Undefined when the cell has no use at the path of the chart.
  */
-export function chartRowV4(
-  use: { cellId: string; chart: ChartV4; path: UsePath },
-  bound: BindResultV4,
-  ctx: CardContextV4
-): CardRowV4 | undefined {
-  return queryRowV4('chart', use.chart.kind, use.path, readerOf(use.cellId, bound, ctx), ctx);
+export function chartRow(
+  use: { cellId: string; chart: ChartConfig; path: UsePath },
+  bound: BindResult,
+  ctx: CardContext
+): CardRow | undefined {
+  return queryRow('chart', use.chart.kind, use.path, readerOf(use.cellId, bound, ctx), ctx);
 }
 
 /** The row of a query use: `history`, `value` or `updown` (two uses, `<path>.a2b` and `<path>.b2a`). */
-function queryRowV4(
+function queryRow(
   key: string,
   kind: 'history' | 'value' | 'updown',
   path: UsePath,
   reader: UseReader,
-  ctx: CardContextV4
-): CardRowV4 | undefined {
+  ctx: CardContext
+): CardRow | undefined {
   if (kind === 'updown') {
     const a2b = reader.dataOf(`${path}.a2b`);
     const b2a = reader.dataOf(`${path}.b2a`);
@@ -294,9 +294,7 @@ function queryRowV4(
   if (!d) {
     return undefined;
   }
-  return kind === 'history'
-    ? historyRowV4(key, d, ctx, reader.staleOf([d]))
-    : valueRowV4(key, d, ctx, reader.staleOf([d]));
+  return kind === 'history' ? historyRow(key, d, ctx, reader.staleOf([d])) : valueRow(key, d, ctx, reader.staleOf([d]));
 }
 
 /** The data of the uses of one cell, and the stale check of a row (spec 3.5 step 6). */
@@ -306,7 +304,7 @@ interface UseReader {
   staleOf(data: UseData[]): { stale: boolean; staleAfter?: number };
 }
 
-function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseReader {
+function readerOf(cellId: string, bound: BindResult, ctx: CardContext): UseReader {
   const meta = ctx.index.get(cellId)?.meta;
   const config = ctx.validated.parsed.config;
   const bind = meta?.attrs.bind;
@@ -351,7 +349,7 @@ function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseR
       }
       const query = panel.query(d.use.refId);
       const check = staleCheck(d.series, {
-        range: panel.range,
+        range: () => panel.range,
         freshnessMs: freshnessMs(eff.freshness ?? config.freshness, query.cadenceMs),
         instant: query.instant,
       });
@@ -390,7 +388,7 @@ function noSeries(d: UseData, editing = false): { text: string; state: HistoryMo
 }
 
 /** The value text of a use: the display processor of the first series, with the row unit and decimals (spec 3.7). */
-function formatOf(shown: Field, ctx: CardContext): (value: number) => string {
+function formatOf(shown: Field, ctx: CardDisplayContext): (value: number) => string {
   const display = fieldDisplay(shown, ctx.theme);
   return (value) => formattedValueToString(display(value));
 }
@@ -421,12 +419,12 @@ function lineLabel(d: UseData, s: Series): string {
     : getFieldDisplayName(s.field, frames[s.frameIndex], frames);
 }
 
-function historyRowV4(
+function historyRow(
   key: string,
   d: UseData,
-  ctx: CardContextV4,
+  ctx: CardContext,
   stale: { stale: boolean; staleAfter?: number }
-): HistoryRowV4 {
+): HistoryRow {
   const row = (d.use.row ?? {}) as RowFields & { min?: LowerBound; max?: number; colors?: string[] };
   const base = { key, kind: 'history' as const, title: rowTitle(d, row), ...stale, more: 0 };
   const missing = noSeries(d, !!ctx.editing);
@@ -485,12 +483,7 @@ function lastValue(values: ReadonlyArray<number | null>): number | undefined {
   return undefined;
 }
 
-function valueRowV4(
-  key: string,
-  d: UseData,
-  ctx: CardContextV4,
-  stale: { stale: boolean; staleAfter?: number }
-): CardRowV4 {
+function valueRow(key: string, d: UseData, ctx: CardContext, stale: { stale: boolean; staleAfter?: number }): CardRow {
   const row = (d.use.row ?? {}) as RowFields;
   const base = { key, kind: 'value' as const, title: rowTitle(d, row), ...stale };
   const missing = noSeries(d, !!ctx.editing);
@@ -516,9 +509,9 @@ function updownRow(
   key: string,
   data: [UseData, UseData],
   reader: UseReader,
-  ctx: CardContextV4,
+  ctx: CardContext,
   stale: { stale: boolean; staleAfter?: number }
-): CardRowV4 {
+): CardRow {
   const row = (data[0].use.row ?? {}) as RowFields & { up?: string; down?: string };
   const feeds = linkFeeds(data[0].use.end, 'up', 'down');
   const byDirection = { [feeds.a2b]: data[0], [feeds.b2a]: data[1] } as Record<'up' | 'down', UseData>;

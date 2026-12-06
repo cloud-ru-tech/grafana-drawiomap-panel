@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { baseRevision, hasConflict } from './revision';
-import type { ConfigV4 } from '../model/v4';
+import type { BindingConfig } from '../model/v4';
 
-const EMPTY_CONFIG: ConfigV4 = { version: 4, freshness: '3x', classes: {}, overrides: {} };
+const EMPTY_CONFIG: BindingConfig = { version: 4, freshness: '3x', classes: {}, overrides: {} };
 const diagram = (hash: string) => ({ svg: '<svg/>', xml: '<mxfile/>', hash, updatedAt: '2026-10-23T00:00:00Z' });
 
 describe('revision', () => {

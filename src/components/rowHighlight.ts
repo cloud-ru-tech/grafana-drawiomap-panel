@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { HighlightStore, WarningOwner } from '../legend/highlightStore';
+import type { ProblemHighlight } from '../legend/highlightStore';
 
 /**
  * A row that can light cells on the map: a stable key (it does not change with the count of cells, so a refresh keeps
@@ -23,50 +23,27 @@ export interface RowHandlers {
   onBlur: () => void;
 }
 
-/** The problem highlight of the pinned problem list: see `HighlightStore.claimWarning`. */
-export interface RowLight {
-  claim(cells: readonly string[]): number;
-  update(token: number, cells: readonly string[]): void;
-  release(token: number): void;
-  /** True while a row of this list has the light and lights cells. */
-  lit(): boolean;
-  subscribe(listener: () => void): () => void;
-}
-
-/** The warning light of the rows of `owner`. */
-export function rowLight(store: HighlightStore, owner: WarningOwner): RowLight {
-  return {
-    claim: (cells) => store.claimWarning(owner, cells),
-    update: (token, cells) => store.updateWarning(token, cells),
-    release: (token) => store.releaseWarning(token),
-    lit: () => {
-      const warning = store.get().warning;
-      return warning?.owner === owner && warning.cells.length > 0;
-    },
-    subscribe: (listener) => store.subscribe(listener),
-  };
-}
-
 // cell ids are draw.io ids: they have no NUL character
 const SEP = '\u0000';
 
 /**
- * The rows of the problem list light their cells with `light`. A pointer enter or a focus on a row claims the light:
- * the last claim wins. A leave or a blur releases only the claim of its own row. The cells come from the current rows,
- * so a refresh that changes the cells of the claimed row lights the new cells, but only while that claim is the last
- * one. A row that goes (a refresh, a new diagram, or the list closes) releases its claim: React sends no leave or blur
- * for a removed element. A row with no cells claims the light and lights nothing.
+ * The rows of the problem list light their cells with `light` (see `HighlightStore.claimProblem`). A pointer enter or
+ * a focus on a row claims the light: the last claim wins. A leave or a blur releases only the claim of its own row.
+ * The cells come from the current rows, so a refresh that changes the cells of the claimed row lights the new cells,
+ * but only while that claim is the last one. A row that goes (a refresh, a new diagram, or the list closes) releases
+ * its claim: React sends no leave or blur for a removed element. A row with no cells claims the light and lights
+ * nothing.
  */
-export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key: string) => RowHandlers {
-  // the claim of this list: the key of the row at the claim (it never changes), the key of the row that has it now
-  // (a merged group can have another key: the leave and the blur of that row release it), and the token
-  const held = useRef<{ origin: string; at: string; token: number } | null>(null);
+export function useRowHighlight(rows: readonly LitRow[], light?: ProblemHighlight): (key: string) => RowHandlers {
+  // the claim of this list: the key of the row that has it now (a merged group can have another key than the row at
+  // the claim: the leave and the blur of that row release it), and the token
+  const held = useRef<{ at: string; token: number } | null>(null);
   // the key of the row at the claim, for the render
   const [origin, setOrigin] = useState<string | null>(null);
   // the row of the claim now: the row with that key, else the row that has it in its ids (a merged group)
   const row =
     origin === null ? undefined : (rows.find((r) => r.key === origin) ?? rows.find((r) => r.ids?.includes(origin)));
-  // no row has it (the warning went, also after a merge): forget it, so that it does not light again later
+  // no row has it (the problem went, also after a merge): forget it, so that it does not light again later
   if (origin !== null && !row) {
     setOrigin(null);
   }
@@ -80,9 +57,9 @@ export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key
     }
     if (rowKey !== undefined) {
       claim.at = rowKey;
-      light.update(claim.token, cells ? cells.split(SEP) : []);
+      light.updateProblem(claim.token, cells ? cells.split(SEP) : []);
     } else {
-      light.release(claim.token);
+      light.releaseProblem(claim.token);
       held.current = null;
     }
   }, [cells, rowKey, light]);
@@ -91,7 +68,7 @@ export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key
     const claim = held;
     return () => {
       if (claim.current) {
-        light?.release(claim.current.token);
+        light?.releaseProblem(claim.current.token);
         claim.current = null;
       }
     };
@@ -100,14 +77,14 @@ export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key
     if (!light) {
       return;
     }
-    held.current = { origin: key, at: key, token: light.claim(rows.find((r) => r.key === key)?.cells ?? []) };
+    held.current = { at: key, token: light.claimProblem(rows.find((r) => r.key === key)?.cells ?? []) };
     setOrigin(key);
   };
   const drop = (key: string) => {
     if (held.current?.at !== key) {
       return;
     }
-    light?.release(held.current.token);
+    light?.releaseProblem(held.current.token);
     held.current = null;
     setOrigin(null);
   };

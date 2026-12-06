@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { Locator, Page, Route } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
-import { demoConfigV4 } from '../src/fixtures/demo-config';
+import type { BindingConfig } from '../src/model/v4';
+import { demoConfig } from '../src/fixtures/demo-config';
 import { expect, promTarget, test, type PanelTarget } from './authoring-fixtures';
 
 /*
@@ -22,7 +22,7 @@ for (const scale of [1, 2]) {
     gotoDashboardPage,
   }) => {
     const styles = ['point', 'triangle', 'none'] as const;
-    const config: ConfigV4 = {
+    const config: BindingConfig = {
       version: 4,
       classes: Object.fromEntries(
         styles.map((arrow) => [
@@ -197,8 +197,8 @@ for (const scale of [1, 2]) {
  * The WAN links carry percent labels and a status from their transmit series that is stale 500 ms after its sample.
  * The dashboard of the refresh test refreshes every 1 s, so a sample is already stale before the next refresh.
  */
-function strokeConfig(): ConfigV4 {
-  const config = structuredClone(demoConfigV4);
+function strokeConfig(): BindingConfig {
+  const config = structuredClone(demoConfig);
   config.freshness = '500ms';
   config.classes.wan = { ...config.classes.wan, linkLabel: 'percent', status: 'wan_tx' };
   config.classes['lan-speed'] = { ...config.classes['lan-speed'], linkLabel: 'percent' };

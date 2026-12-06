@@ -12,7 +12,7 @@ import { css, cx } from '@emotion/css';
 import { getDefaultTimeRange, type GrafanaTheme2, type TimeRange } from '@grafana/data';
 import { IconButton, LinkButton, useStyles2, useTheme2 } from '@grafana/ui';
 import { statusTextColor } from '../binding/color';
-import { chartHeight, staleDeadline, type CardModelV4, type ConfiguredCardRow } from './cardModel';
+import { chartHeight, staleDeadline, type CardModel, type ConfiguredCardRow } from './cardModel';
 import { lineHistory, SparklineView, type HistoryChart } from '../visuals/SparklineView';
 import { MirrorSparkline } from '../visuals/MirrorSparkline';
 import { ChartHover, type HoverSeries } from '../visuals/ChartHover';
@@ -33,8 +33,8 @@ const INLINE_CHROME = 18;
  */
 export const HOVER_CHART_DWELL_MS = 70;
 
-/** The card input: the card model of `buildCardV4`. */
-export type CardView = CardModelV4;
+/** The card input: the card model of `buildCard`. */
+export type CardView = CardModel;
 
 export interface CardProps {
   model: CardView;

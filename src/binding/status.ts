@@ -12,7 +12,6 @@ export type StatusProblemKind =
   | 'no-value'
   | 'partial-no-value'
   | 'missing-timestamp'
-  | 'unsupported-data'
   | 'query-failed'
   | 'loading'
   | 'invalid-binding'

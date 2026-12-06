@@ -259,6 +259,20 @@ describe('the settled queries', () => {
     expect(panelQueries(keptFrames, settled).query('B').state).toBe('empty');
   });
 
+  it('gives each settled set of one loading data object its own view, and the views do not mix', () => {
+    const refresh = data(LoadingState.Loading, [], { request: targets });
+    const onlyA = new Set(['A']);
+    const onlyB = new Set(['B']);
+    const viewA = panelQueries(refresh, onlyA);
+    const viewB = panelQueries(refresh, onlyB);
+    expect(viewA).not.toBe(viewB);
+    expect([viewA.query('A').state, viewA.query('B').state]).toEqual(['empty', 'loading']);
+    expect([viewB.query('A').state, viewB.query('B').state]).toEqual(['loading', 'empty']);
+    // a read of the other set does not change the cached view of the first one
+    expect(panelQueries(refresh, onlyA)).toBe(viewA);
+    expect([viewA.query('A').state, viewA.query('B').state]).toEqual(['empty', 'loading']);
+  });
+
   it('keeps every query loading before the first packet of a panel that drew before its data', () => {
     const waiting = data(LoadingState.NotStarted);
     expect(panelQueries(waiting, new Set(['B'])).query('B').state).toBe('loading');

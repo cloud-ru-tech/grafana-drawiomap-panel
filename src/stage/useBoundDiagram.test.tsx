@@ -12,9 +12,9 @@ import {
 } from '@grafana/data';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
-import { bindV4 } from '../binding/bindV4';
+import { bind } from '../binding/bind';
 import { bindContextFor } from '../binding/context';
-import { buildCardV4 } from '../interact/cardModel';
+import { buildCard } from '../interact/cardModel';
 import { REPORT_KINDS, type ReportEntry } from '../binding/report';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex } from '../types';
@@ -22,9 +22,9 @@ import { buildProblems } from './problems';
 import { reportEntrySummary } from './reportView';
 import { useBoundDiagram, type BoundDiagramInputs } from './useBoundDiagram';
 
-vi.mock('../binding/bindV4', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../binding/bindV4')>();
-  return { ...actual, bindV4: vi.fn(actual.bindV4) };
+vi.mock('../binding/bind', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../binding/bind')>();
+  return { ...actual, bind: vi.fn(actual.bind) };
 });
 vi.mock('../model/validate', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../model/validate')>();
@@ -79,7 +79,7 @@ function inputsOf(over: Partial<BoundDiagramInputs> = {}): BoundDiagramInputs {
 }
 
 beforeEach(() => {
-  vi.mocked(bindV4).mockClear();
+  vi.mocked(bind).mockClear();
   vi.mocked(validateConfig).mockClear();
 });
 
@@ -108,9 +108,9 @@ describe('useBoundDiagram', () => {
     const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
       initialProps: fixed,
     });
-    expect(buildCardV4('l', result.current.bound, result.current.cardContext).title).toBe('A ↔ B');
+    expect(buildCard('l', result.current.bound, result.current.cardContext).title).toBe('A ↔ B');
     rerender({ ...fixed, xml: xml('c') });
-    expect(buildCardV4('l', result.current.bound, result.current.cardContext).title).toBe('A ↔ C');
+    expect(buildCard('l', result.current.bound, result.current.cardContext).title).toBe('A ↔ C');
   });
 
   it('binds a cell of a valid config and gives a patch with a status', () => {
@@ -128,19 +128,19 @@ describe('useBoundDiagram', () => {
     const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
       initialProps: fixed,
     });
-    expect(bindV4).toHaveBeenCalledTimes(1);
+    expect(bind).toHaveBeenCalledTimes(1);
     expect(validateConfig).toHaveBeenCalledTimes(1);
     const first = result.current;
 
     rerender({ ...fixed });
-    expect(bindV4).toHaveBeenCalledTimes(1);
+    expect(bind).toHaveBeenCalledTimes(1);
     expect(validateConfig).toHaveBeenCalledTimes(1);
     expect(result.current.bound).toBe(first.bound);
     expect(result.current.patches).toBe(first.patches);
 
     rerender({ ...fixed, config: hostConfig() });
     expect(validateConfig).toHaveBeenCalledTimes(2);
-    expect(bindV4).toHaveBeenCalledTimes(2);
+    expect(bind).toHaveBeenCalledTimes(2);
     expect(result.current.bound).not.toBe(first.bound);
   });
 
@@ -182,13 +182,13 @@ describe('useBoundDiagram', () => {
       // the bind patch stays as it was
       expect(result.current.bound).toBe(before);
       expect(result.current.bound.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'normal' });
-      expect(bindV4).toHaveBeenCalledTimes(1);
+      expect(bind).toHaveBeenCalledTimes(1);
       // the last deadline is past: no timer is left, and a render with no tick gives the same patches
       expect(vi.getTimerCount()).toBe(0);
       const shown = result.current.patches;
       rerender();
       expect(result.current.patches).toBe(shown);
-      expect(bindV4).toHaveBeenCalledTimes(1);
+      expect(bind).toHaveBeenCalledTimes(1);
     });
 
     it('applies a deadline that is already past at the mount, with no timer', () => {
@@ -197,7 +197,7 @@ describe('useBoundDiagram', () => {
       const { result } = renderHook(() => useBoundDiagram(inputs));
       expect(result.current.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'stale' });
       expect(vi.getTimerCount()).toBe(0);
-      expect(bindV4).toHaveBeenCalledTimes(1);
+      expect(bind).toHaveBeenCalledTimes(1);
     });
 
     it('takes the deadline of new data and releases the timer of the old data and of the unmount', () => {
@@ -317,7 +317,7 @@ describe('useBoundDiagram', () => {
       expect(result.current.bound.report.filter((e) => e.kind === 'no-series')).toEqual([]);
       expect(problemsOf(result.current, index, partial, false)).toEqual([]);
       expect(problemsOf(result.current, index, partial, true)).toEqual([]);
-      const card = buildCardV4('node-b', result.current.bound, result.current.cardContext);
+      const card = buildCard('node-b', result.current.bound, result.current.cardContext);
       expect(card.rows.find((r) => r.kind === 'value')?.text).toBe('Loading data');
     });
 
@@ -349,7 +349,7 @@ describe('useBoundDiagram', () => {
         '1 cell is down (no data): query B',
       ]);
       expect(result.current.bound.report.filter((e) => e.kind === 'no-series' && e.refId === 'B')).toHaveLength(2);
-      const card = buildCardV4('node-b', result.current.bound, result.current.cardContext);
+      const card = buildCard('node-b', result.current.bound, result.current.cardContext);
       expect(card.rows.find((r) => r.kind === 'value')?.text).toBe('No data');
 
       // When every query was empty on Done (`data.series` is empty), a refresh with `series: []` keeps both settled problems.

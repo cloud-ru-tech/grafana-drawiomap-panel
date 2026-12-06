@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { devices } from '@playwright/test';
 import type { APIRequestContext, Locator } from '@playwright/test';
-import type { ConfigV4 } from '../src/model/v4';
+import type { BindingConfig } from '../src/model/v4';
 import {
   codeBox,
   codeCursor,
@@ -26,7 +26,7 @@ import { expect, saveDashboard, test } from './authoring-fixtures';
  */
 
 /** The authoring config plus a row that no series feeds: the tx series have no `device` label of a router. */
-function withEmptyRow(config: ConfigV4): ConfigV4 {
+function withEmptyRow(config: BindingConfig): BindingConfig {
   config.classes.routers.rows!.push({ kind: 'value', label: 'Uplink', query: 'tx' });
   return config;
 }

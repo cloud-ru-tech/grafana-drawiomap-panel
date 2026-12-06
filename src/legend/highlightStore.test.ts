@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createHighlightStore } from './highlightStore';
+import { createHighlightStore, problemLit } from './highlightStore';
 
 describe('createHighlightStore', () => {
   it('starts empty and returns the same state until a change', () => {
     const store = createHighlightStore();
-    expect(store.get()).toEqual({ legend: null, rows: null, warning: null });
+    expect(store.get()).toEqual({ legend: null, rows: null, problem: null });
     expect(store.get()).toBe(store.get());
   });
 
@@ -19,49 +19,60 @@ describe('createHighlightStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     const marks = { members: ['a', 'b'], hits: ['a'] };
     store.setRows(marks);
-    expect(store.get()).toEqual({ legend: ids, rows: marks, warning: null });
+    expect(store.get()).toEqual({ legend: ids, rows: marks, problem: null });
     store.setRows(marks);
     expect(listener).toHaveBeenCalledTimes(2);
     const cells = ['b'];
-    const token = store.claimWarning('list', cells);
-    expect(store.get()).toEqual({ legend: ids, rows: marks, warning: { owner: 'list', token, cells } });
+    const token = store.claimProblem(cells);
+    expect(store.get()).toEqual({ legend: ids, rows: marks, problem: { token, cells } });
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
-  it('the last claim has the warning light: an older claim neither updates nor clears it', () => {
+  it('the last claim has the problem light: an older claim neither updates nor clears it', () => {
     const store = createHighlightStore();
     const listener = vi.fn();
     store.subscribe(listener);
-    const first = store.claimWarning('list', ['a']);
-    const second = store.claimWarning('list', ['x']);
+    const first = store.claimProblem(['a']);
+    const second = store.claimProblem(['x']);
     expect(second).not.toBe(first);
     // a refresh of the first row and its leave: the second claim keeps the light
-    store.updateWarning(first, ['b']);
-    store.releaseWarning(first);
-    expect(store.get().warning).toEqual({ owner: 'list', token: second, cells: ['x'] });
+    store.updateProblem(first, ['b']);
+    store.releaseProblem(first);
+    expect(store.get().problem).toEqual({ token: second, cells: ['x'] });
     expect(listener).toHaveBeenCalledTimes(2);
     // the cells of the last claim change; the same cells call nothing
-    store.updateWarning(second, ['y']);
-    store.updateWarning(second, ['y']);
-    expect(store.get().warning?.cells).toEqual(['y']);
+    store.updateProblem(second, ['y']);
+    store.updateProblem(second, ['y']);
+    expect(store.get().problem?.cells).toEqual(['y']);
     expect(listener).toHaveBeenCalledTimes(3);
     // the same row claims again: a new token, and the old one is out
-    const again = store.claimWarning('list', ['y']);
-    store.releaseWarning(second);
-    expect(store.get().warning?.token).toBe(again);
-    store.releaseWarning(again);
-    expect(store.get().warning).toBeNull();
+    const again = store.claimProblem(['y']);
+    store.releaseProblem(second);
+    expect(store.get().problem?.token).toBe(again);
+    store.releaseProblem(again);
+    expect(store.get().problem).toBeNull();
+  });
+
+  it('problemLit is true only while the claimed row lights cells', () => {
+    const store = createHighlightStore();
+    expect(problemLit(store.get())).toBe(false);
+    const token = store.claimProblem([]);
+    expect(problemLit(store.get())).toBe(false);
+    store.updateProblem(token, ['a']);
+    expect(problemLit(store.get())).toBe(true);
+    store.releaseProblem(token);
+    expect(problemLit(store.get())).toBe(false);
   });
 
   it('clear sets all to null with one call; a clear of an empty store calls nothing', () => {
     const store = createHighlightStore();
     store.setLegend(['a']);
     store.setRows({ members: ['a'], hits: ['a'] });
-    store.claimWarning('list', ['a']);
+    store.claimProblem(['a']);
     const listener = vi.fn();
     store.subscribe(listener);
     store.clear();
-    expect(store.get()).toEqual({ legend: null, rows: null, warning: null });
+    expect(store.get()).toEqual({ legend: null, rows: null, problem: null });
     expect(listener).toHaveBeenCalledTimes(1);
     store.clear();
     expect(listener).toHaveBeenCalledTimes(1);

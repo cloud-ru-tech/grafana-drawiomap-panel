@@ -78,7 +78,7 @@ interface InputArgs extends ReturnType<typeof useCardState> {
   index: CellIndex;
   /** The patch opens a card. */
   cardable: (p: CellPatch) => boolean;
-  /** The target is a control of the panel (the corner, the band, the legend): a click on it leaves the card alone. */
+  /** The target is a control of the panel (the corner, the problem list, the legend): a click on it leaves the card alone. */
   onControl: (t: EventTarget | null) => boolean;
   panZoom: { takeClick: () => boolean; busy: () => boolean };
   /**

@@ -13,13 +13,13 @@ import {
   type Labels,
   type PanelData,
 } from '@grafana/data';
-import { ChartLayer, chartUsesV4 } from './ChartLayer';
+import { ChartLayer, chartUses } from './ChartLayer';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { readChartAnchor } from '../render/geometry';
 import { bindContextFor } from '../binding/context';
-import { bindV4 } from '../binding/bindV4';
+import { bind } from '../binding/bind';
 import { validateConfig } from '../model/validate';
-import type { CardContextV4 } from '../interact/cardModel';
+import type { CardContext } from '../interact/cardModel';
 
 const { sparkline } = vi.hoisted(() => ({ sparkline: vi.fn((_props: any) => <canvas data-testid="sparkline" />) }));
 vi.mock('@grafana/ui', () => ({
@@ -104,13 +104,13 @@ function stage() {
 function setup(cls: Record<string, unknown>, frames: DataFrame[]) {
   const s = stage();
   const validated = validateConfig({ version: 4, classes: { host: { match: { key: 'job' }, ...cls } } });
-  const bind = (series: DataFrame[]) => {
+  const bindFrames = (series: DataFrame[]) => {
     const data = panelData(series);
-    const bound = bindV4({ index: s.cells, validated, data, ctx: bindCtx });
-    const ctx: CardContextV4 = { theme, replaceVariables: (v) => v, index: s.cells, validated, data };
-    return { bound, ctx, charts: chartUsesV4(bound) };
+    const bound = bind({ index: s.cells, validated, data, ctx: bindCtx });
+    const ctx: CardContext = { theme, replaceVariables: (v) => v, index: s.cells, validated, data };
+    return { bound, ctx, charts: chartUses(bound) };
   };
-  return { ...s, ...bind(frames), rebind: bind };
+  return { ...s, ...bindFrames(frames), rebind: bindFrames };
 }
 type Setup = ReturnType<typeof setup>;
 
@@ -281,8 +281,8 @@ describe('ChartLayer', () => {
       frame('cpu', { job: 'node-rtr-a' }, [1, 2, 3]),
       frame('cpu', { job: 'node-rtr-b' }, [1, 2, 3]),
     ]);
-    const bound = bindV4({ index: cells, validated, data, ctx: bindCtx });
-    const ctx: CardContextV4 = { theme, replaceVariables: (v) => v, index: cells, validated, data };
+    const bound = bind({ index: cells, validated, data, ctx: bindCtx });
+    const ctx: CardContext = { theme, replaceVariables: (v) => v, index: cells, validated, data };
     const Original = MutationObserver;
     let observers = 0;
     let callbacks = 0;
@@ -306,7 +306,7 @@ describe('ChartLayer', () => {
     });
     try {
       const { unmount } = render(
-        <ChartLayer root={root} cells={cells} viewport={host} charts={chartUsesV4(bound)} bound={bound} ctx={ctx} />
+        <ChartLayer root={root} cells={cells} viewport={host} charts={chartUses(bound)} bound={bound} ctx={ctx} />
       );
       expect(host.querySelectorAll('[data-testid="dmap-chart"]')).toHaveLength(2);
       // one for the regions, one on the root attributes that move the plane (a pan, a zoom)

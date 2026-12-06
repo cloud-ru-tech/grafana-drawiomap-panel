@@ -16,10 +16,10 @@ import {
 } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
-import { netL2Pilot } from '../fixtures/pilots-v4';
+import { netL2Pilot } from '../fixtures/pilots';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
-import { bindV4 } from './bindV4';
+import { bind } from './bind';
 import { withValue } from './halfTestKit';
 import { bindContextFor } from './context';
 import type { ReportEntry } from './report';
@@ -89,12 +89,12 @@ function panelData(series: DataFrame[], opts: DataOptions = {}): PanelData {
 
 function run(config: unknown, cells: Cell[], frames: DataFrame[] = [], opts: DataOptions & { xml?: string } = {}) {
   const index = indexOf(cells);
-  return bindV4({ index, xml: opts.xml, validated: validateConfig(config), data: panelData(frames, opts), ctx });
+  return bind({ index, xml: opts.xml, validated: validateConfig(config), data: panelData(frames, opts), ctx });
 }
 
 const entries = <K extends ReportEntry['kind']>(report: ReportEntry[], kind: K) =>
   report.filter((e): e is Extract<ReportEntry, { kind: K }> => e.kind === kind);
-const patch = (r: ReturnType<typeof bindV4>, id: string) => r.patches.get(id)!;
+const patch = (r: ReturnType<typeof bind>, id: string) => r.patches.get(id)!;
 
 const HOST = { match: { key: 'job' }, status: 'up' };
 const hostConfig = (classes: Record<string, unknown> = { host: HOST }, overrides?: Record<string, unknown>) => ({
@@ -103,7 +103,7 @@ const hostConfig = (classes: Record<string, unknown> = { host: HOST }, overrides
   ...(overrides ? { overrides } : {}),
 });
 
-describe('bindV4: the report kinds of spec 4', () => {
+describe('bind: the report kinds of spec 4', () => {
   it('class-no-match: the cells of an abstract class get no data', () => {
     const r = run(
       hostConfig({ base: { status: 'up' }, host: HOST }),
@@ -483,7 +483,7 @@ describe('bindV4: the report kinds of spec 4', () => {
   });
 });
 
-describe('bindV4: the owner chain (spec 4, S3)', () => {
+describe('bind: the owner chain (spec 4, S3)', () => {
   const xmlOf = (cells: string) =>
     `<mxfile><diagram id="p1" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells}` +
     '</root></mxGraphModel></diagram></mxfile>';
@@ -625,7 +625,7 @@ describe('bindV4: the owner chain (spec 4, S3)', () => {
   });
 });
 
-describe('bindV4: the engine', () => {
+describe('bind: the engine', () => {
   it('the cells of an invalid class are unavailable with "Binding is not valid"; other classes bind', () => {
     const r = run(
       hostConfig({ broken: { match: { key: 'job' }, colour: 'red' }, host: HOST }),
@@ -1142,7 +1142,7 @@ describe('bindV4: the engine', () => {
   });
 });
 
-describe('bindV4: the cells of a class and the origin of the match of a cell', () => {
+describe('bind: the cells of a class and the origin of the match of a cell', () => {
   it('cells: the ids per class in the order of the index, also a cell with an invalid override; no cell of an unknown class', () => {
     const r = run(
       hostConfig({ base: { status: 'up' }, host: HOST }, { bad: { bogus: 1 } }),
@@ -1180,7 +1180,7 @@ describe('bindV4: the cells of a class and the origin of the match of a cell', (
   });
 });
 
-describe('bindV4: measured links (S4b)', () => {
+describe('bind: measured links (S4b)', () => {
   it('follows a reconnected target for measurement, identity, end templates and capacity', () => {
     const r = run(
       hostConfig({
@@ -1479,7 +1479,7 @@ describe('bindV4: measured links (S4b)', () => {
   });
 });
 
-describe('bindV4: capacity from the end (S5, I14, I25)', () => {
+describe('bind: capacity from the end (S5, I14, I25)', () => {
   const xml =
     '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>' +
     '<mxCell id="a" parent="1"/><mxCell id="pa" parent="a"/>' +
@@ -1593,7 +1593,7 @@ describe('bindV4: capacity from the end (S5, I14, I25)', () => {
   });
 });
 
-describe('bindV4: the placeholder data of scenes before the first query result', () => {
+describe('bind: the placeholder data of scenes before the first query result', () => {
   const config = hostConfig({
     host: { ...HOST, missing: 'down' },
     lan: { match: { key: 'name' }, up: 'tx', down: 'rx' },
@@ -1609,7 +1609,7 @@ describe('bindV4: the placeholder data of scenes before the first query result',
 
   it('reads as loading, never down, for a panel that Draw before data opened, until its first result', () => {
     const key = openedPanelKey();
-    const pre = bindV4({ index, validated, data: beforeFirstResult(key, placeholder()), ctx });
+    const pre = bind({ index, validated, data: beforeFirstResult(key, placeholder()), ctx });
     expect(patch(pre, 'a').status).toMatchObject({ state: 'missing', reason: 'Loading data' });
     expect(patch(pre, 'l').link?.a2b).toMatchObject({ status: 'nodata', label: 'no data' });
     expect(patch(pre, 'l').link?.b2a).toMatchObject({ status: 'nodata', label: 'no data' });
@@ -1623,7 +1623,7 @@ describe('bindV4: the placeholder data of scenes before the first query result',
 
     // the first result (a real Done has a request) ends the wait: missing: down reports down
     const realDone = panelData([], { refs: ['up', 'tx', 'rx'] });
-    const done = bindV4({ index, validated, data: beforeFirstResult(key, realDone), ctx });
+    const done = bind({ index, validated, data: beforeFirstResult(key, realDone), ctx });
     expect(patch(done, 'a').status).toMatchObject({ state: 'down', reason: 'No data' });
     expect(entries(done.report, 'no-series')).toHaveLength(3);
     // after it, the placeholder (for example: all queries removed) is no data again
@@ -1635,7 +1635,7 @@ describe('bindV4: the placeholder data of scenes before the first query result',
     const data = placeholder();
     expect(beforeFirstResult(() => {}, data)).toBe(data);
     expect(beforeFirstResult(undefined, data)).toBe(data);
-    const r = bindV4({ index, validated, data, ctx });
+    const r = bind({ index, validated, data, ctx });
     expect(patch(r, 'a').status).toMatchObject({ state: 'down', reason: 'No data' });
     expect(entries(r.report, 'query-unavailable')).toEqual([]);
   });

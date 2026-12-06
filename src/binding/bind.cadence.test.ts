@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { validateConfig } from '../model/validate';
 import type { CellEntry } from '../types';
-import { bindV4 } from './bindV4';
+import { bind } from './bind';
 import { bindContextFor } from './context';
 import * as seriesIndex from '../query/seriesIndex';
 import * as timing from '../query/timing';
@@ -37,7 +37,7 @@ function binderWithoutRequest(frames: DataFrame[]) {
     version: 4,
     classes: { host: { match: { key: 'job' }, status: 'up', freshness: '1x' } },
   });
-  return () => bindV4({ index, validated, data, ctx });
+  return () => bind({ index, validated, data, ctx });
 }
 
 afterEach(() => {

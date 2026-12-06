@@ -14,14 +14,14 @@ import {
   type PanelData,
   type TimeRange,
 } from '@grafana/data';
-import { ChartLayer, chartUsesV4 } from './ChartLayer';
+import { ChartLayer, chartUses } from './ChartLayer';
 import { LINE_HEIGHT } from './StaleHint';
 import { tooltipRows } from './hoverSample';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { bindContextFor } from '../binding/context';
-import { bindV4 } from '../binding/bindV4';
+import { bind } from '../binding/bind';
 import { validateConfig } from '../model/validate';
-import { chartRowV4, type CardContextV4, type HistoryRowV4 } from '../interact/cardModel';
+import { chartRow, type CardContext, type HistoryRow } from '../interact/cardModel';
 
 const { sparkline, barBox } = vi.hoisted(() => ({
   sparkline: vi.fn((_props: any) => <canvas data-testid="sparkline" />),
@@ -138,15 +138,15 @@ function setup(
   const validated = validateConfig({ version: 4, classes: { host: { match: { key: 'job' }, ...cls } } });
   const refIds = opts.refIds ?? [...new Set(frames.map((f) => f.refId!))];
   const data = panelData(frames, refIds, opts.state);
-  const bound = bindV4({ index: s.cells, validated, data, ctx: bindCtx });
-  const ctx: CardContextV4 = { theme, replaceVariables: (v) => v, index: s.cells, validated, data };
-  return { ...s, bound, ctx, charts: chartUsesV4(bound) };
+  const bound = bind({ index: s.cells, validated, data, ctx: bindCtx });
+  const ctx: CardContext = { theme, replaceVariables: (v) => v, index: s.cells, validated, data };
+  return { ...s, bound, ctx, charts: chartUses(bound) };
 }
 
 const cpuFrames = (n: number) =>
   Array.from({ length: n }, (_, i) => frame('cpu', { job: 'ap-1', core: `c${i}` }, [i, i + 1, i + 2]));
 
-describe('chartUsesV4', () => {
+describe('chartUses', () => {
   it('lists the chart of each bound cell with its YAML path', () => {
     const s = setup({ chart: { kind: 'history', query: 'cpu' } }, cpuFrames(1));
     expect(s.charts).toEqual([{ cellId: 'cpu', chart: { kind: 'history', query: 'cpu' }, path: 'classes.host.chart' }]);
@@ -385,7 +385,7 @@ describe('the hover sample of a chart region', () => {
     const frames = [...cpuFrames(8), frame('cpu', { job: 'ap-1', core: 'c8' }, [7, 8, 9])];
     frames[1] = frame('cpu', { job: 'ap-1', core: 'c1' }, [null, null, null]);
     const s = setup({ chart: { kind: 'history', query: 'cpu' } }, frames);
-    const row = chartRowV4(s.charts[0], s.bound, s.ctx) as HistoryRowV4;
+    const row = chartRow(s.charts[0], s.bound, s.ctx) as HistoryRow;
     const tip = tooltipRows(
       row.lines.map((l) => ({ ...l, format: row.format })),
       61_000,
@@ -429,7 +429,7 @@ describe('review regressions', () => {
       frame('tx', { job: 'ap-1' }, [1, 1], { unit: 'Mbits' }),
       frame('rx', { job: 'ap-1' }, [1000, 1000], { unit: 'Kbits' }),
     ]);
-    const row = chartRowV4(s.charts[0], s.bound, s.ctx)!;
+    const row = chartRow(s.charts[0], s.bound, s.ctx)!;
     expect(row.directions!.map((d) => d.history.state === 'ready' && d.history.values)).toEqual([
       [1, 1],
       [1, 1],
@@ -474,12 +474,12 @@ describe('review regressions', () => {
     const s = setup({ chart: { kind: 'history', query: 'cpu' } }, [
       frame('cpu', { job: 'ap-1' }, [1, 2], { displayName: 'CPU usage' }),
     ]);
-    expect((chartRowV4(s.charts[0], s.bound, s.ctx) as HistoryRowV4).lines[0].label).toBe('CPU usage');
+    expect((chartRow(s.charts[0], s.bound, s.ctx) as HistoryRow).lines[0].label).toBe('CPU usage');
   });
 
   it('uses eight distinct palette hue slots', () => {
     const s = setup({ chart: { kind: 'history', query: 'cpu' } }, cpuFrames(9));
-    const row = chartRowV4(s.charts[0], s.bound, s.ctx) as HistoryRowV4;
+    const row = chartRow(s.charts[0], s.bound, s.ctx) as HistoryRow;
     expect(row.lines.map((l) => l.color)).toEqual(Array.from({ length: 8 }, (_, i) => palette(i)));
   });
 });

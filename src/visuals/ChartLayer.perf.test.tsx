@@ -11,14 +11,14 @@ import {
   type DataQueryRequest,
   type PanelData,
 } from '@grafana/data';
-import { ChartLayer, chartUsesV4 } from './ChartLayer';
+import { ChartLayer, chartUses } from './ChartLayer';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { bindContextFor } from '../binding/context';
-import { bindV4 } from '../binding/bindV4';
+import { bind } from '../binding/bind';
 import { validateConfig } from '../model/validate';
 import { FOCUS_ACTIVE } from '../render/linkFocus';
 import { LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';
-import type { CardContextV4 } from '../interact/cardModel';
+import type { CardContext } from '../interact/cardModel';
 
 vi.mock('@grafana/ui', () => ({
   useTheme2: () => createTheme(),
@@ -138,10 +138,10 @@ function mapStage() {
     targets: [{ refId: 'cpu' }],
   };
   const data: PanelData = { state: LoadingState.Done, series, timeRange, request };
-  const bound = bindV4({ index: cells, validated, data, ctx: bindCtx });
-  const ctx: CardContextV4 = { theme, replaceVariables: (v) => v, index: cells, validated, data };
+  const bound = bind({ index: cells, validated, data, ctx: bindCtx });
+  const ctx: CardContext = { theme, replaceVariables: (v) => v, index: cells, validated, data };
   const view = render(
-    <ChartLayer root={root} cells={cells} viewport={host} charts={chartUsesV4(bound)} bound={bound} ctx={ctx} />
+    <ChartLayer root={root} cells={cells} viewport={host} charts={chartUses(bound)} bound={bound} ctx={ctx} />
   );
   const plane = () => host.querySelector<HTMLElement>('[data-dmap-chart-layer] > div')!;
   return { host, root, cells, reads, view, plane };

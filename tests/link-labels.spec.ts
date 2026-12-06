@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import type { DashboardPage } from '@grafana/plugin-e2e';
 import { devices, type Locator, type Page } from '@playwright/test';
-import type { ConfigV4, LinkLabelMode } from '../src/model/v4';
-import { demoConfigV4, handDrawnConfigV4 } from '../src/fixtures/demo-config';
+import type { BindingConfig, LinkLabelMode } from '../src/model/v4';
+import { demoConfig, handDrawnConfig } from '../src/fixtures/demo-config';
 import { pointOnHalf, touch } from './authoring-controls';
 import { refreshAndSettle } from './authoring-controls';
 import { expect, test, promTarget, withDemoBindings, type DiagramPanel, type PanelTarget } from './authoring-fixtures';
@@ -28,13 +28,13 @@ const demoTargets = (datasource: { uid: string; type: string }) =>
   demoPanel.targets.map((target) => promTarget(target.refId, String(target.expr), { ...target, datasource }));
 const fieldConfig = demoPanel.fieldConfig;
 
-function labelledConfig(base: ConfigV4, className: string, mode: LinkLabelMode): ConfigV4 {
+function labelledConfig(base: BindingConfig, className: string, mode: LinkLabelMode): BindingConfig {
   const config = structuredClone(base);
   config.classes[className].linkLabel = mode;
   return config;
 }
-const demoL3Config = (mode: LinkLabelMode) => labelledConfig(demoConfigV4, 'wan', mode);
-const handDrawnConfig = (mode: LinkLabelMode) => labelledConfig(handDrawnConfigV4, 'hand-links', mode);
+const demoL3Config = (mode: LinkLabelMode) => labelledConfig(demoConfig, 'wan', mode);
+const handDrawnLabels = (mode: LinkLabelMode) => labelledConfig(handDrawnConfig, 'hand-links', mode);
 
 const labelsOf = (panel: Locator) => panel.locator('text.dmap-link-label');
 const label = (panel: Locator, cell: string, half: 'a2b' | 'b2a') =>
@@ -102,7 +102,7 @@ async function sideOf(panel: Locator, cell: string, half: 'a2b' | 'b2a') {
 /** The fixtures a labelled dashboard needs, by shape, so that a test passes its own destructured fixtures. */
 interface LabelFixtures {
   createDiagram: (
-    config: ConfigV4,
+    config: BindingConfig,
     settings: {
       panels: DiagramPanel[];
       targets: PanelTarget[];
@@ -145,7 +145,7 @@ async function openLabelled(
   const uid = await createDiagram(demoL3Config(mode), {
     panels: [
       { config: demoL3Config(mode), svg: settings.svg ?? demoSvg, title: 'labels L3' },
-      { config: handDrawnConfig(mode), svg: handSvg, title: 'labels hand-drawn' },
+      { config: handDrawnLabels(mode), svg: handSvg, title: 'labels hand-drawn' },
     ],
     targets: demoTargets(datasource),
     fieldConfig,
@@ -412,8 +412,8 @@ test('a half that the text of its link blocks moves beside it; the other half st
     .replace('M 120 30 L 220 30 L 220 60 L 320 60', 'M 140 110 L 260 110')
     .replace('translate(220.5,50)', 'translate(230,114)');
   expect(textSvg).not.toBe(handSvg);
-  const uid = await createDiagram(handDrawnConfig('percent'), {
-    panels: [{ config: handDrawnConfig('percent'), svg: textSvg, title: 'labels text' }],
+  const uid = await createDiagram(handDrawnLabels('percent'), {
+    panels: [{ config: handDrawnLabels('percent'), svg: textSvg, title: 'labels text' }],
     targets: demoTargets(datasource),
     fieldConfig,
     height: 12,
@@ -451,7 +451,7 @@ test('a link too short for a spot beside its stroke keeps both labels beside the
   // edge-ab of the hand-drawn diagram as a straight link of 36 units in the empty middle of the sheet
   const shortSvg = handSvg.replace('M 120 30 L 220 30 L 220 60 L 320 60', 'M 200 110 L 236 110');
   expect(shortSvg).not.toBe(handSvg);
-  const config = handDrawnConfig('percent');
+  const config = handDrawnLabels('percent');
   config.classes['hand-links'].arrow = 'triangle';
   const uid = await createDiagram(config, {
     panels: [{ config, svg: shortSvg, title: 'labels short' }],

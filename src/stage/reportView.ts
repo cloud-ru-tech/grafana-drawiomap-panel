@@ -1,5 +1,5 @@
 import type { ReportEntry } from '../binding/report';
-import type { ConfigV4 } from '../model/v4';
+import type { BindingConfig } from '../model/v4';
 import { parsePath, yamlPath } from '../model/yamlPath';
 
 /** The YAML place of a report entry (a path or a line) and its cells (spec 4). */
@@ -80,7 +80,7 @@ export interface ReportGroup {
 }
 
 /** Omit the displayed class on its own uses. Keep the source class on inherited uses and the full YAML target. */
-export function reportUse(path: string, displayedClass: string | undefined, config?: ConfigV4 | null): string {
+export function reportUse(path: string, displayedClass: string | undefined, config?: BindingConfig | null): string {
   const parts = parsePath(path);
   const [root, name, field, index] = parts;
   if (root !== 'classes' || typeof name !== 'string') {
@@ -123,7 +123,7 @@ export function reportUse(path: string, displayedClass: string | undefined, conf
  * Information about unmeasured links comes last. Other rows keep their source order.
  * Uses keep their source paths and source order.
  */
-export function groupReport(entries: readonly ReportEntry[], config?: ConfigV4 | null): ReportGroup[] {
+export function groupReport(entries: readonly ReportEntry[], config?: BindingConfig | null): ReportGroup[] {
   const groups = new Map<string, ReportGroup>();
   for (const entry of entries) {
     const target = entryTarget(entry);

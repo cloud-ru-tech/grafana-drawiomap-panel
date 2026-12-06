@@ -56,11 +56,15 @@ describe('staleCheck', () => {
     const samples = Array.from({ length: 6 }, () => series([95_000, 100_000]));
     samples[5] = series([80_000, 100_000], [1, null]);
     expect(
-      staleCheck(samples, { range: queryRange(range(), request().startTime), freshnessMs: 10_000, instant: false })
+      staleCheck(samples, {
+        range: () => queryRange(range(), request().startTime),
+        freshnessMs: 10_000,
+        instant: false,
+      })
     ).toEqual({ stale: false, deadline: 90_000, oldest: 80_000, relative: true, lag: 0 });
     expect(
       staleCheck(samples, {
-        range: queryRange(range(100_000, dateTime(100_000))),
+        range: () => queryRange(range(100_000, dateTime(100_000))),
         freshnessMs: 10_000,
         instant: false,
       })
@@ -68,7 +72,7 @@ describe('staleCheck', () => {
   });
 
   it('uses strict age comparison at the end of an absolute range', () => {
-    const ctx = { range: queryRange(range(100_000, '100000')), freshnessMs: 10_000, instant: false };
+    const ctx = { range: () => queryRange(range(100_000, '100000')), freshnessMs: 10_000, instant: false };
     expect(staleCheck([series([90_000])], ctx)).toEqual({ stale: false, oldest: 90_000, relative: false });
     expect(staleCheck([series([89_999])], ctx)).toEqual({ stale: true, oldest: 89_999, relative: false });
   });
@@ -76,14 +80,14 @@ describe('staleCheck', () => {
   it('adds the relative range lag to the deadline and clamps a future range end to zero lag', () => {
     expect(
       staleCheck([series([95_000])], {
-        range: queryRange(range(100_000, 'now-1h'), 3_700_000),
+        range: () => queryRange(range(100_000, 'now-1h'), 3_700_000),
         freshnessMs: 10_000,
         instant: false,
       })
     ).toEqual({ stale: false, deadline: 3_705_000, oldest: 95_000, relative: true, lag: 3_600_000 });
     expect(
       staleCheck([series([95_000])], {
-        range: queryRange(range(200_000, 'now/d'), request().startTime),
+        range: () => queryRange(range(200_000, 'now/d'), request().startTime),
         freshnessMs: 10_000,
         instant: false,
       })
@@ -93,7 +97,7 @@ describe('staleCheck', () => {
   it('uses zero lag when there is no request', () => {
     expect(
       staleCheck([series([95_000])], {
-        range: queryRange(range()),
+        range: () => queryRange(range()),
         freshnessMs: 10_000,
         instant: false,
       })
@@ -105,7 +109,7 @@ describe('staleCheck', () => {
     const req = { ...request(), targets: [target] };
     expect(
       staleCheck([series([], [1])], {
-        range: queryRange(range(), req.startTime),
+        range: () => queryRange(range(), req.startTime),
         freshnessMs: 10_000,
         instant: target.instant && !('range' in target && target.range),
       })
@@ -116,7 +120,7 @@ describe('staleCheck', () => {
     const target = { refId: 'status', instant: true, range: true };
     expect(
       staleCheck([series([95_000])], {
-        range: queryRange(range(), request().startTime),
+        range: () => queryRange(range(), request().startTime),
         freshnessMs: 10_000,
         instant: target.instant && !target.range,
       })
@@ -124,7 +128,7 @@ describe('staleCheck', () => {
   });
 
   it('reports a missing last sample timestamp, so the caller can show missing', () => {
-    const ctx = { range: queryRange(range()), freshnessMs: 10_000, instant: false };
+    const ctx = { range: () => queryRange(range()), freshnessMs: 10_000, instant: false };
     expect(staleCheck([series([], [1])], ctx)).toEqual({ stale: false, reason: 'Sample timestamp is missing' });
     expect(staleCheck([series([NaN], [1])], ctx)).toEqual({ stale: false, reason: 'Sample timestamp is missing' });
   });
@@ -133,7 +137,7 @@ describe('staleCheck', () => {
     const samples = [series([1])];
     expect(
       staleCheck(samples, {
-        range: queryRange(range()),
+        range: () => queryRange(range()),
         freshnessMs: freshnessMs('3x', cadenceOf('status', undefined, samples)),
         instant: false,
       })
@@ -141,9 +145,18 @@ describe('staleCheck', () => {
   });
 
   it('leaves empty and all-null uses to the no-data status check', () => {
-    const ctx = { range: queryRange(range()), freshnessMs: 10_000, instant: false };
+    const ctx = { range: () => queryRange(range()), freshnessMs: 10_000, instant: false };
     expect(staleCheck([], ctx)).toEqual({ stale: false });
     expect(staleCheck([series([1], [null])], ctx)).toEqual({ stale: false });
+  });
+
+  it('does not read the range for an instant query, no limit or no sample', () => {
+    const range = () => {
+      throw new Error('no time range');
+    };
+    expect(staleCheck([series([95_000])], { range, freshnessMs: 10_000, instant: true })).toEqual({ stale: false });
+    expect(staleCheck([series([95_000])], { range, instant: false })).toEqual({ stale: false });
+    expect(staleCheck([], { range, freshnessMs: 10_000, instant: false })).toEqual({ stale: false });
   });
 });
 
@@ -152,7 +165,7 @@ describe('atClock', () => {
   const stale: Status = { state: 'stale', text: 'Up', refId: 'status', reason: 'Sample is stale', kind: 'stale' };
   /** One status cell as the bind gives it: the status at the range end, and the deadline of a relative range. */
   const bound = (timeRange: TimeRange, samples = [series([1000])]): PatchMap => {
-    const check = staleCheck(samples, { range: queryRange(timeRange), freshnessMs: 1000, instant: false });
+    const check = staleCheck(samples, { range: () => queryRange(timeRange), freshnessMs: 1000, instant: false });
     const status: Status = check.reason
       ? { state: 'missing', text: '–', refId: 'status', reason: check.reason }
       : check.stale

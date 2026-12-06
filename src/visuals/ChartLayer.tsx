@@ -16,11 +16,11 @@ import {
 } from '../render/geometry';
 import { parseViewBox, type ViewBox } from '../render/zoom';
 import type { CellEntry, CellIndex } from '../types';
-import type { BindResultV4 } from '../binding/bindV4';
+import type { BindResult } from '../binding/bind';
 import type { UsePath } from '../binding/report';
 import { isPast } from '../binding/status';
-import { chartRowV4, staleDeadline, type CardContextV4, type CardRowV4 } from '../interact/cardModel';
-import type { ChartV4 } from '../model/v4';
+import { chartRow, staleDeadline, type CardContext, type CardRow } from '../interact/cardModel';
+import type { ChartConfig } from '../model/v4';
 import { ChartHover } from './ChartHover';
 import { lineHistory, SparklineView } from './SparklineView';
 import { BarGaugeView } from './BarGaugeView';
@@ -41,27 +41,27 @@ interface StageProps {
   interactive?: boolean;
 }
 
-/** One chart region of a v4 cell (spec 3.9): the `chart` of its effective class and the YAML path of the chart. */
+/** One chart region of a cell (spec 3.9): the `chart` of its effective class and the YAML path of the chart. */
 export interface ChartUse {
   cellId: string;
-  chart: ChartV4;
+  chart: ChartConfig;
   /** `classes.<class>.chart` or `overrides.<id>.chart`; an `updown` chart reads the uses `<path>.a2b` and `.b2a` */
   path: UsePath;
 }
 
 /**
- * The v4 input: the chart uses of the bind (spec 3.2 step 4 and 11). A region reads the series of its uses from the
+ * The input: the chart uses of the bind (spec 3.2 step 4 and 11). A region reads the series of its uses from the
  * bind and builds with the rules of a card row; it runs no query of its own.
  */
 export interface ChartLayerProps extends StageProps {
   charts: ChartUse[];
-  bound: BindResultV4;
+  bound: BindResult;
   /** the theme, the panel data and the classes of the bind */
-  ctx: CardContextV4;
+  ctx: CardContext;
 }
 
 /** The chart regions of the bind: one for each cell whose effective class has a `chart` (spec 3.9). */
-export function chartUsesV4(bound: BindResultV4): ChartUse[] {
+export function chartUses(bound: BindResult): ChartUse[] {
   const charts: ChartUse[] = [];
   for (const [cellId, uses] of bound.uses) {
     // an `updown` chart has two uses, `<path>.a2b` and `<path>.b2a`: the first gives the chart
@@ -699,7 +699,7 @@ function regionStyle(theme: GrafanaTheme2, width: number, height: number, clear:
   };
 }
 
-/** The body of a v4 region: the chart of its kind, or why it has no data (spec 3.6). */
+/** The body of a region: the chart of its kind, or why it has no data (spec 3.6). */
 function ChartBody({
   row,
   width,
@@ -709,7 +709,7 @@ function ChartBody({
   timeZone,
 }: {
   timeZone?: string;
-  row: CardRowV4;
+  row: CardRow;
   width: number;
   height: number;
   timeRange: TimeRange;
@@ -818,8 +818,8 @@ function ChartBody({
   );
 }
 
-/** A v4 chart region: the `chart` of the class of the cell, in the box of the cell (spec 3.9). */
-function RegionV4({
+/** A chart region: the `chart` of the class of the cell, in the box of the cell (spec 3.9). */
+function ChartRegion({
   use,
   watch,
   plane,
@@ -829,7 +829,7 @@ function RegionV4({
   const theme = useTheme2();
   const { portal, geometry } = useRegion(props, plane, watch, cells.get(use.cellId), 'data-dmap-chart', use.cellId);
   // the chart builds on each bind (spec 3.2 step 11)
-  const row = useMemo(() => chartRowV4(use, bound, ctx), [use, bound, ctx]);
+  const row = useMemo(() => chartRow(use, bound, ctx), [use, bound, ctx]);
   const deadline = row ? staleDeadline(row) : undefined;
   const now = useClock(deadline === undefined ? NO_DEADLINES : [deadline]);
   if (!row) {
@@ -879,7 +879,7 @@ export const ChartLayer = React.memo(function ChartLayer(props: ChartLayerProps)
   return (
     <>
       {props.charts.map((use) => (
-        <RegionV4 key={use.cellId} {...props} use={use} watch={watch} plane={plane} />
+        <ChartRegion key={use.cellId} {...props} use={use} watch={watch} plane={plane} />
       ))}
     </>
   );
