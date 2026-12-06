@@ -16,11 +16,9 @@ import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bind, type BindResult } from '../binding/bind';
 import { atClock } from '../binding/freshness';
 import { buildCard } from '../interact/cardModel';
-import { REPORT_KINDS, type ReportEntry } from '../binding/report';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex } from '../types';
-import { buildProblems } from '../problems/problems';
-import { reportEntrySummary } from '../problems/reportView';
+import { buildProblems } from '../problems/setupProblems';
 import { useBoundDiagram, type BoundDiagramInputs } from './useBoundDiagram';
 
 vi.mock('../binding/bind', async (importOriginal) => {
@@ -526,87 +524,5 @@ describe('useBoundDiagram', () => {
       });
       expect(problemsOf(result.current, index, readdedLoading, false)).toEqual([]);
     });
-  });
-});
-
-describe('reportEntrySummary', () => {
-  const samples: Record<ReportEntry['kind'], ReportEntry> = {
-    'unmeasured-link': { kind: 'unmeasured-link', cls: 'link', attrs: ['key', 'port'], cellIds: ['l'] },
-    'end-ambiguous': { kind: 'end-ambiguous', cls: 'link', cellIds: ['l'] },
-    schema: { kind: 'schema', path: 'classes.host', message: 'Unknown key' },
-    yaml: { kind: 'yaml', line: 3, message: 'Bad indent' },
-    'class-no-match': { kind: 'class-no-match', cls: 'base', cellIds: ['node-rtr-a'] },
-    'class-cycle': { kind: 'class-cycle', cls: 'host' },
-    'class-unknown-parent': { kind: 'class-unknown-parent', cls: 'host' },
-    'class-invalid-parent': { kind: 'class-invalid-parent', cls: 'host' },
-    'unknown-ref': { kind: 'unknown-ref', cls: 'host', path: 'classes.host.status', refId: 'up' },
-    'unknown-class': { kind: 'unknown-class', cellIds: ['node-rtr-a'], bind: 'nope' },
-    'unknown-override': { kind: 'unknown-override', cellId: 'node-rtr-a' },
-    'missing-attr': {
-      kind: 'missing-attr',
-      cls: 'host',
-      path: 'classes.host.match',
-      attr: 'job',
-      cellIds: ['node-rtr-a'],
-    },
-    'matcher-error': {
-      kind: 'matcher-error',
-      cls: 'host',
-      path: 'classes.host.match',
-      text: '/(/',
-      message: 'Bad pattern',
-      cellIds: ['node-rtr-a'],
-    },
-    'template-unresolved': {
-      kind: 'template-unresolved',
-      cls: 'host',
-      path: 'classes.host.url',
-      cellIds: ['node-rtr-a'],
-    },
-    'query-unavailable': { kind: 'query-unavailable', refId: 'up', state: 'error', message: 'Timeout' },
-    'no-series': { kind: 'no-series', cls: 'host', use: 'status', cellIds: ['node-rtr-a'] },
-    'many-series': { kind: 'many-series', cls: 'host', use: 'status', cells: [{ id: 'node-rtr-a', count: 2 }] },
-    'orphan-series': { kind: 'orphan-series', refId: 'up', labels: [{ job: 'wan1' }], more: 0 },
-    'many-fields': { kind: 'many-fields', refId: 'up', message: 'Two value fields' },
-    'invalid-series': { kind: 'invalid-series', refId: 'up', message: 'No time field' },
-    'duplicate-series': { kind: 'duplicate-series', refId: 'up', labels: { job: 'wan1' } },
-    'unit-mismatch': {
-      kind: 'unit-mismatch',
-      cls: 'link',
-      use: 'status',
-      units: ['bps', 's'],
-      cellIds: ['node-rtr-a'],
-    },
-    'capacity-fallback': { kind: 'capacity-fallback', cls: 'link', reason: 'No unit', cellIds: ['node-rtr-a'] },
-    'bad-cap': { kind: 'bad-cap', attr: 'cap', value: 'fast', cellIds: ['node-rtr-a'] },
-    'cap-conflict': { kind: 'cap-conflict', cap: '1G', capacity: '2G', cellIds: ['node-rtr-a'] },
-    'no-edge-ends': { kind: 'no-edge-ends', reason: 'compressed page', cellIds: ['node-rtr-a'] },
-    'unused-field': { kind: 'unused-field', cls: 'host', field: 'up', cellIds: ['node-rtr-a'] },
-    'class-no-cells': { kind: 'class-no-cells', cls: 'host' },
-  };
-
-  it.each(REPORT_KINDS)('gives one non-empty line for the kind %s', (kind) => {
-    const line = reportEntrySummary(samples[kind]);
-    expect(line.trim()).not.toBe('');
-    expect(line).not.toContain('\n');
-  });
-
-  it('names the attribute that does not parse in bad-cap', () => {
-    expect(reportEntrySummary({ kind: 'bad-cap', attr: 'capacity', value: 'abc', cellIds: ['l'] })).toBe(
-      'Link speed capacity="abc" is not valid (1 cell)'
-    );
-    expect(reportEntrySummary({ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l'] })).toBe(
-      'Link speed cap="abc" is not valid (1 cell)'
-    );
-  });
-
-  it('words cap-conflict with singular/plural count', () => {
-    expect(reportEntrySummary({ kind: 'cap-conflict', cap: '1G', capacity: '2G', cellIds: ['l'] })).toBe(
-      '1 cell has two different link speeds'
-    );
-  });
-
-  it('has a sample for each report kind', () => {
-    expect(Object.keys(samples).sort()).toEqual([...REPORT_KINDS].sort());
   });
 });

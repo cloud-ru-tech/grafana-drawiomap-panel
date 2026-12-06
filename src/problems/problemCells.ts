@@ -1,7 +1,6 @@
 import type { Use } from '../binding/uses';
 import type { CellIndex } from '../types';
 import type { QueryFailure } from './queryFailures';
-import { entryTarget, type ReportGroup } from './reportView';
 
 /** The key of a failed query group: its datasource and its cause (not the count of its queries). */
 export const failureKey = (failure: QueryFailure): string =>
@@ -19,29 +18,6 @@ export function cellsOfRefIds(cells: CellUses, refIds: ReadonlySet<string>): str
     }
   }
   return out;
-}
-
-/**
- * The cells of a group of report entries: the cells of each entry, and for an unknown query (`unknown-ref`, which
- * has no cells of its own) the cells that bind that refId.
- */
-export function groupCells(group: ReportGroup, cells: CellUses): string[] {
-  const refIds = new Set<string>();
-  const out = new Set<string>();
-  for (const entry of group.entries) {
-    if (entry.kind === 'unknown-ref') {
-      refIds.add(entry.refId);
-    }
-    for (const id of entryTarget(entry).cells) {
-      out.add(id);
-    }
-  }
-  if (refIds.size) {
-    for (const id of cellsOfRefIds(cells, refIds)) {
-      out.add(id);
-    }
-  }
-  return [...out];
 }
 
 /** The cells of a failed query group: the cells that bind one of its queries. */

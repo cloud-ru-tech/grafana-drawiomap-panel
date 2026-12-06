@@ -1,25 +1,16 @@
-import { formatLabels } from './formatLabels';
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { Tab, TabsBar, useStyles2 } from '@grafana/ui';
 import type { ReportEntry, UsePath } from '../../binding/report';
 import type { BindingConfig } from '../../model/v4';
-import { yamlPath } from '../../model/yamlPath';
-import {
-  classOfPath,
-  entryTarget,
-  groupReport,
-  reportGroupLine,
-  reportUse,
-  type ReportGroup,
-  type ReportPick,
-} from '../../problems/reportView';
+import { ProblemDetailParts } from '../../components/ProblemDetails';
+import { CATALOGUE, classOfPath, classPath, entryTarget, reportUse } from '../../problems/catalogue';
+import { describeGroup, groupReport, type ReportGroup, type ReportPick } from '../../problems/reportView';
 import type { reportCounts, SeriesCounts } from '../split/reportCounts';
 
-export { classOfPath, entryTarget, type EntryTarget, type ReportPick } from '../../problems/reportView';
-
-const classPath = (cls: string, ...rest: string[]) => yamlPath(['classes', cls, ...rest]);
+export { classOfPath, entryTarget, type EntryTarget } from '../../problems/catalogue';
+export type { ReportPick } from '../../problems/reportView';
 
 /**
  * A request to open the tab of a group: a class name, or null for the entries without a class. Each new object opens
@@ -74,8 +65,8 @@ function groupsOf({ entries, counts, config }: Pick<MatchReportProps, 'entries' 
   return other ? [...groups.values(), other] : [...groups.values()];
 }
 
-/** The information entry of spec I10: a tab with only these opens after a tab with a warning. */
-const isInformation = (row: ReportGroup) => row.entries[0].kind === 'unmeasured-link';
+/** An information entry (spec I10): a tab with only these opens after a tab with a warning. */
+const isInformation = (row: ReportGroup) => CATALOGUE[row.entries[0].kind].severity === 'info';
 
 /** The key of the tab of a group: the class name, or null for the entries without a class. */
 const keyOf = (group: Group) => group.cls ?? null;
@@ -252,33 +243,7 @@ function GroupBody({
       {group.entries.length ? (
         <ul className={styles.entries}>
           {group.entries.map((row, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                className={styles.link}
-                onClick={() => onPick({ kind: 'entry', ...entryTarget(row.entries[0]) })}
-              >
-                {reportGroupLine(row)}
-                <EntryDetails entry={row.entries[0]} />
-              </button>
-              {row.uses.length ? (
-                <div className={styles.uses}>
-                  Used by{' '}
-                  {row.uses.map((use, j) => (
-                    <React.Fragment key={use.target.path}>
-                      {j ? ', ' : null}
-                      <button
-                        type="button"
-                        className={styles.link}
-                        onClick={() => onPick({ kind: 'entry', ...use.target })}
-                      >
-                        {use.label}
-                      </button>
-                    </React.Fragment>
-                  ))}
-                </div>
-              ) : null}
-            </li>
+            <EntryRow key={i} row={row} config={config} onPick={onPick} />
           ))}
         </ul>
       ) : null}
@@ -286,85 +251,47 @@ function GroupBody({
   );
 }
 
-/** The diagnostic details that the compact panel notice omits (spec 4). */
-function EntryDetails({ entry }: { entry: ReportEntry }) {
+/** One grouped entry: its short line (a click moves to its YAML place), its details, and its uses. */
+function EntryRow({
+  row,
+  config,
+  onPick,
+}: {
+  row: ReportGroup;
+  config?: BindingConfig | null;
+  onPick: (pick: ReportPick) => void;
+}) {
   const styles = useStyles2(getStyles);
-  switch (entry.kind) {
-    case 'yaml':
-    case 'schema':
-    case 'invalid-series':
-    case 'many-fields':
-      return (
-        <span className={styles.details}>
-          <span>{entry.message}</span>
-        </span>
-      );
-    case 'matcher-error':
-      return (
-        <span className={styles.details}>
-          <span>{`${entry.text}: ${entry.message}`}</span>
-        </span>
-      );
-    case 'duplicate-series':
-      return (
-        <span className={styles.details}>
-          <span>{formatLabels(entry.labels)}</span>
-        </span>
-      );
-    case 'unit-mismatch':
-      return (
-        <span className={styles.details}>
-          <span>{`Units: ${entry.units.join(', ')}`}</span>
-        </span>
-      );
-    case 'capacity-fallback':
-    case 'no-edge-ends':
-      return (
-        <span className={styles.details}>
-          <span>{entry.reason}</span>
-        </span>
-      );
-    case 'end-ambiguous':
-      return (
-        <span className={styles.details}>
-          <span>Set at=target if the target end has the counters.</span>
-        </span>
-      );
-    case 'cap-conflict':
-      return (
-        <span className={styles.details}>
-          <span>{`cap="${entry.cap}" and capacity="${entry.capacity}" (cap wins)`}</span>
-        </span>
-      );
-    case 'unmeasured-link':
-      if (!entry.attrs.length) {
-        return null;
-      }
-      return (
-        <span className={styles.details}>
-          <span>{`No end gives ${entry.attrs.join(', ')}`}</span>
-        </span>
-      );
-    case 'orphan-series':
-      return (
-        <span className={styles.details}>
-          {entry.labels.map((labels, i) => (
-            <span key={i}>{formatLabels(labels)}</span>
+  const { summary, details } = describeGroup(row, { config });
+  return (
+    <li>
+      <button
+        type="button"
+        className={styles.link}
+        onClick={() => onPick({ kind: 'entry', ...entryTarget(row.entries[0]) })}
+      >
+        {summary}
+      </button>
+      {details.length ? (
+        <div className={styles.details} data-testid="dmap-report-details">
+          <ProblemDetailParts parts={details} />
+        </div>
+      ) : null}
+      {row.uses.length ? (
+        <div className={styles.uses}>
+          Used by{' '}
+          {row.uses.map((use, j) => (
+            <React.Fragment key={use.target.path}>
+              {j ? ', ' : null}
+              <button type="button" className={styles.link} onClick={() => onPick({ kind: 'entry', ...use.target })}>
+                {use.label}
+              </button>
+            </React.Fragment>
           ))}
-          {entry.more > 0 ? <span>+{entry.more} more</span> : null}
-        </span>
-      );
-    case 'many-series':
-      return (
-        <span className={styles.details}>
-          {entry.cells.map(({ id, count }) => (
-            <span key={id}>{`${id}: ${count} series`}</span>
-          ))}
-        </span>
-      );
-    default:
-      return null;
-  }
+        </div>
+      ) : null}
+    </li>
+  );
 }
 
 function CountRow(props: { label: string; cells?: number; counts: SeriesCounts; onClick: () => void }) {
@@ -409,10 +336,17 @@ const getStyles = (theme: GrafanaTheme2) => ({
   entries: css({ listStyle: 'none', margin: theme.spacing(0.5, 0, 0), padding: 0 }),
   uses: css({ color: theme.colors.text.secondary, marginBottom: theme.spacing(0.5), overflowWrap: 'anywhere' }),
   details: css({
-    display: 'block',
     paddingLeft: theme.spacing(1),
     overflowWrap: 'anywhere',
-    '& > span': { display: 'block' },
+    whiteSpace: 'pre-line',
+    color: theme.colors.text.secondary,
+    '& code': {
+      fontFamily: theme.typography.fontFamilyMonospace,
+      fontSize: '0.92em',
+      padding: '0 3px',
+      borderRadius: theme.shape.radius.default,
+      background: theme.colors.background.secondary,
+    },
   }),
   link: css({
     border: 0,

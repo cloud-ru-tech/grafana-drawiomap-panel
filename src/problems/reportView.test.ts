@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { REPORT_KINDS, type ReportEntry } from '../binding/report';
-import { groupReport, reportGroupLine, reportEntrySummary, reportUse } from './reportView';
+import { describeEntry, reportUse } from './catalogue';
+import { describeGroup, groupReport, type ReportGroup } from './reportView';
+
+const reportGroupLine = (group: ReportGroup) => describeGroup(group).summary;
+const reportEntrySummary = (entry: ReportEntry) => describeEntry(entry).summary;
 
 describe('groupReport', () => {
   it('combines one missing attribute across uses without changing the source entries', () => {

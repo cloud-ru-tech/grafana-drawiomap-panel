@@ -3,8 +3,8 @@ import type { ReportEntry } from '../binding/report';
 import type { Use } from '../binding/uses';
 import type { CellIndex } from '../types';
 import type { QueryFailure } from './queryFailures';
-import type { ReportGroup } from './reportView';
-import { cellsOfRefIds, failureCells, groupCells, inIndex, type CellUses } from './problemCells';
+import { groupCells, type ReportGroup } from './reportView';
+import { cellsOfRefIds, failureCells, inIndex, type CellUses } from './problemCells';
 
 const bindsTo = (refId: string, kind: Use['kind'] = 'status'): Use =>
   ({ kind, refId, match: {}, path: `x.${refId}` }) as Use;

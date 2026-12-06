@@ -31,7 +31,7 @@ import { useStageLayout } from '../stage/useStageLayout';
 import { useStagePaint } from '../stage/useStagePaint';
 import { useBoundDiagram } from '../stage/useBoundDiagram';
 import { describeQueries } from '../problems/queryFailures';
-import { buildProblems } from '../problems/problems';
+import { buildProblems } from '../problems/setupProblems';
 import { ChartLayer } from '../visuals/ChartLayer';
 import { inPortalControl } from '../visuals/ChartHover';
 import { FOLLOWING_ATTR, useFollowViewport } from '../util/followViewport';

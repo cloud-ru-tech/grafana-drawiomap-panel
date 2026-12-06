@@ -14,15 +14,15 @@ import type { BindingConfig } from '../model/v4';
 import { panelQueries } from '../query/panelQueries';
 import type { CellIndex, CellPatch, PatchMap } from '../types';
 import type { Status } from '../binding/status';
+import { buildProblems } from './setupProblems';
 import {
-  buildProblems,
   formatDuration,
   formatProblemParts,
   problemColor,
   worstSeverity,
   type BuildProblemsInput,
   type ProblemItem,
-} from './problems';
+} from './types';
 import type { QueryInfo } from './queryFailures';
 
 const RANGE_TO = 1_000_000;

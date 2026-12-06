@@ -4,7 +4,10 @@ import { CodeEditor, type Monaco, type MonacoEditor } from '@grafana/ui';
 import { isMap, isNode, isScalar, isSeq, type Document } from 'yaml';
 import type { ReportEntry } from '../binding/report';
 import { validateConfig } from '../model/validate';
-import { parsePath, yamlPath } from '../model/yamlPath';
+import { parsePath } from '../model/yamlPath';
+import type { BindingConfig } from '../model/v4';
+import { describeEntry, entryTarget } from '../problems/catalogue';
+import { partsToText } from '../problems/types';
 import type { Options } from '../types';
 import { useYamlMarkers, type EditorInstance, type Mark } from './useYamlMarkers';
 import { configUpdate, sortedJson } from './storedConfig';
@@ -90,33 +93,13 @@ export function rangeOf(doc: Document, path: string): [number, number] {
   return range;
 }
 
-/** The YAML path of an entry of `validateConfig`. A chain error marks the `extends` of its class. */
-function entryPath(entry: ReportEntry): string {
-  switch (entry.kind) {
-    case 'schema':
-      return entry.path;
-    case 'class-cycle':
-    case 'class-unknown-parent':
-    case 'class-invalid-parent':
-      return yamlPath(['classes', entry.cls, 'extends']);
-    default:
-      return '';
-  }
-}
-
-function entryMessage(entry: ReportEntry): string {
-  switch (entry.kind) {
-    case 'schema':
-      return `${entry.path}: ${entry.message}`;
-    case 'class-cycle':
-      return `Class "${entry.cls}" extends itself through its parents.`;
-    case 'class-unknown-parent':
-      return `Class "${entry.cls}" extends a class that does not exist.`;
-    case 'class-invalid-parent':
-      return `Class "${entry.cls}" extends a class that is not valid.`;
-    default:
-      return entry.kind;
-  }
+/**
+ * The marker text of a `validateConfig` entry: the short line and the details of the catalogue, as the problem list
+ * and the Match report show them.
+ */
+function markerMessage(entry: ReportEntry, config: BindingConfig | null): string {
+  const { summary, details } = describeEntry(entry, { config });
+  return details.length ? `${summary}\n${partsToText(details)}` : summary;
 }
 
 /** Parse and validate the text (spec 2.5). An item error is a marker that does not stop the save (spec 5.0). */
@@ -134,8 +117,9 @@ export function check(text: string): Check {
   const { parsed, report } = validateConfig(read.value);
   const blocks = parsed.config === null;
   const marks = report.map((entry) => {
-    const [from, to] = rangeOf(read.doc, entryPath(entry));
-    return mark(text, starts, from, to, blocks, entryMessage(entry));
+    // A chain error marks the `extends` of its class; an entry with no path marks the start of the text.
+    const [from, to] = rangeOf(read.doc, entryTarget(entry).path ?? '');
+    return mark(text, starts, from, to, blocks, markerMessage(entry, parsed.config));
   });
   return blocks ? { marks } : { marks, json: read.value };
 }

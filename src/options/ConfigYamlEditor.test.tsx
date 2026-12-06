@@ -103,8 +103,8 @@ describe('ConfigYamlEditor', () => {
       ].join('\n')
     );
     expect(markers().map((m) => [m.startLineNumber, m.message])).toEqual([
-      [7, expect.stringMatching(/^overrides\.x\.status: /)],
-      [10, expect.stringMatching(/^overrides\["x\.status"\]\.match\.key\[1\]: /)],
+      [7, expect.stringMatching(/^Config setting overrides\.x\.status is not valid\n/)],
+      [10, expect.stringMatching(/^Config setting overrides\["x\.status"\]\.match\.key\[1\] is not valid\n/)],
     ]);
   });
 
@@ -126,7 +126,11 @@ describe('ConfigYamlEditor', () => {
     const { onChange } = mount();
     type(['classes: {}', 'version: 3', ''].join('\n'));
     expect(markers()).toEqual([
-      expect.objectContaining({ startLineNumber: 2, message: 'version: Invalid literal value, expected 4' }),
+      expect.objectContaining({
+        startLineNumber: 2,
+        message:
+          'Config setting version is not valid\nInvalid literal value, expected 4. Correct `version` in the Bindings option.',
+      }),
     ]);
     expect(onChange).not.toHaveBeenCalled();
   });
