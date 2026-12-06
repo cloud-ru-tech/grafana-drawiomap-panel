@@ -6,8 +6,10 @@
  * the mouse over every legend entry in turn (ROUNDS times, GAP_MS apart), then over every linked legend row of the
  * diagram. It runs on a copy of the dashboard with the auto refresh off (uid `<DASHBOARD>-bench`, written through the
  * API), so no refresh and no query completes during the hovers. A stub of the React DevTools hook counts the React
- * commits and the renders of these components of the first panel: the panel view, the colour legend, the status band
- * and the card. A render is a new hook list (or a new props object) on the fiber of the component. It prints per hover:
+ * commits and the renders of these components of the first panel: the panel view, the colour legend, the corner row
+ * (found by its problem icon) and the card. A render is a new hook list (or a new props object) on the fiber of the
+ * component. A component whose element was never in the page prints `absent`, not 0: a panel with no problem has no
+ * problem icon, and 0 renders of an icon that is there is the good result. It prints per hover:
  * - the React commits, the commits in which one of these components rendered, and the component renders,
  * - the time from the pointer event to the class change of the stage root (the highlight is on the screen next frame),
  * - the main-thread task time in the window of the hover (a Chromium trace).
@@ -38,7 +40,7 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== '0' }
 const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
 const page = await context.newPage();
 await page.addInitScript(() => {
-  const bench = { commits: 0, ownCommits: 0, renders: {}, tracked: [], hovers: [], current: null };
+  const bench = { commits: 0, ownCommits: 0, renders: {}, present: {}, tracked: [], hovers: [], current: null };
   window.__dmapLegendBench = bench;
   // The stub of the DevTools hook: React calls onCommitFiberRoot after each commit, also in a production build.
   window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
@@ -75,12 +77,19 @@ await page.addInitScript(() => {
     bench.tracked = [
       ['view', () => panel],
       ['legend', () => panel.querySelector('[data-testid="dmap-legend"]')],
-      ['band', () => panel.querySelector('[data-testid="dmap-status-band"]')],
+      ['problemIcon', () => panel.querySelector('[data-testid="dmap-problem-icon"]')],
       ['card', () => document.querySelector('[data-testid="dmap-card"]')],
     ].map(([name, find]) => ({ name, find, seen: new WeakSet() }));
+    // the element of a tracked component: it can come later (the card) or never (no problem, no problem icon)
+    const elementOf = (t) => {
+      const el = t.find();
+      bench.present[t.name] ||= !!el;
+      return el;
+    };
     for (const t of bench.tracked) {
       bench.renders[t.name] = 0;
-      for (const m of marks(ownerFiber(t.find()))) {
+      bench.present[t.name] = false;
+      for (const m of marks(ownerFiber(elementOf(t)))) {
         if (m && typeof m === 'object') {
           t.seen.add(m);
         }
@@ -89,7 +98,7 @@ await page.addInitScript(() => {
     bench.scan = () => {
       let rendered = false;
       for (const t of bench.tracked) {
-        for (const m of marks(ownerFiber(t.find()))) {
+        for (const m of marks(ownerFiber(elementOf(t)))) {
           if (m && typeof m === 'object' && !t.seen.has(m)) {
             t.seen.add(m);
             bench.renders[t.name]++;
@@ -224,6 +233,8 @@ for (let r = 0; r < rounds; r++) {
 }
 const buffer = await browser.stopTracing();
 const hovers = await page.evaluate(() => window.__dmapLegendBench.hovers);
+// the tracked components whose element was in the page at the start or at a commit
+const present = await page.evaluate(() => window.__dmapLegendBench.present);
 await browser.close();
 
 // The task time in each hover window: the RunTask events of the main thread between two marks.
@@ -256,7 +267,7 @@ for (const kind of ['entry', 'row']) {
   console.log(`  commits with a render of a tracked component, per hover: ${stat(list.map((h) => h.ownCommits))}`);
   console.log(
     `  renders over all hovers: ${Object.keys(list[0].renders)
-      .map((name) => `${name} ${sum((h) => h.renders[name])}`)
+      .map((name) => `${name} ${present[name] ? sum((h) => h.renders[name]) : 'absent'}`)
       .join(', ')}`
   );
   console.log(`  pointer event to the class change of the root, ms: ${stat(latencies)} (${latencies.length} measured)`);
