@@ -8,6 +8,17 @@ import { crowdedMap, pairBenchMap, runMap, singleBenchMap } from './labelPlaceme
 const onCi = Boolean(process.env.CI) && !['false', '0'].includes(process.env.CI ?? '');
 const BUDGET_SCALE = Number(process.env.DMAP_BENCH_BUDGET_SCALE) || (onCi ? 6 : 1);
 const BUDGET_MS = 250 * BUDGET_SCALE;
+/**
+ * The wall-clock caps run only in `npm run test:bench` (DMAP_BENCH set, as in src/query/history.bench.test.ts): on a
+ * loaded machine a time cap can fail with no regression. The work counts and the equal-output checks always run.
+ */
+const TIMED = Boolean(process.env.DMAP_BENCH);
+/** A wall-clock cap of the bench lane (see TIMED). */
+function withinBudget(ms: number, budget: number) {
+  if (TIMED) {
+    expect(ms).toBeLessThan(budget);
+  }
+}
 /** The crowded map took about 3 s with the general collision tests and about 0.45 s with the quick tests first. */
 const CROWDED_BUDGET_MS = 2000 * BUDGET_SCALE;
 
@@ -34,7 +45,7 @@ describe('labelPlacement bench', () => {
     expect(placed + dropped).toBe(1000);
     expect(placed).toBeGreaterThan(500);
     expect(dropped).toBeGreaterThan(0);
-    expect(ms).toBeLessThan(BUDGET_MS);
+    withinBudget(ms, BUDGET_MS);
   });
 });
 
@@ -66,7 +77,7 @@ describe('labelPlacement bench: pairs and the last resort', () => {
     // the short links stand beside their heads; the links under a body drop after the whole ladder
     expect((sides.get(3) ?? 0) + (sides.get(4) ?? 0)).toBeGreaterThan(500 / 3);
     expect(dropped).toBeGreaterThanOrEqual(2 * Math.floor(500 / 3));
-    expect(ms).toBeLessThan(BUDGET_MS);
+    withinBudget(ms, BUDGET_MS);
   });
 
   /*
@@ -82,6 +93,6 @@ describe('labelPlacement bench: pairs and the last resort', () => {
         `${map.obstacles.length} obstacles, ${ms.toFixed(1)} ms`
     );
     expect(results).toHaveLength(1130);
-    expect(ms).toBeLessThan(CROWDED_BUDGET_MS);
+    withinBudget(ms, CROWDED_BUDGET_MS);
   });
 });

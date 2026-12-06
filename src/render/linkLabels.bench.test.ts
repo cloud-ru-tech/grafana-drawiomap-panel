@@ -16,6 +16,17 @@ import { LINK_LABEL_CLASS, renderLinkLabels, watchLinkLabelFonts } from './linkL
 const onCi = Boolean(process.env.CI) && !['false', '0'].includes(process.env.CI ?? '');
 const BUDGET_SCALE = Number(process.env.DMAP_BENCH_BUDGET_SCALE) || (onCi ? 6 : 1);
 const BUDGET_MS_PER_REFRESH = 15 * BUDGET_SCALE;
+/**
+ * The wall-clock caps run only in `npm run test:bench` (DMAP_BENCH set, as in src/query/history.bench.test.ts): on a
+ * loaded machine a time cap can fail with no regression. The work counts and the equal-output checks always run.
+ */
+const TIMED = Boolean(process.env.DMAP_BENCH);
+/** A wall-clock cap of the bench lane (see TIMED). */
+function withinBudget(ms: number, budget: number) {
+  if (TIMED) {
+    expect(ms).toBeLessThan(budget);
+  }
+}
 const LINKS = 565;
 const COLUMNS = 5;
 const ROUNDS = 40;
@@ -126,6 +137,6 @@ describe('link labels bench: the cuts of a refresh', () => {
     expect(fullBoxes).toBe(onStroke);
     expect(partial.filter((d) => !d.endsWith(':null')).length).toBeGreaterThan(LINKS);
     expect(dashes()).toEqual(partial);
-    expect(perRefresh).toBeLessThan(BUDGET_MS_PER_REFRESH);
+    withinBudget(perRefresh, BUDGET_MS_PER_REFRESH);
   });
 });

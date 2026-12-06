@@ -209,3 +209,63 @@ export async function refreshAndSettle(page: Page, refresh: Locator): Promise<vo
     page.off('requestfailed', onDone);
   }
 }
+
+/** The local points of a chart region (x, y in its own pixels) to project, see `regionProbe`. */
+export type RegionProbeArgs = { anchor: string; region: string; points?: Array<[number, number]> };
+export type RegionProbe = {
+  /** the largest distance in client pixels between a corner of the region and the same corner of its anchor */
+  error: number;
+  /** the size of the region in its own pixels */
+  width: number;
+  height: number;
+  /** the client points of `points` */
+  points: Array<[number, number]>;
+};
+
+/**
+ * Measures a chart region (HTML on the chart plane) against its anchor shape in the diagram: the four corners of the
+ * region, through the transforms of the plane and the region and the box of the clip, against the four corners of the
+ * box of the anchor through its screen CTM. Give it to `Locator.evaluate` on the panel, with the selectors of the
+ * anchor and the region. One function with no closure and no import: Playwright sends it to the page as text.
+ */
+export function regionProbe(root: Element, { anchor, region, points = [] }: RegionProbeArgs): RegionProbe {
+  const shape = root.querySelector<SVGGraphicsElement>(anchor)!;
+  const box = root.querySelector<HTMLElement>(region)!;
+  const plane = box.parentElement!;
+  const clip = plane.parentElement!.getBoundingClientRect();
+  const matrix = (node: Element) => {
+    const t = getComputedStyle(node).transform;
+    return t === 'none' ? new DOMMatrix() : new DOMMatrix(t);
+  };
+  const toClient = matrix(plane).multiply(matrix(box));
+  const regionPoint = ([x, y]: [number, number]): [number, number] => {
+    const p = toClient.transformPoint(new DOMPoint(x, y));
+    return [p.x + clip.left, p.y + clip.top];
+  };
+  const [w, h] = [box.offsetWidth, box.offsetHeight];
+  const actual = (
+    [
+      [0, 0],
+      [w, 0],
+      [0, h],
+      [w, h],
+    ] as Array<[number, number]>
+  ).map(regionPoint);
+  const b = shape.getBBox();
+  const ctm = shape.getScreenCTM()!;
+  const expected = [
+    [b.x, b.y],
+    [b.x + b.width, b.y],
+    [b.x, b.y + b.height],
+    [b.x + b.width, b.y + b.height],
+  ].map(([x, y]) => {
+    const p = new DOMPoint(x, y).matrixTransform(ctm);
+    return [p.x, p.y];
+  });
+  return {
+    error: Math.max(...actual.flatMap((p, i) => p.map((v, k) => Math.abs(v - expected[i][k])))),
+    width: w,
+    height: h,
+    points: points.map(regionPoint),
+  };
+}

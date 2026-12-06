@@ -4,42 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { grafanaUpdate, saveOptions } from '../fixtures/grafanaOptions';
 import { writeYaml } from './yamlConfig';
 
-interface Marker {
-  severity: number;
-  message: string;
-  startLineNumber: number;
-  startColumn: number;
-  endLineNumber: number;
-  endColumn: number;
-}
+const kit = await vi.hoisted(async () => (await import('../editor/fakeMonaco.testKit')).createFakeMonaco());
+const { fake } = kit;
 
-const setModelMarkers = vi.fn<(model: unknown, owner: string, markers: Marker[]) => void>();
-const model = { id: 'model-1' };
-
-/** The Grafana CodeEditor loads Monaco. The mock is a text area with the same props and a fake Monaco instance. */
+/** The Grafana CodeEditor loads Monaco. The mock is the shared fake: a text area with the same props. */
 vi.mock('@grafana/ui', () => ({
-  CodeEditor: (props: {
-    value: string;
-    language: string;
-    onChange?: (text: string) => void;
-    onEditorDidMount?: (editor: unknown, monaco: unknown) => void;
-  }) => {
-    const { onEditorDidMount } = props;
-    React.useEffect(() => {
-      onEditorDidMount?.(
-        { getModel: () => model },
-        { editor: { setModelMarkers }, MarkerSeverity: { Error: 8, Warning: 4 } }
-      );
-    }, [onEditorDidMount]);
-    return (
-      <textarea
-        data-testid="code-editor"
-        data-language={props.language}
-        value={props.value}
-        onChange={(e) => props.onChange?.(e.target.value)}
-      />
-    );
-  },
+  CodeEditor: kit.CodeEditor,
   Alert: ({ title, children }: { title: string; children?: React.ReactNode }) => (
     <div role="alert">
       {title}
@@ -79,16 +49,16 @@ function mount(...args: [] | [unknown]) {
 const editor = () => screen.getByTestId('code-editor') as HTMLTextAreaElement;
 const type = (text: string) => fireEvent.change(editor(), { target: { value: text } });
 /** The markers of the last setModelMarkers call. */
-const markers = (): Marker[] => setModelMarkers.mock.calls.at(-1)?.[2] ?? [];
+const markers = () => fake.setModelMarkers.mock.calls.at(-1)?.[2] ?? [];
 
-beforeEach(() => setModelMarkers.mockClear());
+beforeEach(() => fake.reset());
 
 describe('ConfigYamlEditor', () => {
   it('shows the stored JSON as YAML on mount, with no markers', () => {
     mount();
     expect(editor().value).toBe(writeYaml(stored));
     expect(editor().dataset.language).toBe('yaml');
-    expect(setModelMarkers).toHaveBeenCalledWith(model, expect.any(String), []);
+    expect(fake.setModelMarkers).toHaveBeenCalledWith(fake.model, expect.any(String), []);
   });
 
   it('shows an empty box when no config is stored', () => {

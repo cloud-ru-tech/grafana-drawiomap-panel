@@ -1,5 +1,6 @@
 import { devices, type Page } from '@playwright/test';
 import type { BindingConfig } from '../src/model/v4';
+import { regionProbe } from './authoring-controls';
 import {
   authoringTargets,
   expect,
@@ -70,68 +71,38 @@ test('a chart region follows a nested affine anchor through fit, resize, pan and
   const panel = page.getByTestId('dmap-panel');
   await expect(panel).toHaveAttribute('data-dmap-cells', '7');
   await expect(panel.getByTestId('dmap-chart')).toBeVisible();
-  const read = () =>
-    panel.evaluate((el) => {
+  const read = async () => {
+    // the region against its anchor, and the client points of two of its own points: one inside the clip of the cell,
+    // one outside it
+    const probe = await panel.evaluate(regionProbe, {
+      anchor: '[data-cell-id="chart-1"] rect',
+      region: '[data-dmap-chart="chart-1"]',
+      points: [
+        [177, 30],
+        [200, 30],
+      ],
+    });
+    const rest = await panel.evaluate((el, points) => {
       const anchor = el.querySelector<SVGRectElement>('[data-cell-id="chart-1"] rect')!;
       const region = el.querySelector<HTMLElement>('[data-dmap-chart="chart-1"]')!;
-      /** The client points of a region (HTML on the chart plane): the box of its clip, the plane, the region. */
-      const regionPoint = (region: HTMLElement, x: number, y: number) => {
-        const plane = region.parentElement!;
-        const clip = plane.parentElement!.getBoundingClientRect();
-        const matrix = (node: Element) => {
-          const t = getComputedStyle(node).transform;
-          return t === 'none' ? new DOMMatrix() : new DOMMatrix(t);
-        };
-        const p = matrix(plane).multiply(matrix(region)).transformPoint(new DOMPoint(x, y));
-        return [p.x + clip.left, p.y + clip.top];
-      };
-      const regionQuad = (region: HTMLElement) => {
-        const [w, h] = [region.offsetWidth, region.offsetHeight];
-        return [
-          [0, 0],
-          [w, 0],
-          [0, h],
-          [w, h],
-        ].map(([x, y]) => regionPoint(region, x, y));
-      };
-      const quad = (node: SVGGraphicsElement) => {
-        const b = node.getBBox();
-        const m = node.getScreenCTM()!;
-        return [
-          [b.x, b.y],
-          [b.x + b.width, b.y],
-          [b.x, b.y + b.height],
-          [b.x + b.width, b.y + b.height],
-        ].map(([x, y]) => {
-          const p = new DOMPoint(x, y).matrixTransform(m);
-          return [p.x, p.y];
-        });
-      };
-      const expected = quad(anchor);
-      const actual = regionQuad(region);
       // A region whose cell is off the screen has no chart. After a resize Grafana moves the panel one frame late,
       // so for that frame the cell can be outside the window.
       const chart = el.querySelector<HTMLElement>('[data-testid="dmap-chart"]');
-      // a point of the region in its own coordinates: is the chart the top element there?
-      const hit = (x: number) => {
-        const [px, py] = regionPoint(region, x, 30);
-        return document.elementFromPoint(px, py)?.closest('[data-testid="dmap-chart"]') != null;
-      };
+      // a point of the region: is the chart the top element there?
+      const hit = ([px, py]: [number, number]) =>
+        document.elementFromPoint(px, py)?.closest('[data-testid="dmap-chart"]') != null;
       const pixels = [...(chart?.querySelectorAll('canvas') ?? [])].some((canvas) => {
         const data = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
         return data?.some((v, i) => i % 4 === 3 && v > 0);
       });
       const ctm = anchor.getScreenCTM()!;
       return {
-        error: Math.max(...actual.flatMap((p, i) => p.map((v, k) => Math.abs(v - expected[i][k])))),
-        localWidth: region.offsetWidth,
-        localHeight: region.offsetHeight,
         // the region is HTML over the svg (WebKit draws positioned HTML in a foreignObject at the wrong place)
         paintOrder:
           !!region.closest('[data-dmap-chart-layer]') && !el.querySelector('svg foreignObject[data-dmap-chart]'),
         pixels,
-        inside: hit(177),
-        outside: hit(200),
+        inside: hit(points[0]),
+        outside: hit(points[1]),
         color: chart && getComputedStyle(chart).color,
         fontSize: chart && getComputedStyle(chart).fontSize,
         svgOverflow: getComputedStyle(el.querySelector('svg')!).overflow,
@@ -139,7 +110,9 @@ test('a chart region follows a nested affine anchor through fit, resize, pan and
         box: anchor.getBoundingClientRect().toJSON(),
         viewBox: el.querySelector('svg')!.getAttribute('viewBox'),
       };
-    });
+    }, probe.points);
+    return { error: probe.error, localWidth: probe.width, localHeight: probe.height, ...rest };
+  };
   const verify = async () => {
     await expect.poll(async () => (await read()).pixels).toBe(true);
     const g = await read();

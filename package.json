@@ -7,6 +7,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:affected": "vitest run --changed main --maxWorkers=4",
+    "test:bench": "DMAP_BENCH=1 vitest run src/binding/bind.bench.test.ts src/render/labelPlacement.bench.test.ts src/render/linkFocus.bench.test.ts src/render/linkLabels.bench.test.ts src/interact/nearLink.bench.test.ts src/query/history.bench.test.ts src/render/sanitizeCache.test.ts --maxWorkers=1",
     "typecheck": "tsc --noEmit",
     "lint": "eslint --cache . && npm run format:check && npm run check:imports",
     "format:check": "prettier --check --cache --log-level warn .",

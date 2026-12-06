@@ -241,6 +241,11 @@ describe('sanitizeSvg cache: cost', () => {
     const t2 = performance.now();
     console.log(`O7 cost: miss ${(t1 - t0).toFixed(1)} ms, hit ${(t2 - t1).toFixed(2)} ms`);
     expect(second).toEqual(first);
-    expect(t2 - t1).toBeLessThan((t1 - t0) * 0.05);
+    expect(sanitizeCacheStats()).toMatchObject({ hits: 1, misses: 1 });
+    // The speed ratio runs only in `npm run test:bench` (DMAP_BENCH set): on a loaded machine it can fail with no
+    // regression. The hit and the equal output above always run.
+    if (process.env.DMAP_BENCH) {
+      expect(t2 - t1).toBeLessThan((t1 - t0) * 0.05);
+    }
   }, 60000);
 });

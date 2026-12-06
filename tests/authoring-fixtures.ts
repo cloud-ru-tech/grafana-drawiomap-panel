@@ -76,6 +76,8 @@ export type DiagramPanel = {
   config: BindingConfig;
   title?: string;
   svg?: string;
+  /** the draw.io XML that matches `svg`; default: the `xml` setting (see there) */
+  xml?: string;
   /** the targets of this panel; default: the `targets` setting */
   targets?: PanelTarget[];
   /** the field config of this panel; default: the `fieldConfig` setting */
@@ -104,6 +106,12 @@ export const test = base.extend<{
     settings?: {
       clones?: number;
       svg?: string;
+      /**
+       * The draw.io XML of the same diagram as `svg`. Give it for a test of the endpoints or the ownership of cells:
+       * without it the panel stores the authoring XML next to the SVG. A paint-only SVG needs no XML. Default: the
+       * authoring XML.
+       */
+      xml?: string;
       height?: number;
       /** grid columns of the panel; default: the full row */
       width?: number;
@@ -229,7 +237,7 @@ export const test = base.extend<{
                   config: panel.config,
                   diagram: {
                     svg: panel.svg ?? settings.svg ?? svg,
-                    xml,
+                    xml: panel.xml ?? settings.xml ?? xml,
                     hash: settings.panels ? `${uid}-${i}` : uid,
                   },
                   zoom: settings.zoom ?? { mode: 'fit', wheel: true, pan: true },
