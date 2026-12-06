@@ -67,10 +67,10 @@ const half = (over: Partial<HalfState> = {}): HalfState => ({
   display: { text: '41', suffix: ' Mb/s', numeric: 41 },
   ...over,
 });
-const node = (cellId: string, color: string): CellPatch => ({
+const node = (cellId: string, text: string): CellPatch => ({
   cellId,
   scope: { cell: {} },
-  shape: { status: 'ok', color, target: 'shape', stepIndex: 0 },
+  shape: { status: 'ok', text, color: '', target: 'none', stepIndex: -1 },
   urls: [],
 });
 const link = (halves: { a2b?: HalfState; b2a?: HalfState }): CellPatch => ({
@@ -179,7 +179,7 @@ const halves = (root: SVGSVGElement, which: 'a2b' | 'b2a') =>
 const labels = (root: SVGSVGElement, which: 'a2b' | 'b2a') =>
   root.querySelectorAll(`text.dmap-link-label[data-dmap-half="${which}"]`).length;
 
-const ALL = () => patchMap(node('device-1', 'rgb(1, 2, 3)'), link({ a2b: half(), b2a: half({ percent: 12 }) }));
+const ALL = () => patchMap(node('device-1', '41 Mb/s'), link({ a2b: half(), b2a: half({ percent: 12 }) }));
 
 describe('the paint of the panel and the popup stage', () => {
   beforeEach(() => {
@@ -200,7 +200,7 @@ describe('the paint of the panel and the popup stage', () => {
     const panel = panelRoot();
     const popup = popupRoot();
     expect(panel).not.toBe(popup);
-    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-target')).toBe('shape');
+    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-target')).toBe('none');
     expect(halves(panel, 'a2b')).toBe(1);
     expect(labels(panel, 'b2a')).toBe(1);
     expect(painted(panel)).toBe(painted(popup));
@@ -227,7 +227,7 @@ describe('the paint of the panel and the popup stage', () => {
     expect(panel).not.toBe(old.panel);
     expect(popup).not.toBe(old.popup);
     expect(old.panel.isConnected).toBe(false);
-    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-target')).toBe('shape');
+    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-target')).toBe('none');
     expect(halves(panel, 'b2a')).toBe(1);
     expect(labels(panel, 'a2b')).toBe(1);
     expect(painted(panel)).toBe(painted(popup));
@@ -298,7 +298,7 @@ describe('the paint of the panel and the popup stage', () => {
   it('removes one link half and its label on both stages, and keeps the other half', async () => {
     const view = render(both({ patches: ALL() }));
     await frame();
-    view.rerender(both({ patches: patchMap(node('device-1', 'rgb(1, 2, 3)'), link({ a2b: half() })) }));
+    view.rerender(both({ patches: patchMap(node('device-1', '41 Mb/s'), link({ a2b: half() })) }));
     await frame();
     for (const root of [panelRoot(), popupRoot()]) {
       expect(halves(root, 'a2b')).toBe(1);
@@ -322,9 +322,9 @@ describe('the paint of the panel and the popup stage', () => {
     const popup = observe(popupRoot());
     const refreshes = [
       ALL(),
-      patchMap(node('device-1', 'rgb(4, 5, 6)'), link({ a2b: half({ percent: 90, width: 8 }), b2a: half() })),
-      patchMap(node('device-1', 'rgb(4, 5, 6)'), link({ a2b: half({ percent: 90, width: 8 }), b2a: half() })),
-      patchMap(node('device-1', 'rgb(1, 2, 3)'), link({ a2b: half({ color: '#ff0000', percentDisplay: '95%' }) })),
+      patchMap(node('device-1', '90 Mb/s'), link({ a2b: half({ percent: 90, width: 8 }), b2a: half() })),
+      patchMap(node('device-1', '90 Mb/s'), link({ a2b: half({ percent: 90, width: 8 }), b2a: half() })),
+      patchMap(node('device-1', '41 Mb/s'), link({ a2b: half({ color: '#ff0000', percentDisplay: '95%' }) })),
     ];
     for (const patches of refreshes) {
       view.rerender(both({ patches }));

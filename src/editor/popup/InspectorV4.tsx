@@ -1,12 +1,7 @@
+import { formatLabels } from './formatLabels';
 import React, { useId, useMemo, useState } from 'react';
 import { css } from '@emotion/css';
-import {
-  formattedValueToString,
-  type DataFrame,
-  getDisplayProcessor,
-  getValueFormat,
-  type GrafanaTheme2,
-} from '@grafana/data';
+import { formattedValueToString, type DataFrame, getValueFormat, type GrafanaTheme2 } from '@grafana/data';
 import { Button, IconButton, Input, useStyles2, useTheme2 } from '@grafana/ui';
 import { AttributeList, type EndAttrs } from './AttributeList';
 import { Suggestions } from './Suggestions';
@@ -20,6 +15,8 @@ import { parseMatchBlock } from '../../binding/matcher';
 import { shownField, type Show } from '../../binding/rowData';
 import { listUses, type Use } from '../../binding/uses';
 import type { validateConfig } from '../../model/validate';
+import { fieldDisplay } from '../../query/frames';
+import { reduceValues } from '../../query/reduce';
 import type { Series } from '../../query/snapshot';
 import { canonicalAttrName } from '../../model/cellAttrNames';
 import type { CellIndex, CellMeta } from '../../types';
@@ -55,21 +52,12 @@ export interface InspectorV4Props {
 /** The inspector shows the first label sets of a use only (spec 5.4). */
 const LABEL_SETS = 8;
 
-const labelSet = (labels: Record<string, string>) =>
-  `{${Object.entries(labels)
-    .map(([name, value]) => `${name}=${JSON.stringify(value)}`)
-    .join(', ')}}`;
-
 /** The last value of a series, formatted with the `unit` and `decimals` of its use, as the cell shows it (spec 3.7). */
 function lastValue(series: Series, show: Show, theme: GrafanaTheme2): string {
-  for (let i = series.values.length - 1; i >= 0; i--) {
-    const value = series.values[i];
-    if (value !== null) {
-      const field = shownField(series.field, show);
-      return formattedValueToString((field.display ?? getDisplayProcessor({ field, theme }))(value));
-    }
-  }
-  return 'no value';
+  const value = reduceValues(series.values, 'last');
+  return value === undefined
+    ? 'no value'
+    : formattedValueToString(fieldDisplay(shownField(series.field, show), theme)(value));
 }
 
 /** The `unit` and `decimals` of a use: of the class `text`, or of the row or chart. */
@@ -590,7 +578,7 @@ function UseDetails(props: {
         <ul className={styles.series}>
           {series.slice(0, LABEL_SETS).map((s, i) => (
             <li key={i} data-testid="dmap-inspector-series">
-              <span>{labelSet(s.labels)}</span> <span>{lastValue(s, show, theme)}</span>
+              <span>{formatLabels(s.labels)}</span> <span>{lastValue(s, show, theme)}</span>
             </li>
           ))}
           {more > 0 ? <li>+{more} more</li> : null}

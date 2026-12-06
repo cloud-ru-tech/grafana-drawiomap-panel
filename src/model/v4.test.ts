@@ -19,10 +19,10 @@ describe('parseConfig (S2.5)', () => {
     expect(parsed.config).toEqual({ ...raw, overrides: 'overrides' in raw ? raw.overrides : {} });
   });
 
-  it.each([3, 2, 1])('binds nothing for version %i and gives one outdated-config entry', (version) => {
-    const parsed = parseConfig({ version, queries: [], patterns: [], overrides: [], widgets: [] });
+  it.each([1, 2, 3, 5])('reports a version schema error and binds nothing for version %i', (version) => {
+    const parsed = parseConfig({ version, classes: {} });
     expect(parsed.config).toBeNull();
-    expect(parsed.report).toEqual([{ kind: 'outdated-config', version }]);
+    expect(parsed.report).toEqual([{ kind: 'schema', path: 'version', message: 'Invalid literal value, expected 4' }]);
     expect(parsed.invalidClasses.size).toBe(0);
     expect(parsed.invalidOverrides.size).toBe(0);
   });

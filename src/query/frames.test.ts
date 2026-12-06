@@ -25,30 +25,20 @@ const frame = (): DataFrame => ({
 });
 
 it('treats a fieldless empty backend frame as an empty result rather than an unsupported one', () => {
-  expect(indexFrames([{ length: 0, fields: [] }])).toMatchObject({ empty: true, numeric: false, candidates: [] });
-  expect(indexFrames([])).toMatchObject({ empty: true, numeric: false, candidates: [] });
+  expect(indexFrames([{ length: 0, fields: [] }])).toMatchObject({ candidates: [] });
+  expect(indexFrames([])).toMatchObject({ candidates: [] });
 });
 
-it('gives one checked candidate for a numeric field, with its time field and its last sample', () => {
+it('gives one checked candidate for a numeric field, with its time field and its field index', () => {
   const f = frame();
   const index = indexFrames([f]);
-  expect(index).toMatchObject({ empty: false, numeric: true });
   expect(index.candidates).toHaveLength(1);
   const [candidate] = index.candidates;
   expect(candidate.field).toBe(f.fields[1]);
+  expect(candidate.fieldIndex).toBe(1);
   expect(candidate.frame).toBe(f);
   expect(candidate.timeField).toBe(f.fields[0]);
   expect(candidate.unsupported).toBeUndefined();
-  expect(candidate.lastNumeric).toBe(2);
-});
-
-it('finds the last sample that is not null, and -1 when every sample is null', () => {
-  const f = frame();
-  f.fields[1].values = [2, 4, null];
-  expect(indexFrames([f]).candidates[0].lastNumeric).toBe(1);
-  const g = frame();
-  g.fields[1].values = [null, null, null];
-  expect(indexFrames([g]).candidates[0]).toMatchObject({ lastNumeric: -1, unsupported: undefined });
 });
 
 it('accepts a frame with a single sample', () => {
@@ -56,13 +46,13 @@ it('accepts a frame with a single sample', () => {
   f.length = 1;
   f.fields[0].values = [1000];
   f.fields[1].values = [7];
-  expect(indexFrames([f]).candidates[0]).toMatchObject({ unsupported: undefined, lastNumeric: 0 });
+  expect(indexFrames([f]).candidates[0]).toMatchObject({ unsupported: undefined });
 });
 
-it('gives no candidate and numeric false for a result with no numeric field', () => {
+it('gives no candidate for a result with no numeric field', () => {
   const f = frame();
   f.fields.splice(1, 1);
-  expect(indexFrames([f])).toMatchObject({ empty: false, numeric: false, candidates: [] });
+  expect(indexFrames([f])).toMatchObject({ candidates: [] });
 });
 
 it('gives one candidate for each numeric field of each frame', () => {

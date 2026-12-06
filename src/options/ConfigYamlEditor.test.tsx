@@ -155,7 +155,9 @@ describe('ConfigYamlEditor', () => {
   it('marks an old version on the version line and stores nothing', () => {
     const { onChange } = mount();
     type(['classes: {}', 'version: 3', ''].join('\n'));
-    expect(markers()).toEqual([expect.objectContaining({ startLineNumber: 2 })]);
+    expect(markers()).toEqual([
+      expect.objectContaining({ startLineNumber: 2, message: 'version: Invalid literal value, expected 4' }),
+    ]);
     expect(onChange).not.toHaveBeenCalled();
   });
 

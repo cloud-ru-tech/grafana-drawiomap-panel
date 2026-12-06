@@ -79,7 +79,6 @@ When several queries fail on one datasource, the short line uses `{k} queries` (
 
 | Short line                                                       | Severity | Meaning                                                                                           | Fix                                                                                         |
 | ---------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `Old config version: the panel binds nothing`                    | error    | The saved config is not version 4. The plugin does not convert older versions.                    | Write the classes again in version 4 (see [Old configs](bindings.md#old-configs)).          |
 | `Class "{cls}": {shortPath} is not valid`                        | error    | A class or override setting failed validation (or `Config setting {path} is not valid`).          | Correct the setting at `{path}` in the **Bindings** option.                                 |
 | `Class "{cls}" extends itself in a loop`                         | error    | The `extends` chain of the class loops back to itself.                                            | Change `classes.{cls}.extends` to break the loop.                                           |
 | `Class "{cls}" extends an unknown class`                         | error    | `classes.{cls}.extends` names a class that is not in `classes`.                                   | Correct the parent class name in `classes.{cls}.extends`.                                   |
@@ -106,7 +105,6 @@ When several queries fail on one datasource, the short line uses `{k} queries` (
 | `{n} cells have two different link speeds`                       | warning  | Both `cap` and `capacity` exist on a cell with different speeds; the panel uses `cap`.            | Remove the attribute `capacity` in draw.io.                                                 |
 | `{n} links cannot read their end devices`                        | error    | Edges cannot read their source and target cells (compressed page or damaged diagram XML).         | Open and save the diagram in draw.io, or import the `.drawio` file again.                   |
 | `Link setting "{field}" has no effect on {n} cells`              | warning  | A link-only field (`up`, `down`, `capacity`, `linkLabel`, `arrow`) is set on non-link cells.      | Move `{field}` to a class that only links use.                                              |
-| `The panel ignores {n} rules of version 1`                       | warning  | The panel JSON still contains version 1 `rules`, which this panel ignores.                        | Remove `rules` from the panel options JSON after you write the bindings in version 4.       |
 
 ### Messages outside the problem icon
 

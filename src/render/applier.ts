@@ -2,15 +2,7 @@ import { createTheme, type GrafanaTheme2 } from '@grafana/data';
 import type { CellEntry, CellIndex, CellPatch, HalfState, PatchMap } from '../types';
 import { diagramTitle } from '../binding/diagramTitle';
 import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
-import {
-  alphaOf,
-  linkStatusPaint,
-  STROKE_TARGET_EXTRA,
-  statusBorderWidth,
-  statusPaint,
-  statusPalette,
-  tintFill,
-} from '../binding/color';
+import { alphaOf, linkStatusPaint, statusBorderWidth, statusPaint, statusPalette, tintFill } from '../binding/color';
 import { clearOwnedAttrs, setOwnedAttrs } from './cellAttrs';
 import { originalStrokeWidth } from './geometry';
 
@@ -50,9 +42,6 @@ function setText(label: Element | undefined, text: string): void {
   el.textContent = text;
 }
 
-/** Icon cells that a patch coloured, with the patch's node. Only these need an icon reset. */
-const iconOwner = new WeakMap<Element, CellEntry>();
-
 type Paint = { value: string; priority: string };
 
 /** The inline declaration (value and priority) of a style property before the first patch wrote it, per element. */
@@ -76,16 +65,13 @@ function writeStyle(el: SVGElement, prop: string, value: string): void {
   el.style.setProperty(prop, value, original.priority);
 }
 
-/** Puts the diagram's declarations back on `el`: the given properties, else every one a patch wrote. */
-function restoreStyle(el: SVGElement, only?: string[]): void {
+/** Puts the diagram's declarations back on `el`: every property a patch wrote. */
+function restoreStyle(el: SVGElement): void {
   const props = styleOriginal.get(el);
   if (!props) {
     return;
   }
   for (const [prop, { value, priority }] of props) {
-    if (only && !only.includes(prop)) {
-      continue;
-    }
     if (value) {
       el.style.setProperty(prop, value, priority);
     } else {
@@ -93,47 +79,6 @@ function restoreStyle(el: SVGElement, only?: string[]): void {
     }
     props.delete(prop);
   }
-}
-
-/** The shape that takes the icon colour, or undefined when the node has no usable icon. */
-function iconShape(entry: CellEntry, index: CellIndex): SVGElement | undefined {
-  const shape = entry.iconId ? index.get(entry.iconId)?.shape : undefined;
-  // a bitmap icon has no fill
-  return shape && shape.localName !== 'image' ? shape : undefined;
-}
-
-/** Colours the target and returns the target that it used (icon falls back to stroke). */
-function applyShape(entry: CellEntry, patch: CellPatch, index: CellIndex): string | undefined {
-  const s = patch.shape;
-  if (!s) {
-    return undefined;
-  }
-  if (s.text !== undefined) {
-    setText(entry.label, s.text);
-  }
-  let target: string = s.target;
-  if (target === 'icon') {
-    const icon = iconShape(entry, index);
-    if (icon) {
-      writeStyle(icon, 'fill', s.color);
-      iconOwner.set(icon, entry);
-      return target;
-    }
-    target = 'stroke';
-  }
-  const shape = entry.shape as SVGElement | undefined;
-  if (shape && target === 'shape') {
-    writeStyle(shape, 'fill', s.color);
-  }
-  if (shape && target === 'stroke') {
-    writeStyle(shape, 'stroke', s.color);
-    writeStyle(
-      shape,
-      'stroke-width',
-      String(originalStrokeWidth(shape, entry.original.strokeWidth) + STROKE_TARGET_EXTRA)
-    );
-  }
-  return target;
 }
 
 /** The effective value of a paint property: inline style, then the computed style (CSS rules), then the attribute. */
@@ -253,12 +198,7 @@ function statusBorder(entry: CellEntry, patch: CellPatch, ctx: ApplyContext): st
     : statusPaint(patch.statusView, ctx.theme, ctx.staleColor);
 }
 
-/**
- * A device whose status paints: a border in the status colour, wider than the stroke the shape had (`width`, read
- * before the shape binding wrote its own), and a light tint (`tint`, read after `applyShape` wrote the fill) of the
- * fill it shows now. It runs after `applyShape`, so the border wins over a `stroke` target and the tint goes over a
- * `shape` target.
- */
+/** Draw the status border and tint the underlying fill. */
 function applyStatus(entry: CellEntry, paint: string, width: number, tint: string | undefined): void {
   const shape = entry.shape as SVGElement;
   writeStyle(shape, 'stroke', paint);
@@ -284,16 +224,9 @@ function applyUnavailable(entry: CellEntry, patch: CellPatch): void {
   }
 }
 
-function tag(
-  entry: CellEntry,
-  patch: CellPatch,
-  target: string | undefined,
-  interactive: boolean,
-  label: string,
-  editing: boolean
-): void {
-  if (target) {
-    entry.group.setAttribute('data-dmap-target', target);
+function tag(entry: CellEntry, patch: CellPatch, interactive: boolean, label: string, editing: boolean): void {
+  if (patch.shape) {
+    entry.group.setAttribute('data-dmap-target', 'none');
   }
   // Keyboard access: Tab moves to the cell, Enter or Space opens its card. A cell without a card is not a button.
   // tabindex, role and aria-label go into the applier layer: the binding editor writes the same attributes.
@@ -340,16 +273,10 @@ function tag(
  * the attribute layer of the applier in one step. A clear between them would remove `tabindex` for a moment, and the
  * browser then takes the keyboard focus from a focused cell (its ring goes away on each change of its status).
  */
-function reset(entry: CellEntry, index: CellIndex, keepAttrs = false): void {
+function reset(entry: CellEntry, keepAttrs = false): void {
   const shape = entry.shape as SVGElement | undefined;
   if (shape) {
     restoreStyle(shape);
-  }
-  const iconEntry = entry.iconId ? index.get(entry.iconId) : undefined;
-  const icon = iconEntry?.shape as SVGElement | undefined;
-  if (icon && iconOwner.get(icon) === entry) {
-    restoreStyle(icon, ['fill']);
-    iconOwner.delete(icon);
   }
   if (entry.line) {
     entry.line.style.strokeOpacity = '';
@@ -442,7 +369,7 @@ export function applyKey(patch: CellPatch, interactive: boolean, title?: string,
   const l = patch.link;
   const v = patch.statusView;
   return JSON.stringify([
-    s ? [s.status, s.stepIndex, s.target, s.color, s.text ?? null] : null,
+    s ? [s.status, s.stepIndex, s.text ?? null] : null,
     u ? [u.color, u.reason] : null,
     l ? [half(l.a2b), half(l.b2a)] : null,
     v
@@ -506,42 +433,28 @@ export function applyPatches(
       changed.add(id);
     }
   }
-  // A node colours the shape of its icon cell, and the reset of the icon cell puts the icon's own fill back. A part
-  // of a node (its icon, a description) leads to its node, and a node to its icon: the closure over both relations
-  // changes together, else a cell that is skipped loses its paint.
-  const queue = [...changed];
-  while (queue.length) {
-    const entry = index.get(queue.pop()!);
-    for (const other of [entry?.iconId, entry?.ownerId]) {
-      if (other && !changed.has(other) && (keys.has(other) || before.has(other))) {
-        changed.add(other);
-        queue.push(other);
-      }
-    }
-  }
-  // Reset everything first: a node colours the shape of another cell (its icon), so a later reset must not undo it.
   for (const id of changed) {
     const entry = before.has(id) ? index.get(id) : undefined;
     if (entry) {
-      reset(entry, index, keys.has(id));
+      reset(entry, keys.has(id));
     }
   }
-  // The writes of the pass in two rounds with the reads between them: the texts and the binding colours first, then
+  // The writes of the pass in two rounds with the reads between them: the texts and unavailable colours first, then
   // the computed fill of each shape whose status paints and the paints of the end markers (one style recalc for the
   // pass: a read after a write of the same pass forces one per cell), then the status borders, the tints and the
   // links.
-  const pending: Array<{ entry: CellEntry; patch: CellPatch; width: number; target?: string; interactive: boolean }> =
-    [];
+  const pending: Array<{ entry: CellEntry; patch: CellPatch; width: number; interactive: boolean }> = [];
   for (const [id, patch] of patches) {
     const entry = changed.has(id) ? index.get(id) : undefined;
     if (!entry) {
       continue;
     }
-    // the width the shape had, before the shape binding writes its own
     const width = entry.shape && !entry.line ? originalStrokeWidth(entry.shape, entry.original.strokeWidth) : 0;
-    const target = applyShape(entry, patch, index);
+    if (patch.shape?.text !== undefined) {
+      setText(entry.label, patch.shape.text);
+    }
     applyUnavailable(entry, patch);
-    pending.push({ entry, patch, width, target, interactive: !interactive || interactive.has(id) });
+    pending.push({ entry, patch, width, interactive: !interactive || interactive.has(id) });
   }
   const reads = pending.map(({ entry, patch }) => {
     const status = linkStatusPaint(patch, ctx.theme, ctx.staleColor);
@@ -553,13 +466,13 @@ export function applyPatches(
       ends: endPaints(entry, patch, status),
     };
   });
-  pending.forEach(({ entry, patch, width, target, interactive: button }, i) => {
+  pending.forEach(({ entry, patch, width, interactive: button }, i) => {
     const { status, border, tint, ends } = reads[i];
     applyLink(entry, patch, status, ends);
     if (border) {
       applyStatus(entry, border, width, tint);
     }
-    tag(entry, patch, target, button, titles.get(entry.meta.id)!, Boolean(ctx.editing));
+    tag(entry, patch, button, titles.get(entry.meta.id)!, Boolean(ctx.editing));
   });
   return { index, scheme, keys };
 }

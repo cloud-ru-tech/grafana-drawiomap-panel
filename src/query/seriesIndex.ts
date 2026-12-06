@@ -66,11 +66,11 @@ export function indexSeries(frames: DataFrame[], refId: string): { series: Serie
     if (frame.refId !== refId) {
       return;
     }
-    const fieldIndex = frame.fields.findIndex((field) => field.type === FieldType.number);
-    if (fieldIndex < 0) {
+    const candidate = candidates.get(frame);
+    if (!candidate) {
       return;
     }
-    const field = frame.fields[fieldIndex];
+    const { field, fieldIndex } = candidate;
     const labels = field.labels ?? {};
     const key = JSON.stringify([
       Object.keys(labels)

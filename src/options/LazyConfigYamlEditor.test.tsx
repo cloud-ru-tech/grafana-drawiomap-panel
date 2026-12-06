@@ -64,7 +64,7 @@ describe('Bindings option: Edit bindings button', () => {
     renderEditor({ diagram });
     fireEvent.click(button());
     unsubscribe();
-    expect(open).toHaveBeenCalledWith({ kind: 'none' });
+    expect(open).toHaveBeenCalledWith();
     expect(screen.queryByText('Open the panel editor first')).toBeNull();
   });
 });

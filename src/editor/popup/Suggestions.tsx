@@ -1,3 +1,4 @@
+import { formatLabels } from './formatLabels';
 import React from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
@@ -16,11 +17,6 @@ export interface SuggestionsProps {
   generated: boolean;
   onApply: (candidate: Candidate) => void;
 }
-
-const labelSet = (labels: Candidate['labels']) =>
-  `{${Object.entries(labels)
-    .map(([name, value]) => `${name}=${JSON.stringify(value)}`)
-    .join(', ')}}`;
 
 /**
  * The key candidates of one use with no series: one row for each, with a button that writes the attribute. When
@@ -52,7 +48,7 @@ export function Suggestions({ candidates, cellId, nameOf, regex, generated, onAp
                 Set <code>{candidate.attr}</code> = <code>{candidate.value}</code> on {target}
                 {candidate.via === 'orphan' ? <span className={styles.badge}>unused series</span> : null}
               </span>
-              <span className={styles.labels}>{labelSet(candidate.labels)}</span>
+              <span className={styles.labels}>{formatLabels(candidate.labels)}</span>
               <Button size="sm" variant="secondary" onClick={() => onApply(candidate)}>
                 {elsewhere ? `Set on ${target}` : 'Set it'}
               </Button>

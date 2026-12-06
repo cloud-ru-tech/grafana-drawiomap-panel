@@ -3,7 +3,6 @@ import type { Labels } from '@grafana/data';
 export const REPORT_KINDS = [
   'schema',
   'yaml',
-  'outdated-config',
   'class-no-match',
   'class-cycle',
   'class-unknown-parent',
@@ -37,7 +36,6 @@ export type UsePath = string;
 export type ReportEntry =
   | { kind: 'schema'; path: string; message: string }
   | { kind: 'yaml'; line: number; message: string }
-  | { kind: 'outdated-config'; version: unknown }
   | { kind: 'class-no-match'; cls: string; cellIds: string[] }
   | { kind: 'class-cycle' | 'class-unknown-parent' | 'class-invalid-parent'; cls: string }
   | { kind: 'unknown-ref'; cls: string; path: string; refId: string }

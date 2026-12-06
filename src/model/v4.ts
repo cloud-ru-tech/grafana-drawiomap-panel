@@ -1,3 +1,4 @@
+import { isRecord } from '../util/record';
 import type { ReportEntry } from '../binding/report';
 import {
   boolean,
@@ -224,9 +225,6 @@ const CHAIN_KINDS: readonly string[] = ['class-cycle', 'class-unknown-parent', '
 const isChainEntry = (entry: ReportEntry): entry is Extract<ReportEntry, { kind: ChainKind }> =>
   CHAIN_KINDS.includes(entry.kind);
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /**
  * A copy of the value with no map key that has the value `undefined`, as in the dashboard JSON. A live options update
  * of Grafana removes a key with an explicit `undefined` (see `configUpdate`).
@@ -303,10 +301,6 @@ export function checkChains(parsed: ParsedConfig): void {
 export function parseConfig(input: unknown): ParsedConfig {
   const raw = withoutUndefined(input);
   const result: ParsedConfig = { config: null, invalidClasses: new Map(), invalidOverrides: new Map(), report: [] };
-  if (isRecord(raw) && typeof raw.version === 'number' && raw.version < 4) {
-    result.report.push({ kind: 'outdated-config', version: raw.version }); // D22
-    return result;
-  }
   const parsedEnvelope = run(envelope, raw, []);
   if ('issues' in parsedEnvelope) {
     result.report.push(...schemaEntries(parsedEnvelope.issues));

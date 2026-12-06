@@ -184,7 +184,7 @@ describe('validateConfig (S2.5 steps 1-4)', () => {
     expect(classes.get('device')?.abstract).toBe(true);
   });
 
-  it('gives one outdated-config entry for a version 3 config and resolves no class', () => {
+  it('reports the schema errors of a version 3 config and resolves no class', () => {
     const { parsed, classes, report } = validateConfig({
       version: 3,
       queries: [],
@@ -192,7 +192,14 @@ describe('validateConfig (S2.5 steps 1-4)', () => {
       overrides: [],
       widgets: [],
     });
-    expect(report).toEqual([{ kind: 'outdated-config', version: 3 }]);
+    expect(report.map((entry) => entry.kind === 'schema' && entry.path)).toEqual([
+      'version',
+      'classes',
+      'overrides',
+      'queries',
+      'patterns',
+      'widgets',
+    ]);
     expect(parsed.config).toBeNull();
     expect(classes.size).toBe(0);
   });

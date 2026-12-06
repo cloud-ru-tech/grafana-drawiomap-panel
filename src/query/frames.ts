@@ -62,21 +62,16 @@ export function cachedFieldDisplay(field: Field, theme: GrafanaTheme2): DisplayP
 /** One numeric field of a result, with what the matchers and the model read from it, checked once. */
 interface Candidate {
   field: Field;
+  fieldIndex: number;
   frame: DataFrame;
   /** the one time field of the frame; undefined when the frame has none or several */
   timeField?: Field<number>;
   /** why the field cannot be a history, from the checks that run once per field */
   unsupported?: string;
-  /** the index of the last value that is not null; -1 when every value is null */
-  lastNumeric: number;
 }
 /** The index of a result: each numeric field once. */
 interface FrameIndex {
   candidates: Candidate[];
-  /** the result has at least one numeric field */
-  numeric: boolean;
-  /** the result has no frame, or only empty fieldless frames */
-  empty: boolean;
 }
 
 const indexes = new WeakMap<DataFrame[], FrameIndex>();
@@ -115,13 +110,9 @@ export function indexFrames(frames: DataFrame[]): FrameIndex {
   for (const frame of frames) {
     const times = frame.fields.filter((f) => f.type === FieldType.time);
     const timeField = times.length === 1 ? (times[0] as Field<number>) : undefined;
-    for (const field of frame.fields) {
+    for (const [fieldIndex, field] of frame.fields.entries()) {
       if (field.type !== FieldType.number) {
         continue;
-      }
-      let lastNumeric = field.values.length - 1;
-      while (lastNumeric >= 0 && field.values[lastNumeric] === null) {
-        lastNumeric--;
       }
       if (field.config.color?.mode === FieldColorModeId.PaletteClassicByName) {
         // The only reader of `field.state.displayName` here is the colour by series name of Grafana. The call fills it,
@@ -130,17 +121,15 @@ export function indexFrames(frames: DataFrame[]): FrameIndex {
       }
       candidates.push({
         field,
+        fieldIndex,
         frame,
         timeField,
         unsupported: check(frame, field, timeField),
-        lastNumeric,
       });
     }
   }
   index = {
     candidates,
-    numeric: candidates.length > 0,
-    empty: !frames.length || frames.every((frame) => frame.length === 0 && frame.fields.length === 0),
   };
   indexes.set(frames, index);
   return index;

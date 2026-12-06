@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignedSamples, nearestIndex, sampleAt, sampleTimes, timeAt } from './hoverSample';
+import { alignedSamples, nearestIndex, sampleTimes, timeAt } from './hoverSample';
 
 describe('nearestIndex', () => {
   const t = [0, 10, 20, 40];
@@ -13,18 +13,6 @@ describe('nearestIndex', () => {
     expect(nearestIndex(t, -100)).toBe(0);
     expect(nearestIndex(t, 1000)).toBe(3);
     expect(nearestIndex([], 1)).toBe(-1);
-  });
-});
-
-describe('sampleAt', () => {
-  it('returns the value and time of the nearest sample', () => {
-    expect(sampleAt([0, 10, 20], [1, 2, 3], 11)).toEqual({ time: 10, value: 2 });
-  });
-  it('returns null for a gap', () => {
-    expect(sampleAt([0, 10, 20], [1, null, 3], 9)).toEqual({ time: 10, value: null });
-  });
-  it('returns undefined without samples', () => {
-    expect(sampleAt([], [], 1)).toBeUndefined();
   });
 });
 

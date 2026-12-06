@@ -19,7 +19,8 @@ import { REPORT_KINDS, type ReportEntry } from '../binding/report';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex } from '../types';
 import { buildProblems } from './problems';
-import { reportLine, useBoundDiagram, type BoundDiagramInputs } from './useBoundDiagram';
+import { reportEntrySummary } from './reportView';
+import { useBoundDiagram, type BoundDiagramInputs } from './useBoundDiagram';
 
 vi.mock('../binding/bindV4', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../binding/bindV4')>();
@@ -173,11 +174,13 @@ describe('useBoundDiagram', () => {
     });
   });
 
-  it('gives one outdated-config entry and no patch for a config of version 3', () => {
-    const inputs = inputsOf({ config: { version: 3, queries: [] } });
+  it('gives a version schema error and no patch for a config of version 3', () => {
+    const inputs = inputsOf({ config: { version: 3, classes: {} } });
     const { result } = renderHook(() => useBoundDiagram(inputs));
-    expect(result.current.validated.report).toEqual([{ kind: 'outdated-config', version: 3 }]);
-    expect(result.current.bound.report.filter((entry) => entry.kind === 'outdated-config')).toHaveLength(1);
+    expect(result.current.validated.report).toEqual([
+      { kind: 'schema', path: 'version', message: 'Invalid literal value, expected 4' },
+    ]);
+    expect(result.current.bound.report).toEqual(result.current.validated.report);
     expect(result.current.patches.size).toBe(0);
   });
 
@@ -248,7 +251,6 @@ describe('useBoundDiagram', () => {
         editing,
         showData: true,
         queryInfo: (refId) => ({ refId, datasource: '', datasourceKind: 'panel' }),
-        legacyRules: 0,
       });
 
     it('(a) first load partial Loading (frames of A only, B unsettled): B stays loading with no problem', () => {
@@ -386,13 +388,12 @@ describe('useBoundDiagram', () => {
   });
 });
 
-describe('reportLine', () => {
+describe('reportEntrySummary', () => {
   const samples: Record<ReportEntry['kind'], ReportEntry> = {
     'unmeasured-link': { kind: 'unmeasured-link', cls: 'link', attrs: ['key', 'port'], cellIds: ['l'] },
     'end-ambiguous': { kind: 'end-ambiguous', cls: 'link', cellIds: ['l'] },
     schema: { kind: 'schema', path: 'classes.host', message: 'Unknown key' },
     yaml: { kind: 'yaml', line: 3, message: 'Bad indent' },
-    'outdated-config': { kind: 'outdated-config', version: 3 },
     'class-no-match': { kind: 'class-no-match', cls: 'base', cellIds: ['node-rtr-a'] },
     'class-cycle': { kind: 'class-cycle', cls: 'host' },
     'class-unknown-parent': { kind: 'class-unknown-parent', cls: 'host' },
@@ -444,22 +445,22 @@ describe('reportLine', () => {
   };
 
   it.each(REPORT_KINDS)('gives one non-empty line for the kind %s', (kind) => {
-    const line = reportLine(samples[kind]);
+    const line = reportEntrySummary(samples[kind]);
     expect(line.trim()).not.toBe('');
     expect(line).not.toContain('\n');
   });
 
   it('names the attribute that does not parse in bad-cap', () => {
-    expect(reportLine({ kind: 'bad-cap', attr: 'capacity', value: 'abc', cellIds: ['l'] })).toBe(
+    expect(reportEntrySummary({ kind: 'bad-cap', attr: 'capacity', value: 'abc', cellIds: ['l'] })).toBe(
       'Link speed capacity="abc" is not valid (1 cell)'
     );
-    expect(reportLine({ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l'] })).toBe(
+    expect(reportEntrySummary({ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l'] })).toBe(
       'Link speed cap="abc" is not valid (1 cell)'
     );
   });
 
   it('words cap-conflict with singular/plural count', () => {
-    expect(reportLine({ kind: 'cap-conflict', cap: '1G', capacity: '2G', cellIds: ['l'] })).toBe(
+    expect(reportEntrySummary({ kind: 'cap-conflict', cap: '1G', capacity: '2G', cellIds: ['l'] })).toBe(
       '1 cell has two different link speeds'
     );
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REPORT_KINDS, type ReportEntry } from '../binding/report';
-import { groupReport, reportGroupLine, reportLine, reportUse } from './reportView';
+import { groupReport, reportGroupLine, reportEntrySummary, reportUse } from './reportView';
 
 describe('groupReport', () => {
   it('combines one missing attribute across uses without changing the source entries', () => {
@@ -25,7 +25,6 @@ describe('groupReport', () => {
     'end-ambiguous': { kind: 'end-ambiguous', cls: 'dev', cellIds: ['a'] },
     schema: { kind: 'schema', path: 'classes.dev.bad', message: 'Unknown field' },
     yaml: { kind: 'yaml', line: 2, message: 'Bad indent' },
-    'outdated-config': { kind: 'outdated-config', version: 3 },
     'class-no-match': { kind: 'class-no-match', cls: 'dev', cellIds: ['a'] },
     'class-cycle': { kind: 'class-cycle', cls: 'dev' },
     'class-unknown-parent': { kind: 'class-unknown-parent', cls: 'dev' },
@@ -91,8 +90,6 @@ describe('groupReport', () => {
       second.refId = 'other';
     } else if ('message' in second) {
       second.message = 'Another error';
-    } else if (second.kind === 'outdated-config') {
-      second.version = 2;
     } else if (second.kind === 'unknown-class') {
       second.bind = 'other';
     } else if (second.kind === 'unknown-override') {
@@ -289,7 +286,7 @@ describe('groupReport', () => {
     ];
     for (const [entry, expected] of entries) {
       expect(reportGroupLine(groupReport([entry])[0])).toBe(expected);
-      expect(reportLine(entry)).not.toMatch(/1 cells|1 links|1 edges|1 series belong /);
+      expect(reportEntrySummary(entry)).not.toMatch(/1 cells|1 links|1 edges|1 series belong /);
     }
   });
 });
@@ -308,10 +305,10 @@ it('groups identity causes by name set, targets their class and puts information
 
 it.each([1, 2])('uses link grammar for identity entries with %s links', (n) => {
   const cellIds = Array.from({ length: n }, (_, i) => `l${i}`);
-  expect(reportLine({ kind: 'unmeasured-link', cls: 'lan', attrs: ['key', 'port'], cellIds })).toBe(
+  expect(reportEntrySummary({ kind: 'unmeasured-link', cls: 'lan', attrs: ['key', 'port'], cellIds })).toBe(
     `${n} ${n === 1 ? 'link has' : 'links have'} no measured end`
   );
-  expect(reportLine({ kind: 'end-ambiguous', cls: 'lan', cellIds })).toBe(
+  expect(reportEntrySummary({ kind: 'end-ambiguous', cls: 'lan', cellIds })).toBe(
     `${n} ${n === 1 ? 'link gets' : 'links get'} no data from ${n === 1 ? 'its' : 'their'} source end`
   );
 });

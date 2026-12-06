@@ -6,7 +6,7 @@ import {
   type ScopedVars,
   type ThresholdsConfig,
 } from '@grafana/data';
-import type { BindContext, CardContext, LinkWidthOptions, SeriesInfo } from '../types';
+import type { BindContext, LinkWidthOptions, SeriesInfo } from '../types';
 
 export interface ContextInputs {
   theme: GrafanaTheme2;
@@ -47,11 +47,4 @@ export function bindContextFor(inputs: ContextInputs): BindContext {
     display: displayOf(inputs),
     linkWidth: { ...inputs.linkWidth },
   };
-}
-
-/** The inputs of the hover card. */
-export function cardContextFor(
-  inputs: Pick<ContextInputs, 'theme' | 'replaceVariables' | 'fieldThresholds'>
-): CardContext {
-  return { theme: inputs.theme, replaceVariables: inputs.replaceVariables, fieldThresholds: inputs.fieldThresholds };
 }

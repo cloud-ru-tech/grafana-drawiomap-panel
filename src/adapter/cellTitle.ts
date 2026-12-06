@@ -179,31 +179,3 @@ export function assignTitles(cells: CellMeta[]): CellMeta[] {
   }
   return cells;
 }
-
-/** The cell id as the editor shows it (`CellMeta.handle`); the raw id for a cell that was never indexed. */
-const handleOf = (cell: Pick<CellMeta, 'handle'> | undefined, id: string): string => cell?.handle ?? id;
-
-/** What a list or a message calls a cell: its title, else its label, else its handle. */
-export function displayName(cell: Pick<CellMeta, 'title' | 'labelText' | 'handle'> | undefined, id: string): string {
-  return cell?.title || oneLine(cell?.labelText) || handleOf(cell, id);
-}
-
-/** The title of an indexed cell for a template scope (`${cellTitle}`): never empty. */
-export function scopeTitle(cell: CellMeta): string {
-  return cell.title || oneLine(cell.labelText) || cell.key || cell.id;
-}
-
-/**
- * A cell for a list that also shows the id: "<handle> (<title>)", or the handle alone when the title adds nothing.
- * The id is the handle of the editor; the title tells what it is.
- */
-export function idAndName(cell: Pick<CellMeta, 'title' | 'labelText' | 'handle'> | undefined, id: string): string {
-  const name = displayName(cell, id);
-  const handle = handleOf(cell, id);
-  return name === handle ? handle : `${handle} (${name})`;
-}
-
-/** The identity of a cell: its pg-id as the author wrote it, else its handle. */
-export function identityOf(cell: Pick<CellMeta, 'attrs' | 'handle'> | undefined, id: string): string {
-  return cell?.attrs['pg-id'] ?? handleOf(cell, id);
-}

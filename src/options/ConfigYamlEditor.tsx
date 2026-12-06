@@ -6,22 +6,13 @@ import type { ReportEntry } from '../binding/report';
 import { validateConfig } from '../model/validate';
 import { parsePath, yamlPath } from '../model/yamlPath';
 import type { Options } from '../types';
+import { useYamlMarkers, type EditorInstance, type Mark } from './useYamlMarkers';
 import { configUpdate, sortedJson } from './storedConfig';
 import { isEmptyConfig } from '../model/starter';
 import { StarterNotice, starterText } from './StarterNotice';
 import { readYaml, writeYaml } from './yamlConfig';
 
 type Props = StandardEditorProps<unknown, Record<string, never>, Options>;
-
-/** A marker with no Monaco types: `blocks` is true when the error stops the save. */
-export interface Mark {
-  blocks: boolean;
-  message: string;
-  startLineNumber: number;
-  startColumn: number;
-  endLineNumber: number;
-  endColumn: number;
-}
 
 /** The markers of a text, and the JSON to store when the YAML parses and the envelope is valid. */
 interface Check {
@@ -104,8 +95,6 @@ function entryPath(entry: ReportEntry): string {
   switch (entry.kind) {
     case 'schema':
       return entry.path;
-    case 'outdated-config':
-      return 'version';
     case 'class-cycle':
     case 'class-unknown-parent':
     case 'class-invalid-parent':
@@ -119,8 +108,6 @@ function entryMessage(entry: ReportEntry): string {
   switch (entry.kind) {
     case 'schema':
       return `${entry.path}: ${entry.message}`;
-    case 'outdated-config':
-      return `This is a version ${String(entry.version)} config. The panel reads only version 4.`;
     case 'class-cycle':
       return `Class "${entry.cls}" extends itself through its parents.`;
     case 'class-unknown-parent':
@@ -164,7 +151,7 @@ export default function ConfigYamlEditor({ value, onChange, context }: Props) {
   const [result, setResult] = useState(() => check(text));
   /** True after an edit that was not stored. */
   const [unsaved, setUnsaved] = useState(false);
-  const [instance, setInstance] = useState<{ editor: MonacoEditor; monaco: Monaco }>();
+  const [instance, setInstance] = useState<EditorInstance>();
   /** The text in the box: the editor sends a change event for the text that this component sets. */
   const textRef = useRef(text);
   /**
@@ -188,18 +175,7 @@ export default function ConfigYamlEditor({ value, onChange, context }: Props) {
     setUnsaved(false);
   }, [value]);
 
-  useEffect(() => {
-    const model = instance?.editor.getModel();
-    if (!instance || !model) {
-      return;
-    }
-    const severity = instance.monaco.MarkerSeverity;
-    instance.monaco.editor.setModelMarkers(
-      model,
-      OWNER,
-      result.marks.map(({ blocks, ...mark }) => ({ ...mark, severity: blocks ? severity.Error : severity.Warning }))
-    );
-  }, [instance, result]);
+  useYamlMarkers(instance, OWNER, result.marks);
 
   const onEdit = useCallback((next: string) => {
     if (next === textRef.current) {

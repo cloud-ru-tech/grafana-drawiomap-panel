@@ -65,9 +65,9 @@ const cases: Array<[name: string, input: unknown]> = [
   ['root: a boolean', true],
   ['root: a date', new Date(0)],
   ['root: an empty object (no version, no classes)', {}],
-  ['root: version 3 is outdated', { version: 3, patterns: [] }],
-  ['root: version 0 is outdated', { version: 0 }],
-  ['root: version -1 is outdated', { version: -1 }],
+  ['root: version 3', { version: 3, patterns: [] }],
+  ['root: version 0', { version: 0 }],
+  ['root: version -1', { version: -1 }],
   ['root: version 5 is not the literal 4', { version: 5, classes: {} }],
   ['root: version as the string "4"', { version: '4', classes: {} }],
   ['root: version missing', { classes: {} }],
@@ -98,8 +98,8 @@ const cases: Array<[name: string, input: unknown]> = [
   ['root: the class name __proto__', json('{"version": 4, "classes": {"__proto__": {}}}')],
   ['root: two bad class names and one good', v4({ '1a': {}, ok: {}, 'b c': {} })],
   ['root: several envelope problems at once, in shape order', { version: 4, freshness: 7, classes: 3, overrides: 4, extra: 1 }],
-  ['root: a version that is not a number is not outdated', { version: 'old', freshness: 7, classes: 3 }],
-  ['root: a fractional version below 4 is outdated', { version: 1.5, classes: {} }],
+  ['root: a version that is not a number', { version: 'old', freshness: 7, classes: 3 }],
+  ['root: a fractional version below 4', { version: 1.5, classes: {} }],
 
   // ---- a class item ----
   ['class: a number', v4({ a: 5 })],

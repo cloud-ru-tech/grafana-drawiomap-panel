@@ -25,8 +25,6 @@ export function entryTarget(entry: ReportEntry): EntryTarget {
     case 'schema':
     case 'unknown-ref':
       return { path: entry.path, cells: [] };
-    case 'outdated-config':
-      return { path: 'version', cells: [] };
     case 'class-cycle':
     case 'class-unknown-parent':
     case 'class-invalid-parent':
@@ -116,7 +114,6 @@ export function reportUse(path: string, displayedClass: string | undefined, conf
  * | unknown-override | cell id |
  * | schema | path and message |
  * | yaml | line and message |
- * | outdated-config | version |
  * | query-unavailable | refId, state and message |
  * | many-fields, invalid-series | refId and message |
  * | orphan-series | refId, label sets and overflow count |
@@ -222,8 +219,6 @@ function causeOf(entry: ReportEntry): unknown {
       return [entry.path, entry.message];
     case 'yaml':
       return [entry.line, entry.message];
-    case 'outdated-config':
-      return entry.version;
     case 'query-unavailable':
       return [entry.refId, entry.state, entry.message];
     case 'many-fields':
@@ -273,8 +268,6 @@ export function reportEntrySummary(entry: ReportEntry, opts: ReportSummaryOption
     }
     case 'yaml':
       return `The YAML is not valid (line ${entry.line})`;
-    case 'outdated-config':
-      return 'Old config version: the panel binds nothing';
     case 'query-unavailable':
       return `${entry.refId}: ${entry.message}`;
     case 'orphan-series': {
@@ -355,9 +348,4 @@ export function reportGroupLine(group: ReportGroup): string {
     shortPath: group.uses[0]?.label,
     useLabel: group.uses.map((use) => use.label).join(', '),
   });
-}
-
-/** The short line of a single report entry. */
-export function reportLine(entry: ReportEntry): string {
-  return reportEntrySummary(entry);
 }

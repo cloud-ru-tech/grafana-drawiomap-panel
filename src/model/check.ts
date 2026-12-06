@@ -1,3 +1,4 @@
+import { isRecord } from '../util/record';
 import type { PathPart } from './yamlPath';
 
 /**
@@ -25,9 +26,6 @@ export type Check<T> = (data: unknown, path: PathPart[], ctx: Ctx) => T | typeof
 export type Out<C> = C extends Check<infer T> ? T : never;
 /** A rule on a value of the right type: the message of the issue, or nothing. */
 type Rule<T> = (value: T) => string | undefined;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The message for a missing value or a value of the wrong type. */
 const wrongType = (ctx: Ctx, path: PathPart[], expected: string, data: unknown): typeof INVALID => {

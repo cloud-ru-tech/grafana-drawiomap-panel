@@ -938,9 +938,9 @@ describe('bindV4: the engine', () => {
     });
   });
 
-  it('a version: 3 config binds nothing and gives one outdated-config (P1.12)', () => {
-    const r = run({ version: 3, patterns: [] }, [['a', { bind: 'host', key: 'a' }]], [frame('up', { job: 'a' })]);
-    expect(r.report).toEqual([{ kind: 'outdated-config', version: 3 }]);
+  it('reports a version schema error and binds nothing for a version 3 config', () => {
+    const r = run({ version: 3, classes: {} }, [['a', { bind: 'host', key: 'a' }]], [frame('up', { job: 'a' })]);
+    expect(r.report).toEqual([{ kind: 'schema', path: 'version', message: 'Invalid literal value, expected 4' }]);
     expect(r.patches.size).toBe(0);
     expect(r.uses.size).toBe(0);
   });

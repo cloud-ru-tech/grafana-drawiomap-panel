@@ -369,7 +369,6 @@ describe('MatchReport', () => {
       { kind: 'duplicate-series', refId: 'C', labels: { job: 'node-1', if: 'eth0' } },
       { kind: 'no-edge-ends', reason: 'compressed page', cellIds: ['l1'] },
       { kind: 'cap-conflict', cap: '1G', capacity: '10G', cellIds: ['l1'] },
-      { kind: 'outdated-config', version: 3 },
     ];
     render(<MatchReport entries={[...classEntries, ...panelEntries]} counts={empty} onPick={() => {}} />);
 
@@ -385,7 +384,6 @@ describe('MatchReport', () => {
     expect(within(other).getByText('{job="node-1", if="eth0"}')).toBeTruthy();
     expect(within(other).getByText('compressed page')).toBeTruthy();
     expect(within(other).getByText('cap="1G" and capacity="10G" (cap wins)')).toBeTruthy();
-    expect(within(other).getByText('Version 3 (the panel reads version 4 only)')).toBeTruthy();
   });
 
   it('puts the entries without a class in a group of their own', () => {

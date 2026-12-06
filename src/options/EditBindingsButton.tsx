@@ -17,7 +17,7 @@ export function EditBindingsButton({ disabled }: { disabled: boolean }) {
           variant="secondary"
           icon="link"
           disabled={disabled}
-          onClick={() => setNoEditor(!requestOpen(currentAddress(), { kind: 'none' }))}
+          onClick={() => setNoEditor(!requestOpen(currentAddress()))}
           onBlur={() => setNoEditor(false)}
         >
           Edit bindings

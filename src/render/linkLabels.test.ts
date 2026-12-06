@@ -1023,20 +1023,7 @@ describe('renderLinkLabels: obstacles', () => {
     const r = stageObstacles(root, index, new Map(), 10).find((o) => o.kind === 'rect' && o.rect.y === 20);
     expect(r && r.kind === 'rect' && r.clearance).toBe(4);
   });
-  it('a 1.5 stroke with a stroke binding (painted 2.5) reserves at least 1.25', () => {
-    const node = `<g data-cell-id="n5"><g><rect x="100" y="20" width="40" height="30" stroke-width="1.5"/></g></g>`;
-    const { root, index } = build(SVG(node));
-    const patch = {
-      cellId: 'n5',
-      scope: { cell: {} },
-      urls: [],
-      shape: { color: '#00ff00', target: 'stroke' },
-    } as unknown as CellPatch;
-    applyPatches(index, new Map([['n5', patch]]), undefined, undefined, { theme, osDark: false });
-    const r = stageObstacles(root, index, new Map(), 10).find((o) => o.kind === 'rect' && o.rect.y === 20);
-    expect(r && r.kind === 'rect' && r.clearance).toBeGreaterThanOrEqual(1.25);
-  });
-  it('a stroke binding keeps the reserve of the grid through down and normal (the widest stroke is fixed)', () => {
+  it('a status border keeps the same grid clearance through down and normal', () => {
     const node = `<g data-cell-id="n6"><g><rect x="100" y="20" width="40" height="30" stroke-width="1.5"/></g></g>`;
     const { root, index } = build(SVG(node));
     const view = (state: 'down' | 'normal'): PatchStatus => ({
@@ -1048,19 +1035,20 @@ describe('renderLinkLabels: obstacles', () => {
       queryIds: ['q'],
       coverage: { available: 1, expected: 1 },
     });
-    const patch = (state: 'down' | 'normal') =>
-      ({
-        cellId: 'n6',
-        scope: { cell: {} },
-        urls: [],
-        shape: { color: '#00ff00', target: 'stroke' },
-        statusView: view(state),
-      }) as unknown as CellPatch;
+    const patch = (state: 'down' | 'normal'): CellPatch => ({
+      cellId: 'n6',
+      scope: { cell: {} },
+      urls: [],
+      statusView: view(state),
+    });
     const ctx = { theme, osDark: false };
     const grid = stageObstacles(root, index, new Map(), 10);
     const prev = applyPatches(index, new Map([['n6', patch('down')]]), undefined, undefined, ctx);
+    const shape = index.get('n6')!.shape as SVGElement;
+    expect(shape.style.strokeWidth).toBe('2.25');
     applyPatches(index, new Map([['n6', patch('normal')]]), prev, undefined, ctx);
-    expect((index.get('n6')!.shape as SVGElement).style.strokeWidth).toBe('2.5');
+    expect(shape.style.strokeWidth).toBe('');
+    expect(shape.getAttribute('stroke-width')).toBe('1.5');
     const reach = (o: ReturnType<typeof stageObstacles>) => {
       const r = o.find((x) => x.kind === 'rect' && x.rect.y === 20);
       return r && r.kind === 'rect' ? r.clearance : 0;

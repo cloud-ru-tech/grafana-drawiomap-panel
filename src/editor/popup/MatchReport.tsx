@@ -1,3 +1,4 @@
+import { formatLabels } from './formatLabels';
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
@@ -285,12 +286,6 @@ function GroupBody({
   );
 }
 
-function formatLabels(labels: Record<string, string>): string {
-  return `{${Object.entries(labels)
-    .map(([name, value]) => `${name}=${JSON.stringify(value)}`)
-    .join(', ')}}`;
-}
-
 /** The diagnostic details that the compact panel notice omits (spec 4). */
 function EntryDetails({ entry }: { entry: ReportEntry }) {
   const styles = useStyles2(getStyles);
@@ -339,12 +334,6 @@ function EntryDetails({ entry }: { entry: ReportEntry }) {
       return (
         <span className={styles.details}>
           <span>{`cap="${entry.cap}" and capacity="${entry.capacity}" (cap wins)`}</span>
-        </span>
-      );
-    case 'outdated-config':
-      return (
-        <span className={styles.details}>
-          <span>{`Version ${String(entry.version)} (the panel reads version 4 only)`}</span>
         </span>
       );
     case 'unmeasured-link':
