@@ -39,10 +39,9 @@ import { Report, type CellsFree, type ReportEntry, type UsePath } from './report
 import type { StaleAge, Status, StatusProblemKind } from './status';
 import { NO_DATA_TEXT, statusOfUse } from './statusEval';
 import { directionHistory, shownField } from './rowData';
-import { resolveTemplate, type TemplateScope } from './template';
+import { resolveLink, resolveTemplate, type TemplateScope } from './template';
 import { defaultReduce } from './units';
 import { fieldPath, LINK_FIELDS, listUses, type Use } from './uses';
-import { resolveTitle, resolveUrl } from '../interact/links';
 
 export interface BindInput {
   index: CellIndex;
@@ -682,8 +681,8 @@ function templatesOf(
   const { meta, eff } = cell;
   const cls = eff.name;
   const { replaceVariables } = run.ctx;
-  const resolves = (text: string, path: string): boolean => {
-    const r = resolveTemplate(text, scope);
+  /** The report entries of one resolved template; true when the cell fills each placeholder. */
+  const reports = (r: { missing: string[]; unresolved: string[] }, path: string): boolean => {
     r.missing
       .filter((name) => !quiet.includes(name))
       .forEach((name) => run.report.cell({ kind: 'missing-attr', cls, path, attr: name }, meta.id));
@@ -692,10 +691,15 @@ function templatesOf(
     }
     return !r.missing.length && !r.unresolved.length;
   };
+  // one substitution gives the text and the diagnostics of a URL or a title
+  const link = (text: string, place: 'url' | 'title', path: string): string | null => {
+    const r = resolveLink(text, place, scope, replaceVariables);
+    reports(r, path);
+    return r.text;
+  };
   const title = (text: string | undefined, path: string): string | null | undefined =>
-    text === undefined ? undefined : resolves(text, path) ? resolveTitle(text, scope, replaceVariables) : null;
-  const url = (text: string, path: string): string | null =>
-    resolves(text, path) ? resolveUrl(text, scope, replaceVariables) : null;
+    text === undefined ? undefined : link(text, 'title', path);
+  const url = (text: string, path: string): string | null => link(text, 'url', path);
   const urls: LinkTarget[] = [];
   if (eff.url !== undefined) {
     const href = url(eff.url, fieldPath(eff, 'url'));
@@ -716,16 +720,9 @@ function templatesOf(
   const rows = eff.rows.flatMap((row): RowSlot[] => {
     const path = row.origin;
     if (row.kind === 'metadata') {
-      return resolves(row.text, `${path}.text`)
-        ? [
-            {
-              path,
-              kind: row.kind,
-              label: row.label,
-              text: resolveTemplate(row.text, scope).text,
-              ...rowLink(row, path),
-            },
-          ]
+      const r = resolveTemplate(row.text, scope);
+      return reports(r, `${path}.text`)
+        ? [{ path, kind: row.kind, label: row.label, text: r.text, ...rowLink(row, path) }]
         : [];
     }
     if (row.kind === 'drilldown') {

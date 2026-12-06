@@ -1,4 +1,5 @@
-import type { Labels } from '@grafana/data';
+import type { Labels, ScopedVars } from '@grafana/data';
+import { isAllowedUrl } from './url';
 
 /** A mark that no variable syntax of replaceVariables reads: no `\w`, no `{`, no `[`. */
 const BREAK = '\uE001';
@@ -159,4 +160,45 @@ export function formatBareVariables(url: string): string {
     const name = bare ?? old;
     return name === undefined || name.startsWith('__') ? whole : `\${${name}:percentencode}`;
   });
+}
+
+/** A resolved URL or title, with what the cell could not fill. */
+export interface ResolvedLink {
+  /** The final text. Null when the panel does not show the item. */
+  text: string | null;
+  /** the attributes that the cell or an edge end does not have: the `missing-attr` entries */
+  missing: string[];
+  /** `labels.x` and `value` with no single status series: the `template-unresolved` entries */
+  unresolved: string[];
+}
+
+/**
+ * A URL or a title of a cell, resolved in one substitution (spec 3.3, A17). The bind reads the text and the
+ * diagnostics from the same pass.
+ *
+ * - A URL: the scope placeholders with shield(encodeURIComponent(value)), the bare dashboard variables as
+ *   `${name:percentencode}`, replaceVariables, unshield, then `isAllowedUrl` on the final text.
+ * - A title (urlTitle, a drilldown label) is text: the scope placeholders with shield(value), replaceVariables, then
+ *   unshield. No encoding and no format step.
+ *
+ * The encode ends in shield, so that neither a value nor the text around it (`$${key}`, `[[${key}]]`) gives a
+ * dashboard variable. The text is null for a schema error, for a placeholder that the cell cannot fill, and for a URL
+ * that `isAllowedUrl` refuses.
+ */
+export function resolveLink(
+  text: string,
+  place: 'url' | 'title',
+  scope: TemplateScope,
+  replaceVariables: (s: string, v?: ScopedVars) => string
+): ResolvedLink {
+  const encode = place === 'url' ? (v: string) => shield(encodeURIComponent(v)) : shield;
+  const { text: filled, missing, unresolved } = resolveTemplate(text, scope, encode);
+  if (missing.length > 0 || unresolved.length > 0 || checkTemplate(text, place).length > 0) {
+    return { text: null, missing, unresolved };
+  }
+  if (place === 'title') {
+    return { text: unshield(replaceVariables(filled)), missing, unresolved };
+  }
+  const href = unshield(replaceVariables(formatBareVariables(filled)));
+  return { text: isAllowedUrl(href) ? href : null, missing, unresolved };
 }
