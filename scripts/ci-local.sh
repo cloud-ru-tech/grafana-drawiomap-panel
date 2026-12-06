@@ -15,6 +15,9 @@ if [ "${SKIP_INSTALL:-0}" != 1 ]; then
   npm ci
 fi
 
+step "check:privacy"
+npm run check:privacy
+
 # The checks do not use each other's output: they run at the same time, each one with its output in a file. Each step
 # prints in a fixed order, as soon as it ends and the steps before it have printed. One failed step fails the script.
 # ESLint and Prettier run without `npm run lint`: that script also runs the import guards (check:imports), and the
