@@ -23,12 +23,11 @@ const patches: PatchMap = new Map<string, CellPatch>([
     'n1',
     {
       cellId: 'n1',
-      scope: { cell: {} },
       urls: [],
       shape: { status: 'ok', color: '#123456', target: 'none', stepIndex: -1, text: '41 Mb/s' },
     },
   ],
-  ['e1', { cellId: 'e1', scope: { cell: {} }, urls: [], link: { a2b: half, b2a: half, labelMode: 'percent' } }],
+  ['e1', { cellId: 'e1', urls: [], link: { a2b: half, b2a: half, labelMode: 'percent' } }],
 ]);
 const opts = { theme: createTheme(), osDark: false, linkWidth: { min: 2, max: 10 } };
 

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { assignTitles } from '../adapter/cellTitle';
-import { applyContract, attachLinkLabels, cellMetaFromAttrs, nodeIcons, nodeParts } from '../adapter/portograph';
+import { applyContract, attachLinkLabels, cellMetaFromAttrs, nodeParts } from '../adapter/portograph';
 import type { CellEntry, CellIndex } from '../types';
 import { markerEnd } from './geometry';
 import { sanitizeSvg } from './sanitize';
@@ -100,8 +100,6 @@ function oracleBuildCellIndex(root: SVGSVGElement): CellIndex {
       ends,
       label: label.el,
       original: {
-        fill: shape?.style.fill,
-        stroke: shape?.style.stroke ?? line?.style.stroke,
         strokeWidth: (line ?? (shape as SVGElement | undefined))?.style.strokeWidth,
         text: label.text,
         labelNodes: label.el && Array.from(label.el.childNodes, (n) => n.cloneNode(true)),
@@ -112,12 +110,8 @@ function oracleBuildCellIndex(root: SVGSVGElement): CellIndex {
   applyContract(metas);
   attachLinkLabels(metas);
   assignTitles(metas);
-  const icons = nodeIcons(metas);
   const owners = nodeParts(metas);
   for (const entry of index.values()) {
-    if (entry.meta.kind === 'node') {
-      entry.iconId = icons.get(entry.meta.key);
-    }
     entry.ownerId = owners.get(entry.meta.id);
   }
   return index;
@@ -145,7 +139,6 @@ function expectSameEntry(actual: CellEntry, expected: CellEntry, id: string): vo
   expect(aNodes?.length, `${at} label node count`).toBe(eNodes?.length);
   aNodes?.forEach((n, i) => expect(n.isEqualNode(eNodes![i]), `${at} label node ${i}`).toBe(true));
   expect(actual.meta, `${at} meta`).toEqual(expected.meta);
-  expect(actual.iconId, `${at} iconId`).toEqual(expected.iconId);
   expect(actual.ownerId, `${at} ownerId`).toEqual(expected.ownerId);
 }
 

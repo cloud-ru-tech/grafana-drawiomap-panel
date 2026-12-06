@@ -33,7 +33,6 @@ function bind(input: PanelData, selected = samples): FreshnessPatchMap<Status> {
       'node-1',
       {
         cellId: 'node-1',
-        scope: { cell: {} },
         urls: [],
         statusV4: check.reason ? { state: 'missing', reason: check.reason } : check.stale ? stale : normal,
         staleStatusV4: check.deadline === undefined ? undefined : { after: check.deadline, status: stale },
@@ -122,7 +121,7 @@ describe('useStaleStatusV4', () => {
       },
     };
     patches.get('node-1')!.link = link;
-    const untouched = { cellId: 'link-1', scope: { cell: {} }, urls: [], link };
+    const untouched = { cellId: 'link-1', urls: [], link };
     patches.set('link-1', untouched);
     const view = renderHook(() => useStaleStatusV4(patches));
     await act(async () => vi.advanceTimersByTimeAsync(1001));

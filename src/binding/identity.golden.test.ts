@@ -8,7 +8,6 @@
  * step (AC4). Case 8 is the one case that changes on purpose, in step S4b (AC26, change C6). Each case binds a config
  * with the cells in the form that a generator or an author writes today, and keeps for each cell: the uses and their
  * series, the status, the text, the halves of a link, the URLs, the rows and the card; and the match report.
- * `patch.scope` is not in the record.
  *
  * To read the snapshot: `src/binding/__snapshots__/identity.golden.test.ts.snap`. Each case is one entry. Do not
  * update a snapshot to make a test pass. A change of a case 1–7 snapshot is a failure of the step.

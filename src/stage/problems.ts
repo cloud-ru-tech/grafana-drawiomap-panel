@@ -81,7 +81,6 @@ export interface BuildProblemsInput {
   index: CellIndex;
   data: Pick<PanelData, 'errors' | 'error' | 'request' | 'timeRange'>;
   queryInfo: (refId: string) => QueryInfo;
-  legacyRules?: number;
   /** Panel edit shows setup problems and adds author guidance to no-data status details. */
   editing: boolean;
   /** The Show problems option (default true). Off hides data problems; panel edit still shows setup problems. */

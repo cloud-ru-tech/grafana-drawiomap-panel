@@ -140,7 +140,7 @@ function largeMapWithOverlay() {
   const patches: PatchMap = new Map();
   for (const [id, entry] of map.index) {
     if (entry.line) {
-      const patch: CellPatch = { cellId: id, scope: { cell: {} }, urls: [], link: { a2b: half, b2a: half } };
+      const patch: CellPatch = { cellId: id, urls: [], link: { a2b: half, b2a: half } };
       patches.set(id, patch);
     }
   }

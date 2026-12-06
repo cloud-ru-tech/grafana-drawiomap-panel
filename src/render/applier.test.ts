@@ -39,11 +39,7 @@ function build(): CellIndex {
     shape: n1.querySelector('rect')!,
     arrows: [],
     label: n1.querySelector('text')!,
-    original: {
-      fill: n1.querySelector('rect')!.style.fill,
-      stroke: n1.querySelector('rect')!.style.stroke,
-      text: 'rtr-a',
-    },
+    original: { text: 'rtr-a' },
   });
   const n2 = g('n2');
   index.set('n2', {
@@ -52,7 +48,7 @@ function build(): CellIndex {
     shape: n2.querySelector('rect')!,
     arrows: [],
     label: n2.querySelector('foreignObject')!,
-    original: { fill: '', text: 'old' },
+    original: { text: 'old' },
   });
   for (const id of ['i1', 'i2']) {
     const icon = g(id);
@@ -62,7 +58,7 @@ function build(): CellIndex {
       group: icon,
       shape: el,
       arrows: [],
-      original: { fill: el.style.fill, stroke: el.style.stroke },
+      original: {},
     });
   }
   const e1 = g('e1');
@@ -72,7 +68,7 @@ function build(): CellIndex {
     group: e1,
     line: paths[0],
     arrows: [paths[1]],
-    original: { stroke: '', strokeWidth: '' },
+    original: { strokeWidth: '' },
   });
   for (const id of ['n3', 'n4', 'n5']) {
     const node = g(id);
@@ -82,7 +78,7 @@ function build(): CellIndex {
       group: node,
       shape: rect,
       arrows: [],
-      original: { fill: rect.style.fill, stroke: rect.style.stroke, strokeWidth: rect.style.strokeWidth },
+      original: { strokeWidth: rect.style.strokeWidth },
     });
   }
   return index;
@@ -109,7 +105,6 @@ const RED = /^(#ff0000|rgb\(255, 0, 0\))$/;
 const sameColour = (v: string) => v.replace(/rgb\((\d+), (\d+), (\d+)\)/g, 'rgb($1 $2 $3)');
 const patch = (cellId: string, p: Partial<CellPatch>): CellPatch => ({
   cellId,
-  scope: { cell: {} },
   urls: [],
   ...p,
 });
@@ -158,24 +153,24 @@ describe('applyPatches', () => {
       coverage: { available: 1, expected: 1 },
     };
     const p: CellPatch = { ...patch('n1', {}), statusView };
+    const drawn = (index.get('n1')!.shape as SVGElement).style.fill;
     const prev = applyPatches(index, new Map([['n1', p]]));
     expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('down');
     expect(index.get('n1')!.group.getAttribute('data-dmap-reason')).toBe('Device down');
     expect(index.get('n1')!.group.getAttribute('aria-label')).toBe('rtr-a: down. Device down');
     const normal: CellPatch = { ...p, statusView: { ...statusView, state: 'normal', reason: 'Healthy' } };
     applyPatches(index, new Map([['n1', normal]]), prev);
-    expect(sameColour((index.get('n1')!.shape as SVGElement).style.fill)).toBe(
-      sameColour(index.get('n1')!.original.fill ?? '')
-    );
+    expect(sameColour((index.get('n1')!.shape as SVGElement).style.fill)).toBe(sameColour(drawn));
     applyPatches(index, new Map(), prev);
     expect(index.get('n1')!.group.hasAttribute('data-dmap-reason')).toBe(false);
   });
   it('tags a text patch and keeps the diagram fill', () => {
     const index = build();
     const patches: PatchMap = new Map([['n1', patch('n1', { shape: shape() })]]);
-    const done = applyPatches(index, patches);
     const rect = index.get('n1')!.shape as SVGElement;
-    expect(rect.style.fill).toBe(index.get('n1')!.original.fill);
+    const drawn = rect.style.fill;
+    const done = applyPatches(index, patches);
+    expect(rect.style.fill).toBe(drawn);
     expect(index.get('n1')!.group.getAttribute('data-dmap-target')).toBe('none');
     expect(rect.getAttribute('fill')).toBe('#fff');
     expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('ok');
@@ -300,11 +295,12 @@ describe('applyPatches', () => {
       ['n1', patch('n1', { shape: shape({ text: 'x' }) })],
       ['e1', patch('e1', { link: { a2b: ok() } })],
     ]);
+    const rect = index.get('n1')!.shape as SVGElement;
+    const drawn = rect.style.fill;
     const prev = applyPatches(index, first);
     const done = applyPatches(index, new Map(), prev);
     expect(done.keys.size).toBe(0);
-    const rect = index.get('n1')!.shape as SVGElement;
-    expect(sameColour(rect.style.fill)).toBe(sameColour(index.get('n1')!.original.fill ?? ''));
+    expect(sameColour(rect.style.fill)).toBe(sameColour(drawn));
     expect(index.get('n1')!.label!.textContent).toBe('rtr-a');
     expect(index.get('n1')!.group.hasAttribute('data-dmap-status')).toBe(false);
     expect(index.get('n1')!.group.hasAttribute('tabindex')).toBe(false);
@@ -401,7 +397,6 @@ describe('applyPatches shape targets', () => {
 describe('applyPatches with a patched icon cell', () => {
   it('a changed description of the node leaves the grey of the icon cell in place', () => {
     const index = build();
-    index.get('n1')!.iconId = 'i1';
     index.get('i1')!.ownerId = 'n1';
     // n2 stands for a description of n1: a part outside the node group
     index.get('n2')!.ownerId = 'n1';

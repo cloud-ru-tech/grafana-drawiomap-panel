@@ -46,7 +46,6 @@ const statusPatch = (
   cellId,
   {
     cellId,
-    scope: { cell: {} },
     urls: [],
     statusView: {
       state: opts.severity,

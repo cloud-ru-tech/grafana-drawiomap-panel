@@ -58,13 +58,9 @@ export interface CellEntry {
   ends?: Array<{ el: SVGGraphicsElement; end: 'start' | 'end' }>;
   /** Label element: a <text>, the <g> around the <text> lines of a multi-line label, or a foreignObject. */
   label?: Element;
-  /** Node only: the cell id of its icon (see adapter/portograph nodeIcons). */
-  iconId?: string;
   /** Node parts outside the node group (icon, icon tile, description): the cell id of the node. */
   ownerId?: string;
   original: {
-    fill?: string;
-    stroke?: string;
     /** Inline stroke-width of the edge line, or of the vertex shape. */
     strokeWidth?: string;
     text?: string;
@@ -122,8 +118,8 @@ export interface Options {
    * the inspector (spec 5.4).
    */
   build?: string;
-  /** Removed: the rules of version 1. A saved value loads, the panel ignores it and shows a warning. */
-  rules?: unknown[];
+  /** Removed: the rules of version 1. A saved value loads and the panel ignores it. */
+  rules?: unknown;
   zoom: ZoomOptions;
   linkWidth: LinkWidthOptions;
   /** Removed: the status band above the diagram. Saved maxRows 0 reads as problems.show false; any other value reads as true. */
@@ -270,17 +266,6 @@ export type CapacitySource = 'series' | 'attr' | 'none';
 /** unbound: the direction is configured but cannot bind for this cell (its query is unknown, skipped or unusable) */
 export type BindStatus = 'ok' | 'nodata' | 'unbound';
 
-export interface TemplateScope {
-  cell: Record<string, string>;
-  from?: Record<string, string>;
-  to?: Record<string, string>;
-  labels?: Record<string, string>;
-  value?: string;
-  percent?: string;
-  /** readable title of the cell (adapter/cellTitle); a root of its own, so it never collides with a metadata key */
-  cellTitle?: string;
-}
-
 export interface HalfState {
   status: BindStatus;
   color: string;
@@ -375,7 +360,6 @@ export interface StatusV4Fields {
 
 export interface CellPatch {
   cellId: string;
-  scope: TemplateScope;
   /** `labelMode`: what the value label of each half shows (`display.link.label.mode`, `none` when absent) */
   link?: { a2b?: HalfState; b2a?: HalfState; labelMode?: LinkLabelMode; arrow?: ArrowStyle };
   shape?: ShapeState;

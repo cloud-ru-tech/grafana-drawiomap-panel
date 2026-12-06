@@ -447,7 +447,6 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     const status = missingStatus(reason, '', statusKind);
     out.patches.set(meta.id, {
       cellId: meta.id,
-      scope: { cell: meta.attrs },
       urls: [],
       unavailable: { reason, color: noDataColor(ctx.theme) },
       statusV4: status,
@@ -627,7 +626,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       }
     }
 
-    const patch: PatchV4 = { cellId: meta.id, scope: { cell: meta.attrs }, urls: [] };
+    const patch: PatchV4 = { cellId: meta.id, urls: [] };
     const statusUse = uses.find((u) => u.kind === 'status');
     const statusResult = statusUse ? results.get(statusUse.path) : undefined;
     let status: StatusV4 | undefined;

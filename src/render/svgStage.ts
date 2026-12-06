@@ -1,5 +1,5 @@
 import { assignTitles } from '../adapter/cellTitle';
-import { applyContract, attachLinkLabels, cellMetaFromAttrs, nodeIcons, nodeParts } from '../adapter/portograph';
+import { applyContract, attachLinkLabels, cellMetaFromAttrs, nodeParts } from '../adapter/portograph';
 import { markerEnd } from './geometry';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 
@@ -161,8 +161,6 @@ export function buildCellIndex(root: SVGSVGElement): CellIndex {
       ends,
       label: label.el,
       original: {
-        fill: shape?.style.fill,
-        stroke: shape?.style.stroke ?? line?.style.stroke,
         strokeWidth: (line ?? (shape as SVGElement | undefined))?.style.strokeWidth,
         text: label.text,
         labelNodes: label.el && Array.from(label.el.childNodes, (n) => n.cloneNode(true)),
@@ -175,12 +173,8 @@ export function buildCellIndex(root: SVGSVGElement): CellIndex {
   applyContract(metas);
   attachLinkLabels(metas);
   assignTitles(metas);
-  const icons = nodeIcons(metas);
   const owners = nodeParts(metas);
   for (const entry of index.values()) {
-    if (entry.meta.kind === 'node') {
-      entry.iconId = icons.get(entry.meta.key);
-    }
     entry.ownerId = owners.get(entry.meta.id);
   }
   return index;

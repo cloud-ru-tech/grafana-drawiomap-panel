@@ -15,7 +15,6 @@ const svg = readFileSync(resolve(__dirname, '../../fixtures/authoring.svg'), 'ut
 const NONE: StageSelection = { selected: [], affected: [], highlight: [] };
 const patch = (cellId: string, text: string): CellPatch => ({
   cellId,
-  scope: { cell: {} },
   shape: { status: 'ok', color: '', target: 'none', stepIndex: -1, text },
   urls: [],
 });
@@ -109,7 +108,6 @@ describe('DiagramStage', () => {
     };
     const link: CellPatch = {
       cellId: 'link-1',
-      scope: { cell: {} },
       urls: [],
       link: { a2b: half, b2a: half, labelMode: 'percent' },
     };

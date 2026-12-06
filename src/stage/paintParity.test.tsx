@@ -69,13 +69,11 @@ const half = (over: Partial<HalfState> = {}): HalfState => ({
 });
 const node = (cellId: string, text: string): CellPatch => ({
   cellId,
-  scope: { cell: {} },
   shape: { status: 'ok', text, color: '', target: 'none', stepIndex: -1 },
   urls: [],
 });
 const link = (halves: { a2b?: HalfState; b2a?: HalfState }): CellPatch => ({
   cellId: 'link-1',
-  scope: { cell: {} },
   urls: [],
   link: { ...halves, labelMode: 'percent' },
 });

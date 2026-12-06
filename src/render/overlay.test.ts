@@ -67,7 +67,6 @@ const half = (over: Partial<HalfState> = {}): HalfState => ({
 });
 const patch = (cellId: string, p: Partial<CellPatch>): CellPatch => ({
   cellId,
-  scope: { cell: {} },
   urls: [],
   ...p,
   // Keep the existing geometry checks on the triangle style.

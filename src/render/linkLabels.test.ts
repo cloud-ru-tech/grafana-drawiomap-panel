@@ -57,7 +57,6 @@ const half = (over: Partial<HalfState> = {}): HalfState => ({
 const nodata = (): HalfState => ({ status: 'nodata', color: '#888', width: 2, label: 'no data', stepIndex: -1 });
 const linkPatch = (cellId: string, link: CellPatch['link']): CellPatch => ({
   cellId,
-  scope: { cell: {} },
   urls: [],
   link,
 });
@@ -1005,7 +1004,6 @@ describe('renderLinkLabels: obstacles', () => {
     };
     const down: CellPatch = {
       cellId: 'n3',
-      scope: { cell: {} },
       urls: [],
       statusView,
     };
@@ -1037,7 +1035,6 @@ describe('renderLinkLabels: obstacles', () => {
     });
     const patch = (state: 'down' | 'normal'): CellPatch => ({
       cellId: 'n6',
-      scope: { cell: {} },
       urls: [],
       statusView: view(state),
     });

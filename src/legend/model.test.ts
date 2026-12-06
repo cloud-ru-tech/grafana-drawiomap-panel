@@ -40,7 +40,7 @@ const half = (s: SeriesInfo, over: Partial<HalfState> = {}): HalfState => ({
 });
 const link = (cellId: string, a2b?: HalfState, b2a?: HalfState): [string, CellPatch] => [
   cellId,
-  { cellId, scope: { cell: {} }, urls: [], link: { a2b, b2a } },
+  { cellId, urls: [], link: { a2b, b2a } },
 ];
 type Status = StatusView & StatusV4Fields;
 const status = (refId: string, color: string, text = '–'): Status => ({
@@ -54,10 +54,7 @@ const status = (refId: string, color: string, text = '–'): Status => ({
   color,
   text,
 });
-const node = (cellId: string, statusView: Status): [string, CellPatch] => [
-  cellId,
-  { cellId, scope: { cell: {} }, urls: [], statusView },
-];
+const node = (cellId: string, statusView: Status): [string, CellPatch] => [cellId, { cellId, urls: [], statusView }];
 const legendOf = (cells: Array<[string, CellPatch]>, f: Field, refId: string, context = ctx) =>
   buildLegendV4(new Map(cells) as PatchMap, new Map([[refId, f]]), context);
 

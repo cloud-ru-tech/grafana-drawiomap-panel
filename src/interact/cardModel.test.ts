@@ -343,7 +343,6 @@ describe('staleDeadline', () => {
 describe('opensCard', () => {
   const bare = (over: Partial<Parameters<typeof opensCard>[0]> = {}): Parameters<typeof opensCard>[0] => ({
     cellId: 'node-rtr-a',
-    scope: { cell: { key: 'node-rtr-a' } },
     urls: [],
     ...over,
   });

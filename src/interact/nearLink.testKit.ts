@@ -26,7 +26,7 @@ export function nearStage(links: Record<string, string>, nodes: Record<string, s
       arrows: [],
       original: {},
     });
-    patches.set(id, { cellId: id, scope: { cell: {} }, urls: [] });
+    patches.set(id, { cellId: id, urls: [] });
   }
   const half = { status: 'ok', color: '#00ff00', width: 1, label: '', stepIndex: 0 } as const;
   for (const id of Object.keys(links)) {
@@ -38,7 +38,7 @@ export function nearStage(links: Record<string, string>, nodes: Record<string, s
       arrows: [],
       original: {},
     });
-    const patch: CellPatch = { cellId: id, scope: { cell: {} }, urls: [], link: { a2b: half, b2a: half } };
+    const patch: CellPatch = { cellId: id, urls: [], link: { a2b: half, b2a: half } };
     patches.set(id, patch);
   }
   renderOverlay(root, index, patches, { theme: createTheme(), maxWidth: 10 });

@@ -54,10 +54,7 @@ const patchesOf = (changed = -1, text = '41'): PatchMap =>
   new Map(
     Array.from({ length: LINKS }, (_, l): [string, CellPatch] => {
       const t = l === changed ? text : '41';
-      return [
-        `l${l}`,
-        { cellId: `l${l}`, scope: { cell: {} }, urls: [], link: { a2b: half(t), b2a: half(t), labelMode: 'value' } },
-      ];
+      return [`l${l}`, { cellId: `l${l}`, urls: [], link: { a2b: half(t), b2a: half(t), labelMode: 'value' } }];
     })
   );
 

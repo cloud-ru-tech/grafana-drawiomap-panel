@@ -61,9 +61,9 @@ describe('buildCellIndex on demo-l3', () => {
     const e = index.get('pg-link~isp-a:pppoe->rtr-a:wan1')!;
     expect(e.meta.labelText).toContain('metric 10');
   });
-  it('records original styles for reset', () => {
+  it('records the drawn label text for the reset', () => {
     const n = index.get('pg-node~rtr-a')!;
-    expect(n.original).toHaveProperty('fill');
+    expect(n.original.text).toBe(n.meta.labelText);
   });
   it('records detached clones of the label markup', () => {
     const n = index.get('pg-node~rtr-a')!;
@@ -111,12 +111,10 @@ describe('buildCellIndex on hand-drawn', () => {
   });
 });
 
-describe('node icons on demo-l3', () => {
+describe('node parts on demo-l3', () => {
   const c = document.createElement('div');
   const index = buildCellIndex(mountSvg(c, fixture('demo-l3')));
-  it('links each node to its icon cell, the icon tile first', () => {
-    expect(index.get('pg-node~rtr-a')!.iconId).toBe('pg-icon~rtr-a');
-    expect(index.get('pg-node~lte')!.iconId).toBe('pg-iconTile~lte');
+  it('reads the shape of an icon cell', () => {
     expect(index.get('pg-icon~rtr-a')!.shape?.localName).toBe('ellipse');
   });
   it('marks the icon cells with their node', () => {

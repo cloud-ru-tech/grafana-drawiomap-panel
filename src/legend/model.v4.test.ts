@@ -56,7 +56,7 @@ const status = (refId: string, state: StatusView['state'], color?: string, text 
 });
 const cell = (cellId: string, statusView?: Status, link?: CellPatch['link']): [string, CellPatch] => [
   cellId,
-  { cellId, scope: { cell: {} }, urls: [], statusView, link },
+  { cellId, urls: [], statusView, link },
 ];
 const offline = (id: string) => cell(id, status('scrape_up', 'normal', named('magenta'), 'Offline'));
 const online = (id: string) => cell(id, status('scrape_up', 'normal', named('transparent'), 'Online'));
