@@ -167,27 +167,6 @@ function iconCells(cells: CellMeta[]): { tagged: Map<string, string[]>; byId: Se
 }
 
 /**
- * Node key → cell id of the icon shape that takes the state colour. The icon is the cell with
- * pg-kind="node-icon" and pg-of=<node pg-id> (older exports: the cell pg-icon~<pg-id>). Some icons are
- * a white glyph on a tile (pg-iconTile~<pg-id>). Then the tile takes the colour.
- */
-export function nodeIcons(cells: CellMeta[]): Map<string, string> {
-  const { tagged, byId } = iconCells(cells);
-  const out = new Map<string, string>();
-  for (const c of cells) {
-    if (c.kind !== 'node' || out.has(c.key)) {
-      continue;
-    }
-    const tile = `pg-iconTile~${c.key}`;
-    const id = byId.has(tile) ? tile : (tagged.get(c.key)?.[0] ?? [`pg-icon~${c.key}`].find((i) => byId.has(i)));
-    if (id) {
-      out.set(c.key, id);
-    }
-  }
-  return out;
-}
-
-/**
  * Cell id → owner cell id, for the cells that draw a part of a node or a link outside its group: the icon, the
  * icon tile, the description, the link label (pg-linkLabel~<link pg-id>), and each other cell with pg-of whose
  * own kind is not node, link or port. A hover on such a cell is a hover on its owner.
