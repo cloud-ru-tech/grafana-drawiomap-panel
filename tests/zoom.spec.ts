@@ -1,5 +1,6 @@
 import { devices, type Locator, type Page } from '@playwright/test';
 import { type DashboardPage } from '@grafana/plugin-e2e';
+import { regionProbe } from './authoring-controls';
 import { expect, test } from './authoring-fixtures';
 // The screenshots show the timestamp in the browser time zone: a fixed zone keeps the zone of the test machine out.
 test.use({ timezoneId: 'Europe/Berlin' });
@@ -26,58 +27,26 @@ test.describe('live zoom on the desktop', () => {
     await gotoDashboardPage({ uid });
     const panel = page.getByTestId('dmap-panel');
     await expect(panel.locator('[data-dmap-chart] canvas')).toBeVisible();
-    const read = () =>
-      panel.evaluate((el) => {
+    const read = async () => {
+      const probe = await panel.evaluate(regionProbe, {
+        anchor: '[data-cell-id="chart-1"] rect',
+        region: '[data-dmap-chart="chart-1"]',
+      });
+      const rest = await panel.evaluate((el) => {
         const shape = el.querySelector<SVGGraphicsElement>('[data-cell-id="chart-1"] rect')!;
         const portal = el.querySelector<HTMLElement>('[data-dmap-chart="chart-1"]')!;
-        /** The client points of a region (HTML on the chart plane): the box of its clip, the plane, the region. */
-        const regionPoint = (region: HTMLElement, x: number, y: number) => {
-          const plane = region.parentElement!;
-          const clip = plane.parentElement!.getBoundingClientRect();
-          const matrix = (node: Element) => {
-            const t = getComputedStyle(node).transform;
-            return t === 'none' ? new DOMMatrix() : new DOMMatrix(t);
-          };
-          const p = matrix(plane).multiply(matrix(region)).transformPoint(new DOMPoint(x, y));
-          return [p.x + clip.left, p.y + clip.top];
-        };
-        const regionQuad = (region: HTMLElement) => {
-          const [w, h] = [region.offsetWidth, region.offsetHeight];
-          return [
-            [0, 0],
-            [w, 0],
-            [0, h],
-            [w, h],
-          ].map(([x, y]) => regionPoint(region, x, y));
-        };
-        const corners = (node: SVGGraphicsElement) => {
-          const b = node.getBBox(),
-            m = node.getScreenCTM()!;
-          return [
-            [b.x, b.y],
-            [b.x + b.width, b.y],
-            [b.x, b.y + b.height],
-            [b.x + b.width, b.y + b.height],
-          ].map(([x, y]) => {
-            const point = new DOMPoint(x, y).matrixTransform(m);
-            return [point.x, point.y];
-          });
-        };
-        const expected = corners(shape),
-          actual = regionQuad(portal);
         const canvas = portal.querySelector('canvas');
         const pixels = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
         return {
-          error: Math.max(...actual.flatMap((p, i) => p.map((v, k) => Math.abs(v - expected[i][k])))),
           painted: pixels?.some((v, i) => i % 4 === 3 && v > 0),
-          width: portal.offsetWidth,
-          height: portal.offsetHeight,
           viewBox: el.querySelector('svg')!.getAttribute('viewBox'),
           screenWidth: shape.getBoundingClientRect().width,
           paintOrder: !!portal.closest('[data-dmap-chart-layer]'),
           pointerEvents: getComputedStyle(portal).pointerEvents,
         };
       });
+      return { error: probe.error, width: probe.width, height: probe.height, ...rest };
+    };
     const verify = async () => {
       let value = await read();
       await expect
