@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTheme } from '@grafana/data';
 import type { CellPatch, PatchMap } from '../types';
 import { okHalf } from '../binding/halfTestKit';
 import { buildCellIndex } from './svgStage';
-import { paintStage } from './paintStage';
+import { stagePainter } from './paintStage';
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200">
   <g data-cell-id="n1"><g><rect x="0" y="80" width="40" height="40"/></g></g>
@@ -34,10 +34,14 @@ function build() {
   return { root, index: buildCellIndex(root) };
 }
 
-describe('paintStage', () => {
+describe('stagePainter', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'fonts');
+  });
+
   it('applies the patches, draws the overlay and puts the value labels above it', () => {
     const { root, index } = build();
-    paintStage(root, index, patches, undefined, opts);
+    stagePainter(root, index).paint(patches, opts);
     expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('ok');
     expect(root.querySelectorAll('g.dmap-overlay polyline.dmap-half')).toHaveLength(2);
     expect(root.querySelectorAll('text.dmap-link-label')).toHaveLength(2);
@@ -47,29 +51,72 @@ describe('paintStage', () => {
       .querySelectorAll('g.dmap-overlay > polyline.dmap-half')
       .forEach((el) => expect(el.getAttribute('stroke-dasharray')).toMatch(/^[\d.]+ [\d.]+ /));
     expect(root.querySelector('mask, [mask]')).toBeNull();
+    stagePainter(root, index).dispose();
   });
 
-  it('changes no cell, overlay or label for the same patches with the applied state it returned', () => {
+  it('is one painter per root: the same patches again change no cell, overlay or label', () => {
     const { root, index } = build();
-    const applied = paintStage(root, index, patches, undefined, opts);
+    stagePainter(root, index).paint(patches, opts);
     const observer = new MutationObserver(() => {});
     observer.observe(root, { subtree: true, attributes: true, childList: true, characterData: true });
-    paintStage(root, index, patches, applied, opts);
+    stagePainter(root, index).paint(patches, opts);
     // only the counters of the label layer are written again, with the same values
     const records = observer
       .takeRecords()
       .map((r) => `${(r.target as Element).getAttribute('class')} ${r.attributeName}`);
     expect(records).toEqual(['dmap-link-labels data-dmap-labels-placed', 'dmap-link-labels data-dmap-labels-dropped']);
     observer.disconnect();
+    stagePainter(root, index).dispose();
+  });
+
+  it('forgets the applied state on dispose: the next painter of the root writes the cells again', () => {
+    const { root, index } = build();
+    const painter = stagePainter(root, index);
+    painter.paint(patches, opts);
+    painter.dispose();
+    const observer = new MutationObserver(() => {});
+    observer.observe(index.get('n1')!.group, { attributes: true });
+    const next = stagePainter(root, index);
+    expect(next).not.toBe(painter);
+    next.paint(patches, opts);
+    expect(observer.takeRecords().length).toBeGreaterThan(0);
+    observer.disconnect();
+    next.dispose();
   });
 
   it('makes only the interactive cells buttons; without the set every patched cell is one', () => {
     const marked = build();
-    paintStage(marked.root, marked.index, patches, undefined, { ...opts, interactive: new Set(['e1']) });
+    stagePainter(marked.root, marked.index).paint(patches, { ...opts, interactive: new Set(['e1']) });
     expect(marked.index.get('n1')!.group.getAttribute('role')).toBeNull();
     expect(marked.index.get('e1')!.group.getAttribute('role')).toBe('button');
     const all = build();
-    paintStage(all.root, all.index, patches, undefined, opts);
+    stagePainter(all.root, all.index).paint(patches, opts);
     expect(all.index.get('n1')!.group.getAttribute('role')).toBe('button');
+    stagePainter(marked.root, marked.index).dispose();
+    stagePainter(all.root, all.index).dispose();
+  });
+
+  it('hides the value labels when the view makes a glyph too small, and shows them again', () => {
+    const { root, index } = build();
+    const painter = stagePainter(root, index);
+    painter.paint(patches, opts);
+    const layer = root.querySelector('g.dmap-link-labels')!;
+    painter.viewChanged({ width: 40, height: 20 });
+    expect(layer.getAttribute('visibility')).toBe('hidden');
+    painter.viewChanged({ width: 400, height: 200 });
+    expect(layer.getAttribute('visibility')).toBeNull();
+    painter.dispose();
+  });
+
+  it('watches the web fonts from its creation until dispose', () => {
+    const fonts = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    const { root, index } = build();
+    const painter = stagePainter(root, index);
+    // a second call for the root gets the same painter and starts no second watch
+    expect(stagePainter(root, index)).toBe(painter);
+    expect(fonts.addEventListener).toHaveBeenCalledTimes(1);
+    painter.dispose();
+    expect(fonts.removeEventListener).toHaveBeenCalledWith('loadingdone', fonts.addEventListener.mock.calls[0][1]);
   });
 });

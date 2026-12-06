@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { setLinkLabelScale, type StageRect } from '../render/linkLabels';
+import { stagePainter, type StageRect } from '../render/paintStage';
 import { applyLayout, viewBoxFor, type ViewBox } from '../render/zoom';
 import type { ZoomOptions } from '../types';
 import type { Stage } from './useStage';
@@ -43,6 +43,7 @@ export function useStageLayout(
   const pending = useRef<ViewBox>();
   useEffect(() => {
     const root = stage.root;
+    const index = stage.index;
     rect.current = undefined;
     if (!root || typeof ResizeObserver === 'undefined') {
       return;
@@ -52,7 +53,7 @@ export function useStageLayout(
       const r = entries?.length ? entries[entries.length - 1].contentRect : undefined;
       if (r && r.width > 0 && r.height > 0) {
         rect.current = { width: r.width, height: r.height };
-        setLinkLabelScale(root, rect.current);
+        stagePainter(root, index).viewChanged(rect.current);
       }
     });
     observer.observe(root);
@@ -60,7 +61,7 @@ export function useStageLayout(
       observer.disconnect();
       rect.current = undefined;
     };
-  }, [stage.root]);
+  }, [stage.root, stage.index]);
   useEffect(() => {
     if (!stage.root || !stage.base || width === undefined || height === undefined) {
       return;
@@ -73,13 +74,14 @@ export function useStageLayout(
     const size = `${layout.width}|${layout.height}|${width}|${height}`;
     const known = size === sized.current ? rect.current : undefined;
     sized.current = size;
-    setLinkLabelScale(stage.root, known);
+    stagePainter(stage.root, stage.index).viewChanged(known);
     if (containerRef.current) {
       containerRef.current.style.overflow = layout.overflow;
     }
     stage.root.dispatchEvent(new Event(LAYOUT_EVENT));
-  }, [stage.root, stage.base, zoom, width, height, view, containerRef]);
+  }, [stage.root, stage.index, stage.base, zoom, width, height, view, containerRef]);
   const root = stage.root;
+  const index = stage.index;
   const live = useCallback(
     (next: ViewBox) => {
       if (!root) {
@@ -87,10 +89,10 @@ export function useStageLayout(
       }
       pending.current = next;
       root.setAttribute('viewBox', `${next.x} ${next.y} ${next.w} ${next.h}`);
-      setLinkLabelScale(root, rect.current);
+      stagePainter(root, index).viewChanged(rect.current);
       root.dispatchEvent(new Event(LAYOUT_EVENT));
     },
-    [root]
+    [root, index]
   );
   return { live };
 }
