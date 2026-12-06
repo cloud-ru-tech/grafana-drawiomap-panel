@@ -1,4 +1,4 @@
-import DOMPurify, { type Config } from 'dompurify';
+import DOMPurify, { type Config, type DOMPurify as DOMPurifyInstance } from 'dompurify';
 
 export interface SanitizeResult {
   svg: string;
@@ -84,7 +84,7 @@ export const PURIFY_CONFIG: Config = deepFreeze({
   ],
   FORBID_ATTR: ['srcdoc', 'formaction', 'action', 'ping'],
   ADD_DATA_URI_TAGS: ['image'],
-  // DOMPurify checks the value of every data-* attribute; `purifier` then removes the names outside the allowlist.
+  // DOMPurify checks the value of every data-* attribute; the hook of `svgPurifier` then removes the names outside the allowlist.
   ALLOW_DATA_ATTR: true,
   RETURN_DOM: true,
 });
@@ -99,23 +99,31 @@ const DIAGRAM_DATA_ATTR = /^data-(?:cell-id|meta-.+)$/;
 const LOCAL_IMAGE_URL = /^(?:data:image\/|#)/;
 const IMAGE_TAGS = new Set(['image', 'feimage']);
 
+let purifier: DOMPurifyInstance | undefined;
+
 /**
  * A DOMPurify instance of its own, so that the hook below applies to the SVG sanitizer only. The hook only removes
- * attributes: everything it keeps still takes the normal DOMPurify checks. Part of SANITIZER_VERSION.
+ * attributes: everything it keeps still takes the normal DOMPurify checks. Part of SANITIZER_VERSION. Made at the first
+ * sanitize, not at import: a module that imports this file must also load where no DOM exists.
  */
-const purifier = DOMPurify();
-purifier.addHook('uponSanitizeAttribute', (node, data) => {
-  const name = data.attrName;
-  if (name.startsWith('data-') && !DIAGRAM_DATA_ATTR.test(name)) {
-    data.keepAttr = false;
-  } else if (
-    (name === 'href' || name === 'xlink:href') &&
-    IMAGE_TAGS.has(node.localName.toLowerCase()) &&
-    !LOCAL_IMAGE_URL.test(data.attrValue)
-  ) {
-    data.keepAttr = false;
+function svgPurifier(): DOMPurifyInstance {
+  if (!purifier) {
+    purifier = DOMPurify(window);
+    purifier.addHook('uponSanitizeAttribute', (node, data) => {
+      const name = data.attrName;
+      if (name.startsWith('data-') && !DIAGRAM_DATA_ATTR.test(name)) {
+        data.keepAttr = false;
+      } else if (
+        (name === 'href' || name === 'xlink:href') &&
+        IMAGE_TAGS.has(node.localName.toLowerCase()) &&
+        !LOCAL_IMAGE_URL.test(data.attrValue)
+      ) {
+        data.keepAttr = false;
+      }
+    });
   }
-});
+  return purifier;
+}
 
 export function sanitizeSvgUncached(text: string): SanitizeResult {
   const root = parseSvg(text);
@@ -161,9 +169,10 @@ export function sanitizeSvgUncached(text: string): SanitizeResult {
 
   // Pass 2: DOMPurify.
   const serialized = new XMLSerializer().serializeToString(root);
-  const body = purifier.sanitize(serialized, jsonCopy(PURIFY_CONFIG)) as unknown as HTMLElement;
-  removed.elements += purifier.removed.filter((r) => 'element' in r).length;
-  removed.attributes += purifier.removed.filter((r) => 'attribute' in r).length;
+  const purify = svgPurifier();
+  const body = purify.sanitize(serialized, jsonCopy(PURIFY_CONFIG)) as unknown as HTMLElement;
+  removed.elements += purify.removed.filter((r) => 'element' in r).length;
+  removed.attributes += purify.removed.filter((r) => 'attribute' in r).length;
   const svg = body.querySelector('svg');
   if (!svg) {
     throw new Error('Not an SVG document');
