@@ -223,6 +223,24 @@ describe('field data links', () => {
     // the row of the last value in the frame gives the link context (${__value.text})
     expect(up.getLinks).toHaveBeenCalledWith({ valueRowIndex: 1 });
   });
+  it('drops a data link whose URL is not allowed', () => {
+    const cpu = linked(
+      'cpu',
+      [40],
+      [
+        { title: 'Script', href: 'javascript:alert(1)' },
+        { title: 'Spaced script', href: ' \tJaVaScRiPt:alert(1)' },
+        { title: 'Data', href: 'data:text/html,x' },
+        { title: 'Option', href: 'ssh://-oProxyCommand=x@host' },
+        { title: 'Plain', href: 'http://example.org/a' },
+        { title: 'Secure', href: 'https://example.org/b' },
+        { title: 'Dashboard', href: '/d/cpu?var-job=node-rtr-a' },
+        { title: 'Shell', href: 'ssh://admin@node-rtr-a' },
+      ]
+    );
+    const model = card({ rows: [{ kind: 'value', query: 'cpu' }] }, [cpu.frame]);
+    expect(model.links.map((l) => l.title)).toEqual(['Plain', 'Secure', 'Dashboard', 'Shell']);
+  });
   it('puts the data links after the class url and before the drilldowns', () => {
     const cpu = linked('cpu', [40], [{ title: 'CPU', href: '/d/cpu' }]);
     const model = card(
