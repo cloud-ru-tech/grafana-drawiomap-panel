@@ -202,8 +202,10 @@ const PROBE_MS = 200;
  * - A scroll of the page (or of an element around the panel) computes the offsets at once, in the scroll event: the
  *   browser sends it once per frame, before the paint, so the items move in the frame of the scroll. It reads only
  *   boxes: the bars of the page are kept from the last hit tests.
- * - A resize, a move of the panel in the view (the observers) and the pointer on the panel find the bars again and
- *   compute the offsets once per frame. A scroll does it too, every `PROBE_MS` and once after its end.
+ * - A resize of the window, a move of the panel in the view (the intersection observer), a new size of the panel, of
+ *   a scrolling ancestor or of a known bar (a header that grows, or that hides, while the page is still), and the
+ *   pointer on the panel find the bars again and compute the offsets once per frame. A scroll does it too, every
+ *   `PROBE_MS` and once after its end.
  *
  * Nothing runs while the page is still, and nothing for a panel out of view. A panel in an iframe (an embedded panel)
  * follows only the scroll inside its own frame.
@@ -254,12 +256,41 @@ export function useFollowViewport(panel: HTMLElement | null, target: HTMLElement
       const { top, bottom, visible } = followOffsets(r, visibleSpan(r, clips, bars));
       write(top, bottom, visible);
     };
+    // The sizes that change how much of the panel shows, with no scroll and no resize of the window:
+    // - the panel;
+    // - each scrolling ancestor (its box clips the panel) and its content (a row above the panel that opens or
+    //   closes moves a tall panel that fills the view, and the intersection observer sees no change of the visible
+    //   fraction);
+    // - the body;
+    // - each known bar: a header that grows covers more of the panel, a bar that hides or leaves the page covers
+    //   none (its box is then empty).
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : undefined;
+    const observeSizes = () => {
+      if (!ro) {
+        return;
+      }
+      ro.disconnect();
+      const sized = new Set<Element>([panel, document.body, ...bars]);
+      for (const clip of clips) {
+        sized.add(clip);
+        if (clip.firstElementChild) {
+          sized.add(clip.firstElementChild);
+        }
+      }
+      sized.forEach((el) => ro.observe(el));
+    };
     // finds the bars again, then the offsets; it leaves a pending frame as it is (the cleanup cancels it)
     const compute = () => {
       if (disposed || !inView) {
         return;
       }
-      bars = findBars(panel, clips);
+      const found = findBars(panel, clips);
+      const same = found.length === bars.length && found.every((bar, i) => bar === bars[i]);
+      bars = found;
+      if (!same) {
+        // the observer reports each new element once: that frame finds the same bars and observes nothing again
+        observeSizes();
+      }
       follow();
     };
     const onFrame = () => {
@@ -283,8 +314,9 @@ export function useFollowViewport(panel: HTMLElement | null, target: HTMLElement
       if (disposed || !inView) {
         return;
       }
-      // a bar that left the page (a notification): its box is empty, and the next frame finds the bars again
-      if (bars.some((bar) => !bar.isConnected)) {
+      // A bar that left the page (a notification) or that hides (display: none) has an empty box and covers
+      // nothing now: the next frame finds the bars again.
+      if (bars.some((bar) => !bar.isConnected || bar.getBoundingClientRect().height === 0)) {
         schedule();
       }
       follow();
@@ -297,20 +329,6 @@ export function useFollowViewport(panel: HTMLElement | null, target: HTMLElement
       const t = e.target;
       if (t === document || t === window || (t instanceof Node && t.contains(panel))) {
         onViewScroll();
-      }
-    };
-    // The size of the panel, and of the content of each scrolling ancestor: a row above the panel that opens or
-    // closes moves a tall panel that fills the view, and the intersection observer sees no change of the visible
-    // fraction.
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : undefined;
-    const observeSizes = () => {
-      ro?.disconnect();
-      ro?.observe(panel);
-      for (const clip of [...clips, document.body]) {
-        const content = clip === document.body ? clip : clip.firstElementChild;
-        if (content) {
-          ro?.observe(content);
-        }
       }
     };
     // a new size of the window can give the page other scrolling ancestors (a layout for a narrow screen)

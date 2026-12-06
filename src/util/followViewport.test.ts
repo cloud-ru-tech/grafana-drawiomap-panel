@@ -300,21 +300,27 @@ describe('useFollowViewport', () => {
     f.restore();
   });
 
-  it('a resize of the window observes the content of the new scrolling ancestors', () => {
-    const observed: Element[][] = [];
+  /** A ResizeObserver of the test: `observed` holds its elements, `report` calls back as the browser does. */
+  function sizes() {
+    const observed = new Set<Element>();
+    let report = () => {};
     class Observer {
-      private readonly list: Element[] = [];
-      constructor() {
-        observed.push(this.list);
+      constructor(callback: () => void) {
+        report = callback;
       }
       observe(el: Element) {
-        this.list.push(el);
+        observed.add(el);
       }
       disconnect() {
-        this.list.length = 0;
+        observed.clear();
       }
     }
     vi.stubGlobal('ResizeObserver', Observer);
+    return { observed, report: () => report() };
+  }
+
+  it('a resize of the window observes the new scrolling ancestors and their content', () => {
+    const { observed } = sizes();
     const scroller = document.createElement('div');
     const content = document.createElement('div');
     const panel = document.createElement('div');
@@ -324,16 +330,107 @@ describe('useFollowViewport', () => {
     document.body.append(scroller);
     const f = frames();
     const { unmount } = renderHook(() => useFollowViewport(panel));
-    expect(observed[0]).toEqual([panel, document.body]);
+    expect([...observed]).toEqual([panel, document.body]);
     // a narrow window: the element around the panel scrolls now
     scroller.style.overflowY = 'auto';
     window.dispatchEvent(new Event('resize'));
-    expect(observed[0]).toEqual([panel, content, document.body]);
+    expect([...observed]).toEqual([panel, document.body, scroller, content]);
     scroller.style.overflowY = '';
     window.dispatchEvent(new Event('resize'));
-    expect(observed[0]).toEqual([panel, document.body]);
+    expect([...observed]).toEqual([panel, document.body]);
     unmount();
-    expect(observed[0]).toEqual([]);
+    expect(observed.size).toBe(0);
+    f.restore();
+  });
+
+  it('a header that grows while the page is still moves the items, with no scroll', () => {
+    const { observed, report } = sizes();
+    const header = boxed(0, 0, 1024, 80, 'position: fixed');
+    const panel = boxed(0, -60, 600, 920);
+    hitTest(() => [header, panel]);
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('140px');
+    // the size of the bar is observed
+    expect(observed.has(header)).toBe(true);
+    // the header opens a second row: the browser reports its new size
+    header.getBoundingClientRect = () => new DOMRect(0, 0, 1024, 120);
+    report();
+    expect(f.pending()).toBe(1);
+    f.run();
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('180px');
+    unmount();
+    f.restore();
+  });
+
+  it('a new size of a scrolling ancestor moves the items, with no scroll', () => {
+    const { observed, report } = sizes();
+    const scroller = boxed(0, 104, 1024, 456, 'overflow-y: auto');
+    const panel = document.createElement('div');
+    panel.getBoundingClientRect = () => new DOMRect(0, 20, 600, 920);
+    scroller.append(panel);
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    // the scrolling ancestor shows the panel from 104 px to 560 px
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('84px');
+    expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('380px');
+    // the box of the ancestor is observed, not only its content
+    expect(observed.has(scroller)).toBe(true);
+    // a row of controls above it wraps to two lines: the ancestor starts lower and is shorter
+    scroller.getBoundingClientRect = () => new DOMRect(0, 150, 1024, 410);
+    report();
+    f.run();
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('130px');
+    expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('380px');
+    unmount();
+    f.restore();
+  });
+
+  it('a header that hides while the page is still moves the items back, before the next scroll', () => {
+    const { observed, report } = sizes();
+    const header = boxed(0, 0, 1024, 80, 'position: fixed');
+    const panel = boxed(0, -60, 600, 920);
+    const layers = [header, panel];
+    const hit = hitTest(() => layers);
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('140px');
+    // the first report of the observer for its new elements
+    report();
+    f.run();
+    const before = hit.mock.calls.length;
+    // kiosk mode: the header has display: none, and the browser reports its empty size
+    header.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+    layers.shift();
+    report();
+    f.run();
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('60px');
+    // the bars were found again: the hidden header is no bar now, and its size is observed no more
+    expect(hit.mock.calls.length).toBeGreaterThan(before);
+    expect(observed.has(header)).toBe(false);
+    // the report of the elements that are observed again finds the same bars: nothing loops
+    report();
+    f.run();
+    expect(f.pending()).toBe(0);
+    unmount();
+    f.restore();
+  });
+
+  it('a scroll with a hidden bar finds the bars again in the next frame', () => {
+    const header = boxed(0, 0, 1024, 80, 'position: fixed');
+    const panel = boxed(0, -60, 600, 920);
+    hitTest(() => [header, panel]);
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    expect(f.pending()).toBe(0);
+    document.dispatchEvent(new Event('scroll'));
+    // the bars are as they were: the scroll needs no hit test
+    expect(f.pending()).toBe(0);
+    header.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+    document.dispatchEvent(new Event('scroll'));
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('60px');
+    expect(f.pending()).toBe(1);
+    unmount();
     f.restore();
   });
 });
