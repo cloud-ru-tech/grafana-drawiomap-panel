@@ -34,11 +34,21 @@ const canHover = () => {
 export const CONTROL_OPEN_ATTR = 'data-dmap-control-open';
 
 /**
- * The elements that take Esc for themselves: a field, a menu or a dialog. Outside the panel and its card (a select of
- * the dashboard, a query editor, the bindings popup), Esc in one of them is not for the card.
+ * The elements that take Esc for themselves: a field, a menu or a dialog (an ARIA dialog or alert dialog, or a native
+ * `<dialog>`, which the browser closes on Esc). Outside the panel and its card (a select of the dashboard, a query
+ * editor, the bindings popup, a confirm dialog), Esc in one of them is not for the card.
  */
-const TAKES_ESCAPE =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="listbox"], [role="dialog"], [role="menu"]';
+const TAKES_ESCAPE = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  'dialog',
+].join(', ');
 
 /** A pointer on a chart region: a chart covers the links below it, so no link is near. */
 const onChart = (t: EventTarget | null): boolean => t instanceof Element && !!t.closest(`[${CHART_LAYER_ATTR}]`);

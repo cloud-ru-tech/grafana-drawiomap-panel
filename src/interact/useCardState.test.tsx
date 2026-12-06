@@ -81,6 +81,21 @@ describe('useCardDismiss: Esc', () => {
     expect(finish).toHaveBeenCalledTimes(2);
   });
 
+  it('leaves the card open for Esc in a native dialog or an alert dialog outside the panel', () => {
+    const { wrapper, card, finish } = openCard();
+    // a native <dialog> (showModal): the browser closes it on Esc; a confirm dialog of Grafana is an alertdialog
+    const native = add(document.body, '<dialog open><button></button></dialog>');
+    const alert = add(document.body, '<div role="alertdialog"><button></button></div>');
+    expect(escape(native.firstElementChild!)).toBe(true);
+    expect(escape(native)).toBe(true);
+    expect(escape(alert.firstElementChild!)).toBe(true);
+    expect(finish).not.toHaveBeenCalled();
+    // a dialog of the panel or of the card is its own: Esc closes the card
+    expect(escape(add(wrapper, '<dialog open><button></button></dialog>').firstElementChild!)).toBe(false);
+    expect(escape(add(card, '<div role="alertdialog"><button></button></div>').firstElementChild!)).toBe(false);
+    expect(finish).toHaveBeenCalledTimes(2);
+  });
+
   it('an open problem list of another panel does not keep this card open', () => {
     const { finish } = openCard();
     // the pinned list of another panel, in its own portal; the key is on the page
