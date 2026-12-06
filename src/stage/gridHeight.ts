@@ -30,6 +30,68 @@ export function freeRows(zoom: ZoomOptions, base: ViewBox | undefined, box: { wi
  * not show.
  */
 
+/** The walk of `walkScene` goes this deep at most: a grid item deeper below the root is not one it finds. */
+const MAX_DEPTH = 32;
+
+/**
+ * True when `item` is the grid item of the scene panel `body` with the key `key`: its parent, with a whole-row height
+ * and a y, that the fit can write. A repeated panel has none: its item holds the height of all its repeats, and the
+ * dashboard saves another field.
+ */
+function isGridItem(item: unknown, body: SceneNode, key: string): item is SceneNode {
+  if (!isNode(item) || body.state.key !== key || body.parent !== item) {
+    return false;
+  }
+  const repeated = !!item.state.variableName || Array.isArray(item.state.repeatedPanels);
+  return (
+    !repeated &&
+    item.state.body === body &&
+    Number.isInteger(item.state.height) &&
+    Number.isInteger(item.state.y) &&
+    typeof item.setState === 'function'
+  );
+}
+
+/** True when `parent` lists `child` among its children. Scenes keep the parent of a child that a parent replaced. */
+function holds(parent: SceneNode, child: SceneNode): boolean {
+  let held = false;
+  parent.forEachChild?.((c) => {
+    held ||= c === child;
+  });
+  return held;
+}
+
+/**
+ * True when the parents of `node` reach `root` within the depth of the walk, and each parent still holds the node
+ * below it: a grid that the root replaced (a clone after "Discard changes") keeps its parent, but the root no longer
+ * holds it. Does not throw: a read that throws is false.
+ */
+function reaches(node: SceneNode, root: SceneNode): boolean {
+  try {
+    let at: SceneNode = node;
+    for (let depth = 0; depth <= MAX_DEPTH; depth++) {
+      if (at === root) {
+        return true;
+      }
+      const parent: unknown = at.parent;
+      if (!isNode(parent) || !holds(parent, at)) {
+        return false;
+      }
+      at = parent;
+    }
+  } catch {
+    // a parent of an unexpected shape
+  }
+  return false;
+}
+
+/**
+ * The grid item found for each panel id, per scene root. A drag resize of the panel in dashboard edit asks for it at
+ * each step: the cached item is checked again (it is still the grid item of the panel, and its parents still reach the
+ * root and hold it), and only an item that is no longer one makes a new walk of the scene.
+ */
+const foundItems = new WeakMap<SceneNode, Map<number, SceneNode>>();
+
 /** The grid item of the panel: the parent of the scene panel `panel-<id>`, with a whole-row height and a y. */
 function gridItemOf(panelId: number): SceneNode | undefined {
   const root = sceneRoot();
@@ -37,26 +99,33 @@ function gridItemOf(panelId: number): SceneNode | undefined {
     return undefined;
   }
   const key = `panel-${panelId}`;
+  const known = foundItems.get(root);
+  const cached = known?.get(panelId);
+  try {
+    const body = cached?.state.body;
+    if (cached && isNode(body) && isGridItem(cached, body, key) && reaches(cached, root)) {
+      return cached;
+    }
+  } catch {
+    // a read that throws: the item is not one, walk the scene again
+  }
+  known?.delete(panelId);
   let found: SceneNode | undefined;
   walkScene(root, (node) => {
     if (node.state.key !== key) {
       return;
     }
     const item = node.parent;
-    // a repeated panel: the item holds the height of all its repeats, and the dashboard saves another field
-    const repeated = !!item?.state.variableName || Array.isArray(item?.state.repeatedPanels);
-    if (
-      isNode(item) &&
-      !repeated &&
-      item.state.body === node &&
-      Number.isInteger(item.state.height) &&
-      Number.isInteger(item.state.y) &&
-      typeof item.setState === 'function'
-    ) {
+    if (isGridItem(item, node, key)) {
       found = item;
     }
     return 'stop';
   });
+  if (found) {
+    const items = known ?? new Map<number, SceneNode>();
+    items.set(panelId, found);
+    foundItems.set(root, items);
+  }
   return found;
 }
 

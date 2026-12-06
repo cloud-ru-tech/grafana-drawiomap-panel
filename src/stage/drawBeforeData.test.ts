@@ -173,6 +173,51 @@ describe('drawBeforeData', () => {
     expect(panel.renders).toBe(1);
   });
 
+  it('walks the scene once for the calls of many panels in one turn, not once per panel', async () => {
+    const dashboards = Array.from({ length: 30 }, () => fakeDashboard());
+    const root = new FakeNode({ children: dashboards.map((d) => d.root) });
+    const walk = vi.spyOn(root, 'forEachChild');
+    setSceneContext(root);
+    dashboards.forEach((d) => drawBeforeData(modelOf(d.panel)));
+    // the first call walks and opens every panel of the scene; the other calls of the turn reuse its walk
+    expect(walk).toHaveBeenCalledTimes(1);
+    expect(dashboards.every((d) => d.panel.renders === 1)).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    // the next turn walks again
+    await Promise.resolve();
+    drawBeforeData(modelOf(dashboards[0].panel));
+    expect(walk).toHaveBeenCalledTimes(2);
+    expect(dashboards.every((d) => d.panel.renders === 1)).toBe(true);
+  });
+
+  it('waits for the timer scan when the walk of the turn does not hold the panel', () => {
+    const { root, grid, panel } = fakeDashboard();
+    const late = fakeDashboard();
+    setSceneContext(root);
+    drawBeforeData(modelOf(panel));
+    // the panel comes into the same scene later in the turn: the walk of the turn does not hold it
+    grid.setState({ children: [...(grid.state.children as []), late.item] });
+    late.item.parent = grid;
+    drawBeforeData(modelOf(late.panel));
+    expect(late.panel.renders).toBe(0);
+    vi.advanceTimersByTime(0);
+    expect(late.panel.renders).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('shares one timer scan for the panels that wait for the scene', () => {
+    const dashboards = Array.from({ length: 30 }, () => fakeDashboard());
+    const root = new FakeNode({ children: dashboards.map((d) => d.root) });
+    const walk = vi.spyOn(root, 'forEachChild');
+    dashboards.forEach((d) => drawBeforeData(modelOf(d.panel)));
+    expect(vi.getTimerCount()).toBe(1);
+    setSceneContext(root);
+    vi.advanceTimersByTime(0);
+    expect(walk).toHaveBeenCalledTimes(1);
+    expect(dashboards.every((d) => d.panel.renders === 1)).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('waits while the global is the scene of the previous dashboard', () => {
     const previous = fakeDashboard();
     const { root, panel } = fakeDashboard();
@@ -326,6 +371,23 @@ describe('beforeFirstResult', () => {
     for (const key of [noQuery.onOptionsChange, off.panel.onOptionsChange, open.panel.onOptionsChange, undefined]) {
       expect(beforeFirstResult(key, data)).toBe(data);
     }
+  });
+
+  it('does not open or mark a panel whose queries are all hidden; a panel with one shown query waits', () => {
+    const hidden = fakeDashboard();
+    hidden.runner.setState({ queries: [{ refId: 'A', hide: true }] });
+    const mixed = fakeDashboard();
+    mixed.runner.setState({ queries: [{ refId: 'A', hide: true }, { refId: 'B' }] });
+    setSceneContext(new FakeNode({ children: [hidden.root, mixed.root] }));
+    drawBeforeData(modelOf(hidden.panel));
+    // the gate of the hidden-only panel stays as Grafana has it: no data comes to wait for
+    expect(hidden.panel.renders).toBe(0);
+    expect(own(hidden.transformer, 'isDataReadyToDisplay')).toBe(false);
+    expect(mixed.panel.renders).toBe(1);
+    expect(own(mixed.transformer, 'isDataReadyToDisplay')).toBe(true);
+    const data = placeholder();
+    expect(beforeFirstResult(hidden.panel.onOptionsChange, data)).toBe(data);
+    expect(beforeFirstResult(mixed.panel.onOptionsChange, data).state).toBe(LoadingState.NotStarted);
   });
 
   it('does not open a panel whose component it could not tell apart', () => {
