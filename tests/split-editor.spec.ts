@@ -16,7 +16,6 @@ import {
   popupStage,
   replaceCode,
   splitDialog,
-  refreshAndSettle,
 } from './authoring-controls';
 import { expect, saveDashboard, test } from './authoring-fixtures';
 
@@ -517,11 +516,11 @@ test(
 );
 
 test(
-  'Esc and the close button ask before a dirty draft goes; the nested dialogs own the focus; a refresh keeps the draft',
+  'Esc and the close button ask before a dirty draft goes; the nested dialogs own the focus',
   { tag: '@matrix' },
-  async ({ page, selectors, config, createDiagram, gotoPanelEditPage }) => {
+  async ({ page, config, createDiagram, gotoPanelEditPage }) => {
     const uid = await createDiagram(config);
-    const edit = await gotoPanelEditPage({ dashboard: { uid }, id: '1' });
+    await gotoPanelEditPage({ dashboard: { uid }, id: '1' });
     const question = page.getByRole('dialog', { name: 'Discard changes?' });
     const focusIn = (scope: Locator) => scope.evaluate((el) => el.contains(document.activeElement));
 
@@ -561,19 +560,6 @@ test(
       await expect(question).toBeVisible();
       await question.getByRole('button', { name: 'Cancel', exact: true }).click();
       await replaceCode(dialog, 'freshness: [4x', 'freshness: 4x');
-    });
-
-    await test.step('two dashboard refreshes keep the popup and the draft', async () => {
-      const dialog = page.getByTestId('dmap-bindings-popup');
-      // The popup covers the Refresh button: refreshAndSettle sends the click event to it directly
-      const refresh = edit.getByGrafanaSelector(selectors.components.RefreshPicker.runButtonV2);
-      for (let i = 0; i < 2; i++) {
-        await refreshAndSettle(page, refresh);
-      }
-      await expect(dialog).toBeVisible();
-      expect(await codeText(dialog)).toContain('\nfreshness: 4x\n');
-      await expect(dialog.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
-      await expect(dialog.getByRole('alert').filter({ hasText: 'The saved panel changed' })).toHaveCount(0);
     });
 
     await test.step('Discard closes the dirty draft', async () => {

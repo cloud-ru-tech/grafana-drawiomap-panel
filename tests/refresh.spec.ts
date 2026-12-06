@@ -1,5 +1,14 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { BindingConfig } from '../src/model/v4';
+import {
+  codeBox,
+  codeText,
+  openSplitEditor,
+  pointOnHalf,
+  popupStage,
+  replaceCode,
+  splitDialog,
+} from './authoring-controls';
 import { expect, observeQueries, promTarget, quietNetwork, test, testdataTarget } from './authoring-fixtures';
 
 // Three fictional devices. Each device has its own health series; the class `devices` reads them by the key.
@@ -201,8 +210,131 @@ test.describe('panel queries', () => {
   });
 });
 
+/** The authoring config with a link that reads one random walk in both directions; its card shows the value. */
+function walkConfig(config: BindingConfig): BindingConfig {
+  return {
+    ...config,
+    classes: {
+      'directional-link': {
+        match: { key: 'job', port: 'device' },
+        up: 'A',
+        down: 'A',
+        rows: [{ kind: 'value', label: 'Walk', query: 'A' }],
+        // a value label: each new value of the walk changes the picture of both stages (the walk has no capacity, so
+        // its colour and width can stay the same)
+        linkLabel: 'value',
+      },
+    },
+  };
+}
+const walkTargets = () => [
+  testdataTarget('A', { scenarioId: 'random_walk', seriesCount: 1, labels: 'job=node-rtr-a,device=wan1' }),
+];
+
+/** The last value of the walk in each query response, in order: the latest result is the last one. */
+function walkValues(page: Page) {
+  const values: number[] = [];
+  page.on('response', async (response) => {
+    if (!new URL(response.url()).pathname.endsWith('/api/ds/query')) {
+      return;
+    }
+    try {
+      const body = await response.json();
+      const column = body.results?.A?.frames?.[0]?.data?.values?.[1] as number[] | undefined;
+      if (column?.length) {
+        values.push(column[column.length - 1]);
+      }
+    } catch {
+      // a request that the page cancelled has no body
+    }
+  });
+  return values;
+}
+
+/** The last number in the text of a card row: the value of the walk. */
+const shownValue = async (row: Locator) =>
+  parseFloat(((await row.innerText()).match(/-?\d+(?:\.\d+)?/g) ?? []).at(-1) ?? 'NaN');
+
+// A pinned card is not a hover: a refresh must not close it (CODING_STANDARDS.md, "State and data").
+test('a pinned card stays open through a refresh: the last value while the queries load, then the new value', async ({
+  page,
+  config,
+  createDiagram,
+  gotoDashboardPage,
+  selectors,
+}) => {
+  const uid = await createDiagram(walkConfig(config), { targets: walkTargets() });
+  const values = walkValues(page);
+  const dashboard = await gotoDashboardPage({ uid });
+  const panel = page.getByTestId('dmap-panel');
+  const half = panel.locator('polyline.dmap-half[data-dmap-half="a2b"]').first();
+  await expect(half).toBeAttached();
+  await expect.poll(() => values.length).toBeGreaterThan(0);
+  // A zoom first: the refresh keeps it too.
+  const viewBox = () => panel.locator('svg').first().getAttribute('viewBox');
+  const fitted = await viewBox();
+  const box = (await panel.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(viewBox).not.toBe(fitted);
+  const zoomed = await viewBox();
+
+  const at = await pointOnHalf(half);
+  await page.mouse.click(at.x, at.y);
+  const card = panel.getByRole('dialog');
+  await expect(card).toHaveAttribute('data-pinned', 'true');
+  const row = card.getByTestId('dmap-card-row').first();
+  await expect(row).toContainText('Walk');
+  // a pinned card stays when the pointer goes
+  await page.mouse.move(1, 1);
+  await expect(card).toHaveAttribute('data-pinned', 'true');
+  const textBefore = await row.innerText();
+  const valueBefore = values.at(-1)!;
+  // A mark on the card: a card that closes and opens again would not have it.
+  await card.evaluate((el) => el.setAttribute('data-dmap-test-mark', 'before-refresh'));
+  const answered = values.length;
+
+  const held = await holdQueries(page);
+  try {
+    // A dispatched click: a pointer click outside the panel is not part of this check.
+    await dashboard.getByGrafanaSelector(selectors.components.RefreshPicker.runButtonV2).dispatchEvent('click');
+    await expect.poll(() => held.held).toBeGreaterThan(0);
+    // Hold past Grafana's 200 ms Loading delay: the card stays pinned with the last value.
+    const samples: Array<{ mark: string | null; pinned: string | null; text: string; viewBox: string | null }> = [];
+    while (samples.length < 12) {
+      samples.push({
+        mark: await card.getAttribute('data-dmap-test-mark'),
+        pinned: await card.getAttribute('data-pinned'),
+        text: await row.innerText(),
+        viewBox: await viewBox(),
+      });
+      await page.waitForTimeout(50);
+    }
+    expect(
+      samples.filter(
+        (s) => s.mark !== 'before-refresh' || s.pinned !== 'true' || s.text !== textBefore || s.viewBox !== zoomed
+      )
+    ).toEqual([]);
+  } finally {
+    held.release();
+  }
+  // Done: the same card, still pinned, shows the new value; the zoom stays.
+  await expect.poll(() => values.length).toBeGreaterThan(answered);
+  const latest = values.at(-1)!;
+  await expect
+    .poll(async () => {
+      const shown = await shownValue(row);
+      return Math.abs(shown - latest) <= Math.abs(shown - valueBefore);
+    })
+    .toBe(true);
+  await expect(card).toHaveAttribute('data-dmap-test-mark', 'before-refresh');
+  await expect(card).toHaveAttribute('data-pinned', 'true');
+  expect(await viewBox()).toBe(zoomed);
+});
+
 // The split editor reads the data of the panel and runs no query (spec 5.1). v4 has no hold of the panel behind the
-// popup: a refresh updates the panel and the popup stage, and the draft stays.
+// popup: a refresh updates the panel and the popup stage, and the draft stays. This is the one Grafana check of the
+// split editor through dashboard refreshes; tests/split-editor.spec.ts checks the focus and the Discard question.
 test.describe('popup open', () => {
   test('a refresh while the split editor is open runs only the panel query, updates both stages and keeps the draft', async ({
     page,
@@ -211,43 +343,9 @@ test.describe('popup open', () => {
     gotoPanelEditPage,
     selectors,
   }) => {
-    // The authoring link reads one random walk in both directions; its card shows the value.
-    const live: BindingConfig = {
-      ...config,
-      classes: {
-        'directional-link': {
-          match: { key: 'job', port: 'device' },
-          up: 'A',
-          down: 'A',
-          rows: [{ kind: 'value', label: 'Walk', query: 'A' }],
-          // a value label: each new value of the walk changes the picture of both stages (the walk has no
-          // capacity, so its colour and width can stay the same)
-          linkLabel: 'value',
-        },
-      },
-    };
-    const uid = await createDiagram(live, {
-      targets: [
-        testdataTarget('A', { scenarioId: 'random_walk', seriesCount: 1, labels: 'job=node-rtr-a,device=wan1' }),
-      ],
-    });
+    const uid = await createDiagram(walkConfig(config), { targets: walkTargets() });
     const requests = observeQueries(page, uid);
-    // The last value of the walk in each response, in order: the latest result is the last one.
-    const values: number[] = [];
-    page.on('response', async (response) => {
-      if (!new URL(response.url()).pathname.endsWith('/api/ds/query')) {
-        return;
-      }
-      try {
-        const body = await response.json();
-        const column = body.results?.A?.frames?.[0]?.data?.values?.[1] as number[] | undefined;
-        if (column?.length) {
-          values.push(column[column.length - 1]);
-        }
-      } catch {
-        // a request that the page cancelled has no body
-      }
-    });
+    const values = walkValues(page);
     const panelEditPage = await gotoPanelEditPage({ dashboard: { uid }, id: '1' });
     // Grafana limits the dashboard timer to 5 s (min_refresh_interval), so three timer ticks cost 15 s. The Refresh
     // button runs the same refresh at once. The popup covers it, so dispatch the click on the button directly.
@@ -259,28 +357,44 @@ test.describe('popup open', () => {
     };
     const panel = page.getByTestId('dmap-panel');
     await expect(panel.locator('polyline.dmap-half').first()).toBeAttached();
+    /** The status of the b→a half of the link: the half that the draft reads from another refId. */
+    const downStatus = (stage: Locator) =>
+      stage.locator('polyline.dmap-half[data-dmap-half="b2a"]').first().getAttribute('data-dmap-status');
+    // The first data: the walk has no capacity, so its halves are ok.
+    const saved = 'ok';
+    await expect.poll(() => downStatus(panel)).toBe(saved);
 
-    await page.getByTestId('dmap-edit-bindings').click();
-    const popup = page.getByTestId('dmap-bindings-popup');
-    const lines = popup.getByTestId('data-testid Code editor container').locator('.view-lines');
+    const popup = await openSplitEditor(page);
+    const lines = codeBox(popup).locator('.view-lines');
     await expect(lines).toContainText('version: 4', { timeout: 30_000 });
-    const popupStage = popup.getByTestId('dmap-popup-stage');
-    await expect(popupStage.locator('polyline.dmap-half').first()).toBeAttached();
-    // A draft: a comment on the first line. The stored form has no comments, so the text differs from the saved one.
+    const stage = popupStage(popup);
+    await expect(stage.locator('polyline.dmap-half').first()).toBeAttached();
+    await expect.poll(() => downStatus(stage)).toBe(saved);
+    // A draft: a comment on the first line (the stored form has no comments), and the down direction reads a refId
+    // that no target has. The draft binds the popup stage; the panel behind keeps the saved bindings.
     await lines.locator('.view-line').first().click();
     await page.keyboard.press('Home');
     await page.keyboard.type('# draft');
     await page.keyboard.press('Enter');
     await expect(lines.locator('.view-line').first()).toHaveText('# draft');
-    // A mark on the dialog: a new dialog would not have it.
+    await replaceCode(popup, 'down: A', 'down: draft');
+    await expect.poll(() => downStatus(stage)).not.toBe(saved);
+    const drafted = await downStatus(stage);
+    expect(await downStatus(panel)).toBe(saved);
+    // Marks on the dialog and the code box: a new dialog or a new code box would not have them. A new Monaco model
+    // has a new URI.
+    const editor = codeBox(popup);
+    const model = await editor.getAttribute('data-uri');
+    expect(model).toBeTruthy();
     await popup.evaluate((el) => el.setAttribute('data-dmap-test-mark', 'before-refresh'));
+    await editor.evaluate((el) => el.setAttribute('data-dmap-test-mark', 'before-refresh'));
 
     // Count every change under the panel and under the popup stage: an attribute, a node, a text.
-    for (const [name, stage] of [
+    for (const [name, root] of [
       ['panel', panel],
-      ['popup', popupStage],
+      ['popup', stage],
     ] as const) {
-      await stage.evaluate((el, key) => {
+      await root.evaluate((el, key) => {
         const w = window as unknown as Record<string, number>;
         w[key] = 0;
         new MutationObserver((records) => {
@@ -306,31 +420,35 @@ test.describe('popup open', () => {
     // The panel behind and the popup stage both render the new data.
     await expect.poll(() => mutations('panel'), { timeout: 10_000 }).toBeGreaterThan(panelBefore);
     await expect.poll(() => mutations('popup'), { timeout: 10_000 }).toBeGreaterThan(popupBefore);
-    // The draft stays: the same dialog with the same text.
+    // The draft stays: the same dialog, the same code box and Monaco model, the same text.
     await expect(popup).toHaveAttribute('data-dmap-test-mark', 'before-refresh');
+    await expect(editor).toHaveAttribute('data-dmap-test-mark', 'before-refresh');
+    await expect(editor).toHaveAttribute('data-uri', model!);
     await expect(lines.locator('.view-line').first()).toHaveText('# draft');
+    expect(await codeText(popup)).toContain('down: draft');
+    // The panel options did not change, so the popup shows no conflict banner.
+    await expect(popup.getByRole('alert').filter({ hasText: 'The saved panel changed' })).toHaveCount(0);
+    // The draft still binds the popup stage with the new data; the panel behind keeps the saved bindings.
+    expect(await downStatus(stage)).toBe(drafted);
+    expect(await downStatus(panel)).toBe(saved);
 
-    // The draft is dirty: Close asks first, Discard closes.
-    await page
-      .getByRole('dialog', { name: 'Edit bindings' })
-      .getByRole('button', { name: 'Close', exact: true })
-      .click();
-    await page
-      .getByRole('dialog', { name: 'Discard changes?' })
-      .getByRole('button', { name: 'Discard', exact: true })
-      .click();
+    // The code box still takes keys, and Apply still updates the panel.
+    await lines.locator('.view-line').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Backspace');
+    await expect(lines.locator('.view-line').first()).toHaveText('# draf');
+    await popup.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect.poll(() => downStatus(panel)).toBe(drafted);
+    // The draft is clean after Apply: Close closes at once.
+    await splitDialog(page).getByRole('button', { name: 'Close', exact: true }).click();
     await expect(popup).toHaveCount(0);
     // The hover card of the panel shows the latest value, not the one from before the refreshes.
-    const halves = panel.locator('polyline.dmap-half');
-    const at = await halves.first().evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    });
+    const at = await pointOnHalf(panel.locator('polyline.dmap-half[data-dmap-half="a2b"]').first());
     await page.mouse.move(at.x, at.y - 40);
     await page.mouse.move(at.x, at.y, { steps: 5 });
     const row = panel.getByRole('tooltip').getByTestId('dmap-card-row').first();
     await expect(row).toContainText('Walk');
-    const shown = parseFloat(((await row.innerText()).match(/-?\d+(?:\.\d+)?/g) ?? []).at(-1) ?? 'NaN');
+    const shown = await shownValue(row);
     const latest = values.slice(-2);
     const nearest = (candidates: number[]) => Math.min(...candidates.map((value) => Math.abs(value - shown)));
     expect(nearest(latest)).toBeLessThan(Math.abs(valuesAtOpen - shown) + 1e-9);
