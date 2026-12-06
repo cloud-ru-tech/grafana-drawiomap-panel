@@ -81,8 +81,8 @@ Option 5.
   `NotStarted` (one copy for each data object, so the snapshot cache, keyed by the data object, holds no stale
   reading). The first data that is not the placeholder clears the record: Grafana sends `Loading` with the `request`
   after 200 ms, then the result. Bound cells render in the grey loading state, hover cards show "Loading data", and
-  `missing: down` stays `missing` (grey), never `down` (red). A loading query is not a warning, and the status band
-  does not show while "Loading data" is its only cause. Known limit: a cancel in the first 200 ms gives the
+  `missing: down` stays `missing` (grey), never `down` (red). A loading query is never a problem, so the problem icon
+  does not show while "Loading data" is its only state. Known limit: a cancel in the first 200 ms gives the
   placeholder again, and the panel keeps the loading look until the next refresh. The owner accepted this limit
   (2026-12-02): a data-layer update (the built-in annotations) gives the same Done placeholder without a request, so a
   rule that clears the loading look on it would show "No data" too early on almost every dashboard.

@@ -112,9 +112,9 @@ When several queries fail on one datasource, the short line uses `{k} queries` (
 
 Four messages show only in their editor views and do not count in the problem icon:
 
-| Where it shows               | Short line                            | Meaning and fix                                                                                               |
-| ---------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Edit bindings** (report)   | `{n} series of {q} belong to no cell` | Some series match no cell on the diagram. Ignore this if the diagram does not show those objects.             |
-| **Edit bindings** (report)   | `{n} links have no measured end`      | Neither end of these links has the attributes that `match` reads. Add the attributes in draw.io if needed.    |
-| **Diagram** options          | `{n} labels use HTML text`            | The SVG contains `<foreignObject>` HTML labels. Clear **Formatted Text** on labels in draw.io for native SVG. |
-| **YAML** / **Edit bindings** | `The YAML is not valid (line {line})` | Syntax error while editing YAML. Correct that line in the YAML editor.                                        |
+| Where it shows               | Short line                                      | Meaning and fix                                                                                               |
+| ---------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Edit bindings** (report)   | `{n} series of query {refId} belong to no cell` | Some series match no cell on the diagram. Ignore this if the diagram does not show those objects.             |
+| **Edit bindings** (report)   | `{n} links have no measured end`                | Neither end of these links has the attributes that `match` reads. Add the attributes in draw.io if needed.    |
+| **Diagram** options          | `{n} labels use HTML text`                      | The SVG contains `<foreignObject>` HTML labels. Clear **Formatted Text** on labels in draw.io for native SVG. |
+| **YAML** / **Edit bindings** | `The YAML is not valid (line {line})`           | Syntax error while editing YAML. Correct that line in the YAML editor.                                        |

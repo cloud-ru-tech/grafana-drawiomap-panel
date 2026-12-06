@@ -98,7 +98,7 @@ See [How colours and thresholds work](colours.md#how-colours-and-thresholds-work
 ## 6. Check and save
 
 1. In the refresh picker, select `10s`. A cell turns stale when its data is older than three query intervals. The card then says "Old data".
-2. Look at the panel. The node `rtr-a` is green. The node `lte` is red. The problem icon shows 1 problem (`1 cell is critical: query up`). The link is green. The half from `rtr-a` is thicker, because it carries more load.
+2. Look at the panel. The node `rtr-a` is green. The node `lte` is red. The problem icon shows 1 problem (`1 cell is critical: query up (<datasource name>)`). The link is green. The half from `rtr-a` is thicker, because it carries more load.
 3. Move the pointer over the link. The card shows the label `isp-a`, the row **Traffic** and the two loads as a percent of 100 Mb/s.
 
    ![The hover card of the link](images/first-diagram-card.png)
