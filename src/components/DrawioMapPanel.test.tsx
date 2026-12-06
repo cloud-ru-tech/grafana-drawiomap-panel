@@ -2548,7 +2548,7 @@ describe('DrawioMapPanel bindings popup', () => {
     render(<DrawioMapPanel {...props()} />);
     await screen.findByTestId('dmap-edit-bindings');
     act(() => {
-      expect(requestOpen(currentAddress(), { kind: 'none' })).toBe(true);
+      expect(requestOpen(currentAddress())).toBe(true);
     });
     expect(await screen.findByTestId('dmap-bindings-popup')).toBeTruthy();
   });
@@ -2591,7 +2591,7 @@ describe('DrawioMapPanel bindings popup', () => {
     onTestFinished(() => act(() => locationService.push('/')));
     await waitFor(() => expect(screen.queryByTestId('dmap-bindings-popup')).toBeNull());
     act(() => {
-      expect(requestOpen(currentAddress(), { kind: 'none' })).toBe(true);
+      expect(requestOpen(currentAddress())).toBe(true);
     });
     expect(await screen.findByTestId('dmap-bindings-popup')).toBeTruthy();
   });
