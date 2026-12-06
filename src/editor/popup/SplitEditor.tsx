@@ -7,6 +7,7 @@ import type { BindResultV4 } from '../../binding/bindV4';
 import { bindContextFor } from '../../binding/context';
 import { endContextOf, type EndContext } from '../../binding/edgeEnds';
 import { snapshotV4 } from '../../binding/rowData';
+import { useYamlMarkers, type EditorInstance } from '../../options/useYamlMarkers';
 import { check, rangeOf, toYaml } from '../../options/ConfigYamlEditor';
 import { readYaml } from '../../options/yamlConfig';
 import { isEmptyConfig } from '../../model/starter';
@@ -111,12 +112,6 @@ function cellPlace(text: string, id: string, bind: string | undefined): number |
     end--;
   }
   return end;
-}
-
-/** Monaco and its editor: they exist only after the code box mounts (spec 5.2). */
-interface Instance {
-  editor: MonacoEditor;
-  monaco: Monaco;
 }
 
 /**
@@ -315,7 +310,7 @@ export function SplitEditor({
     return read.ok ? { ...sourceRef.current, draft: read.value } : sourceRef.current;
   }, []);
 
-  const [instance, setInstance] = useState<Instance>();
+  const [instance, setInstance] = useState<EditorInstance>();
   const onEditorDidMount = useCallback((editor: MonacoEditor, monaco: Monaco) => {
     // The focus starts in the code box (P3.13). Until Monaco loads, the dialog root holds the focus. A focus that the
     // user moved to an element of the dialog stays there.
@@ -358,18 +353,7 @@ export function SplitEditor({
     };
   }, [instance, sourceNow]);
 
-  useEffect(() => {
-    const model = instance?.editor.getModel();
-    if (!instance || !model) {
-      return;
-    }
-    const severity = instance.monaco.MarkerSeverity;
-    instance.monaco.editor.setModelMarkers(
-      model,
-      MARKER_OWNER,
-      marks.map(({ blocks, ...mark }) => ({ ...mark, severity: blocks ? severity.Error : severity.Warning }))
-    );
-  }, [instance, marks]);
+  useYamlMarkers(instance, MARKER_OWNER, marks);
 
   /** A click in the report: the cursor goes to the YAML place, and the highlight follows the pick. */
   const onPick = useCallback(

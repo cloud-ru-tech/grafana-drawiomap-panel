@@ -1,3 +1,4 @@
+import { isRecord } from '../util/record';
 import type { ReportEntry } from '../binding/report';
 import {
   boolean,
@@ -223,9 +224,6 @@ type ChainKind = 'class-cycle' | 'class-unknown-parent' | 'class-invalid-parent'
 const CHAIN_KINDS: readonly string[] = ['class-cycle', 'class-unknown-parent', 'class-invalid-parent'];
 const isChainEntry = (entry: ReportEntry): entry is Extract<ReportEntry, { kind: ChainKind }> =>
   CHAIN_KINDS.includes(entry.kind);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * A copy of the value with no map key that has the value `undefined`, as in the dashboard JSON. A live options update

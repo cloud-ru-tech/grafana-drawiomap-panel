@@ -1,3 +1,4 @@
+import { formatLabels } from './formatLabels';
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
@@ -283,12 +284,6 @@ function GroupBody({
       ) : null}
     </>
   );
-}
-
-function formatLabels(labels: Record<string, string>): string {
-  return `{${Object.entries(labels)
-    .map(([name, value]) => `${name}=${JSON.stringify(value)}`)
-    .join(', ')}}`;
 }
 
 /** The diagnostic details that the compact panel notice omits (spec 4). */

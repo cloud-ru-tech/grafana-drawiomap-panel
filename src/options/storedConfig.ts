@@ -1,10 +1,8 @@
-const isMap = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
+import { isRecord } from '../util/record';
 /** The JSON of a value with its map keys sorted. A key with the value `undefined` is not in the JSON. */
 export const sortedJson = (value: unknown): string | undefined =>
   JSON.stringify(value, (_key, item: unknown) =>
-    isMap(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : item
+    isRecord(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : item
   );
 
 /**
@@ -15,7 +13,7 @@ export const sortedJson = (value: unknown): string | undefined =>
  * A list replaces the old list, so it gets no `undefined`.
  */
 export function configUpdate(stored: unknown, next: unknown): unknown {
-  if (!isMap(stored) || !isMap(next)) {
+  if (!isRecord(stored) || !isRecord(next)) {
     return next;
   }
   // fromEntries makes own keys: a `__proto__` key in the YAML stays a key
