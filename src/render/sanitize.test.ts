@@ -180,6 +180,25 @@ describe('sanitizeSvg: remote images', () => {
     expect(r.removed.attributes).toBe(2);
   });
 
+  it('removes the src of an HTML <img> in a label that is not a data: image, and every srcset', () => {
+    const out = clean(
+      wrap(
+        fo(
+          '<img src="https://evil.example/a.png"/><img src="//evil.example/b.png"/><img src="pixel.png"/><img src="#x"/><img src="data:image/png;base64,AAAA" srcset="https://evil.example/c.png 2x"/><picture><source srcset="https://evil.example/d.png"/><img srcset="data:image/png;base64,AAAA 1x, https://evil.example/e.png 2x"/></picture><table background="https://evil.example/f.png"><tr><td background="https://evil.example/g.png">cell</td></tr></table>label'
+        )
+      )
+    );
+    expect(out).not.toMatch(/evil\.example|pixel\.png|srcset|background=|src="#x"/);
+    expect(out).toContain('<img src="data:image/png;base64,AAAA"');
+    expect(out).toContain('label');
+  });
+
+  it('removes the src of an HTML <img> that the HTML parser makes from an <image>', () => {
+    const out = clean(wrap(fo('<image src="https://evil.example/a.png"/>label')));
+    expect(out).toContain('<img');
+    expect(out).not.toContain('evil.example');
+  });
+
   it('keeps a data: image and a local #fragment', () => {
     const out = clean(
       wrap(

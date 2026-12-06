@@ -93,12 +93,13 @@ session, no Grafana API and no other panel data, so it can only send the diagram
   `<image>` or an `<feImage>` stay only when they are an embedded `data:image/...` URL or a local `#fragment`. The
   sanitizer removes every other URL (`https:`, `http:`, `//host`, a relative path). The element stays, with no
   image. The export of the editor embeds the image files of `drawio/` as `data:` URLs, so these images still show.
+  The HTML of a label (inside a `foreignObject`) follows the same rule: the `src` of an `<img>` stays only when it is
+  a `data:image/...` URL, and the sanitizer removes every `srcset` (on `<img>` and `<source>`) and every `background`
+  attribute, because they can load an image from another host.
 - **External URLs in CSS.** The sanitizer removes a `style` attribute when it references anything that is not a
   local `#id`: a `url()` (also when it has no closing parenthesis), `@import`, `image-set()`, `-webkit-image-set()`,
   `src()` and `image()` (these take plain strings). A backslash removes the style too: a CSS escape can spell any of
   these names (`u\72 l(`). draw.io does not write a backslash in a style.
-
-The HTML of a label (`<img src>` inside a `foreignObject`) is not in this list: DOMPurify checks its URL scheme only.
 
 ## Theme variables of the SVG
 

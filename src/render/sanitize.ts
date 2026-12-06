@@ -95,9 +95,29 @@ export const PURIFY_CONFIG: Config = deepFreeze({
  * carries them could look like a panel element, so the sanitizer removes them.
  */
 const DIAGRAM_DATA_ATTR = /^data-(?:cell-id|meta-.+)$/;
-/** An `<image>` or `<feImage>` loads only an embedded image or a local reference: view mode fetches nothing remote. */
+/**
+ * View mode fetches no image from a diagram. An `<image>` or `<feImage>` loads only an embedded image or a local
+ * reference; an HTML `<img>` in a label loads only an embedded image.
+ */
 const LOCAL_IMAGE_URL = /^(?:data:image\/|#)/;
+const EMBEDDED_IMAGE_URL = /^data:image\//;
 const IMAGE_TAGS = new Set(['image', 'feimage']);
+/** HTML attributes that load an image from a URL list or with no URL check: `srcset` (img, source) and `background`. */
+const REMOTE_IMAGE_ATTRS = new Set(['srcset', 'background']);
+
+/** True when the hook removes the attribute: a data-* name outside the allowlist, or an image URL that is not local. */
+function dropsAttribute(tag: string, name: string, value: string): boolean {
+  if (name.startsWith('data-')) {
+    return !DIAGRAM_DATA_ATTR.test(name);
+  }
+  if (REMOTE_IMAGE_ATTRS.has(name)) {
+    return true;
+  }
+  if ((name === 'href' || name === 'xlink:href') && IMAGE_TAGS.has(tag)) {
+    return !LOCAL_IMAGE_URL.test(value);
+  }
+  return name === 'src' && tag === 'img' && !EMBEDDED_IMAGE_URL.test(value);
+}
 
 let purifier: DOMPurifyInstance | undefined;
 
@@ -110,14 +130,7 @@ function svgPurifier(): DOMPurifyInstance {
   if (!purifier) {
     purifier = DOMPurify(window);
     purifier.addHook('uponSanitizeAttribute', (node, data) => {
-      const name = data.attrName;
-      if (name.startsWith('data-') && !DIAGRAM_DATA_ATTR.test(name)) {
-        data.keepAttr = false;
-      } else if (
-        (name === 'href' || name === 'xlink:href') &&
-        IMAGE_TAGS.has(node.localName.toLowerCase()) &&
-        !LOCAL_IMAGE_URL.test(data.attrValue)
-      ) {
+      if (dropsAttribute(node.localName.toLowerCase(), data.attrName, data.attrValue)) {
         data.keepAttr = false;
       }
     });
@@ -197,7 +210,7 @@ export function sanitizeSvgUncached(text: string): SanitizeResult {
  * step and the serialisation. Raise it when any of them changes. A test pins it next to a digest of PURIFY_CONFIG, so a
  * change of the options shows up in review. The cache needs no version in its key: it lives in this module.
  */
-export const SANITIZER_VERSION = 's2-1';
+export const SANITIZER_VERSION = 's2-2';
 
 const MAX_ENTRIES = 8;
 /**
