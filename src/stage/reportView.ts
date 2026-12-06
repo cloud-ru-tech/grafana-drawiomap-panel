@@ -356,8 +356,3 @@ export function reportGroupLine(group: ReportGroup): string {
     useLabel: group.uses.map((use) => use.label).join(', '),
   });
 }
-
-/** The short line of a single report entry. */
-export function reportLine(entry: ReportEntry): string {
-  return reportEntrySummary(entry);
-}

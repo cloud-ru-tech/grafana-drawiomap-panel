@@ -17,7 +17,6 @@ import type { StatusView } from '../binding/status';
 import {
   buildProblems,
   formatDuration,
-  formatProblemDetails,
   formatProblemParts,
   problemColor,
   worstSeverity,
@@ -223,11 +222,19 @@ describe('cell status problems', () => {
     expect(rel.severity).toBe('stale');
     expect(rel.summary).toBe('2 cells show old data: query A (VictoriaMetrics)');
     // Uses the oldest sample time (640_000); at now = 1_000_000, age = 360_000 = 6m
-    expect(formatProblemDetails(rel, 1_000_000)).toBe(
+    expect(
+      formatProblemParts(rel, 1_000_000)
+        .map((part) => part.text)
+        .join('')
+    ).toBe(
       'The last value is 6m old. The limit is 2m. Expression: metric_A. Make sure that the datasource still receives new data for these cells.'
     );
     // At a later render time (1_030_000), age advances to 6m 30s
-    expect(formatProblemDetails(rel, 1_030_000)).toContain('The last value is 6m 30s old. The limit is 2m.');
+    expect(
+      formatProblemParts(rel, 1_030_000)
+        .map((part) => part.text)
+        .join('')
+    ).toContain('The last value is 6m 30s old. The limit is 2m.');
 
     const patchesAbs: PatchMap = new Map([
       statusPatch('n1', {
@@ -240,7 +247,11 @@ describe('cell status problems', () => {
       }),
     ]);
     const [abs] = run({ patches: patchesAbs, data: { timeRange: defaultRange(dateTime(RANGE_TO)) } });
-    expect(formatProblemDetails(abs, 9_999_999)).toBe(
+    expect(
+      formatProblemParts(abs, 9_999_999)
+        .map((part) => part.text)
+        .join('')
+    ).toBe(
       'The last value is 5m before the end of the time range. The limit is 2m. Expression: metric_A. Make sure that the datasource still receives new data for these cells.'
     );
 
@@ -248,7 +259,11 @@ describe('cell status problems', () => {
       statusPatch('n1', { severity: 'stale', statusKind: 'stale', refId: 'A' }),
     ]);
     const [fb] = run({ patches: patchesFallback });
-    expect(formatProblemDetails(fb)).toBe(
+    expect(
+      formatProblemParts(fb)
+        .map((part) => part.text)
+        .join('')
+    ).toBe(
       'The last value is older than the freshness limit. Expression: metric_A. Make sure that the datasource still receives new data for these cells.'
     );
   });
@@ -638,7 +653,9 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
       index: indexOf('n1'),
     });
     expect(list).toHaveLength(1);
-    const details = formatProblemDetails(list[0], sampleAt + limitMs + lagMs + 60_000);
+    const details = formatProblemParts(list[0], sampleAt + limitMs + lagMs + 60_000)
+      .map((part) => part.text)
+      .join('');
     expect(details).toContain('The last value is 6m old. The limit is 5m.');
   });
 

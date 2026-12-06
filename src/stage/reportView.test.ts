@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REPORT_KINDS, type ReportEntry } from '../binding/report';
-import { groupReport, reportGroupLine, reportLine, reportUse } from './reportView';
+import { groupReport, reportGroupLine, reportEntrySummary, reportUse } from './reportView';
 
 describe('groupReport', () => {
   it('combines one missing attribute across uses without changing the source entries', () => {
@@ -289,7 +289,7 @@ describe('groupReport', () => {
     ];
     for (const [entry, expected] of entries) {
       expect(reportGroupLine(groupReport([entry])[0])).toBe(expected);
-      expect(reportLine(entry)).not.toMatch(/1 cells|1 links|1 edges|1 series belong /);
+      expect(reportEntrySummary(entry)).not.toMatch(/1 cells|1 links|1 edges|1 series belong /);
     }
   });
 });
@@ -308,10 +308,10 @@ it('groups identity causes by name set, targets their class and puts information
 
 it.each([1, 2])('uses link grammar for identity entries with %s links', (n) => {
   const cellIds = Array.from({ length: n }, (_, i) => `l${i}`);
-  expect(reportLine({ kind: 'unmeasured-link', cls: 'lan', attrs: ['key', 'port'], cellIds })).toBe(
+  expect(reportEntrySummary({ kind: 'unmeasured-link', cls: 'lan', attrs: ['key', 'port'], cellIds })).toBe(
     `${n} ${n === 1 ? 'link has' : 'links have'} no measured end`
   );
-  expect(reportLine({ kind: 'end-ambiguous', cls: 'lan', cellIds })).toBe(
+  expect(reportEntrySummary({ kind: 'end-ambiguous', cls: 'lan', cellIds })).toBe(
     `${n} ${n === 1 ? 'link gets' : 'links get'} no data from ${n === 1 ? 'its' : 'their'} source end`
   );
 });

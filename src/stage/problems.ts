@@ -59,7 +59,7 @@ export interface ProblemItem {
   ids?: readonly string[];
   /** Short line shown in the tooltip and list row. */
   summary: string;
-  /** Cause and fix shown in the disclosure (for stale problems, call `formatProblemDetails` at render time). */
+  /** Cause and fix shown in the disclosure (for stale problems, call `formatProblemParts` at render time). */
   details: string;
   /** Structured parts separating plugin prose from verbatim user/datasource text. */
   detailParts?: readonly ProblemDetailPart[];
@@ -70,7 +70,7 @@ export interface ProblemItem {
   cells: readonly string[];
   /** Present on `status:stale` when sample time and freshness limit are known. */
   stale?: StaleAgeInfo;
-  /** Expression text for `status:stale`, inserted when `formatProblemDetails` builds the details. */
+  /** Expression text for `status:stale`, inserted when `formatProblemParts` builds the details. */
   staleExpression?: string;
 }
 
@@ -184,17 +184,6 @@ export function formatProblemParts(problem: ProblemItem, now = Date.now()): read
     return parts;
   }
   return problem.detailParts ?? [lit(problem.details)];
-}
-
-/**
- * Returns the details text of a problem. For a `status:stale` problem with sample time and freshness limit, computes
- * `{age}` at render time from `now` (relative range) or `rangeTo` (absolute range).
- */
-export function formatProblemDetails(problem: ProblemItem, now = Date.now()): string {
-  if (!problem.stale) {
-    return problem.details;
-  }
-  return partsToText(formatProblemParts(problem, now));
 }
 
 function ensurePeriod(text: string): string {

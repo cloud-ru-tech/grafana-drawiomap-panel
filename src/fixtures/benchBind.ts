@@ -81,25 +81,3 @@ export function buildInferredBenchFixture(opts: { links: number; series: number;
     },
   };
 }
-
-/** Keep the v3 adapter separate from the fixture that later models reuse. */
-export function benchV3Config(fixture: BenchFixture): unknown {
-  return {
-    version: 3,
-    queries: [{ id: 'status', name: 'Status', source: { kind: 'panel', refId: 'status' } }],
-    patterns: fixture.cellIds.map((id) => ({
-      id,
-      name: id,
-      select: { ids: [id] },
-      display: {
-        shape: {
-          binding: { queryId: 'status', match: { job: id }, reducer: 'last' },
-          target: 'shape',
-          text: true,
-        },
-      },
-    })),
-    overrides: [],
-    widgets: [],
-  };
-}

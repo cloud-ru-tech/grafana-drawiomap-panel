@@ -13,7 +13,7 @@ import {
 } from '@grafana/data';
 import { autoSpeed, formatBits, speedOf, tierOf, validTiers } from '../binding/linkWidth';
 import { linkStatusPaint, STALE_MARKER, statusColor } from '../binding/color';
-import type { HalfState, LinkWidthOptions, PatchMap, ShapeState } from '../types';
+import type { HalfState, LinkWidthOptions, PatchMap } from '../types';
 
 /** One colour of a scale: a swatch and its threshold or mapping text. */
 export interface LegendEntry {
@@ -329,29 +329,22 @@ function entryOfV4(block: LegendBlock, item: Item): LegendEntry | undefined {
  * Adds the coloured value of a link half or a shape to `items`. A state with no data adds its cell to `nodata`. A
  * shape that colours nothing adds nothing.
  */
-function addItem(
-  items: Item[],
-  nodata: string[],
-  cellId: string,
-  kind: Item['kind'],
-  state: HalfState | ShapeState | undefined
-) {
-  if (!state || ('target' in state && state.target === 'none')) {
+function addItem(items: Item[], nodata: string[], cellId: string, state: HalfState | undefined) {
+  if (!state) {
     return;
   }
   if (state.status !== 'ok' || !state.series) {
     push(nodata, cellId);
     return;
   }
-  const percent = 'percent' in state ? state.percent : undefined;
   items.push({
     cellId,
-    kind,
+    kind: 'link',
     field: state.series.field,
     refId: state.series.refId,
     color: state.color,
     stepIndex: state.stepIndex,
-    percent,
+    percent: state.percent,
     value: state.value,
     text: state.display?.text,
   });
@@ -424,8 +417,8 @@ export function buildLegendV4(patches: PatchMap, fields: Map<string, Field>, ctx
   const links: Item[] = [];
   const states: Record<(typeof STATE_ENTRIES_V4)[number]['key'], string[]> = { down: [], stale: [], missing: [] };
   for (const patch of patches.values()) {
-    addItem(links, states.missing, patch.cellId, 'link', patch.link?.a2b);
-    addItem(links, states.missing, patch.cellId, 'link', patch.link?.b2a);
+    addItem(links, states.missing, patch.cellId, patch.link?.a2b);
+    addItem(links, states.missing, patch.cellId, patch.link?.b2a);
     const view = patch.statusView;
     if (!view?.refId) {
       continue;

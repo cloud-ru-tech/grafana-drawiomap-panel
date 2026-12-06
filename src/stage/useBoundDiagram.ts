@@ -131,5 +131,3 @@ export function useBoundDiagram(inputs: BoundDiagramInputs): BoundDiagram {
   );
   return { validated, bound, patches, cardContext };
 }
-
-export { reportLine } from './reportView';

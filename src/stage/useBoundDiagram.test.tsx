@@ -19,7 +19,8 @@ import { REPORT_KINDS, type ReportEntry } from '../binding/report';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex } from '../types';
 import { buildProblems } from './problems';
-import { reportLine, useBoundDiagram, type BoundDiagramInputs } from './useBoundDiagram';
+import { reportEntrySummary } from './reportView';
+import { useBoundDiagram, type BoundDiagramInputs } from './useBoundDiagram';
 
 vi.mock('../binding/bindV4', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../binding/bindV4')>();
@@ -386,7 +387,7 @@ describe('useBoundDiagram', () => {
   });
 });
 
-describe('reportLine', () => {
+describe('reportEntrySummary', () => {
   const samples: Record<ReportEntry['kind'], ReportEntry> = {
     'unmeasured-link': { kind: 'unmeasured-link', cls: 'link', attrs: ['key', 'port'], cellIds: ['l'] },
     'end-ambiguous': { kind: 'end-ambiguous', cls: 'link', cellIds: ['l'] },
@@ -444,22 +445,22 @@ describe('reportLine', () => {
   };
 
   it.each(REPORT_KINDS)('gives one non-empty line for the kind %s', (kind) => {
-    const line = reportLine(samples[kind]);
+    const line = reportEntrySummary(samples[kind]);
     expect(line.trim()).not.toBe('');
     expect(line).not.toContain('\n');
   });
 
   it('names the attribute that does not parse in bad-cap', () => {
-    expect(reportLine({ kind: 'bad-cap', attr: 'capacity', value: 'abc', cellIds: ['l'] })).toBe(
+    expect(reportEntrySummary({ kind: 'bad-cap', attr: 'capacity', value: 'abc', cellIds: ['l'] })).toBe(
       'Link speed capacity="abc" is not valid (1 cell)'
     );
-    expect(reportLine({ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l'] })).toBe(
+    expect(reportEntrySummary({ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l'] })).toBe(
       'Link speed cap="abc" is not valid (1 cell)'
     );
   });
 
   it('words cap-conflict with singular/plural count', () => {
-    expect(reportLine({ kind: 'cap-conflict', cap: '1G', capacity: '2G', cellIds: ['l'] })).toBe(
+    expect(reportEntrySummary({ kind: 'cap-conflict', cap: '1G', capacity: '2G', cellIds: ['l'] })).toBe(
       '1 cell has two different link speeds'
     );
   });

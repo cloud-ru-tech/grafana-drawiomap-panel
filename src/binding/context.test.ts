@@ -1,6 +1,6 @@
 import { createTheme, FieldType, ThresholdsMode, toDataFrame, type Field } from '@grafana/data';
 import { describe, expect, it, vi } from 'vitest';
-import { bindContextFor, cardContextFor } from './context';
+import { bindContextFor } from './context';
 import type { SeriesInfo } from '../types';
 
 const theme = createTheme();
@@ -45,15 +45,5 @@ describe('bindContextFor', () => {
     expect(context.theme).toBe(theme);
     expect(context.fieldThresholds).toBe(thresholds);
     expect(context.replaceVariables).toBe(inputs.replaceVariables);
-  });
-});
-
-describe('cardContextFor', () => {
-  it('passes the theme, the variables and the panel thresholds through', () => {
-    const thresholds = { mode: ThresholdsMode.Absolute, steps: [{ value: -Infinity, color: 'green' }] };
-    const card = cardContextFor({ ...inputs, fieldThresholds: thresholds });
-    expect(card.theme).toBe(theme);
-    expect(card.replaceVariables).toBe(inputs.replaceVariables);
-    expect(card.fieldThresholds).toBe(thresholds);
   });
 });
