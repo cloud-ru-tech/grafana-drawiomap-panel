@@ -1,7 +1,10 @@
 import { CoreApp, dateTime, FieldType, type DataQueryRequest, type TimeRange } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import type { Series } from '../query/snapshot';
-import { cadenceOf, freshnessMs, staleCheck } from './freshness';
+import type { PatchMap } from '../types';
+import { atClock, cadenceOf, freshnessMs, staleCheck } from './freshness';
+import { okHalf } from './halfTestKit';
+import type { Status } from './status';
 
 const range = (to = 100_000, rawTo: TimeRange['raw']['to'] = 'now'): TimeRange => ({
   from: dateTime(0),
@@ -166,5 +169,98 @@ describe('staleCheck', () => {
     const ctx = { timeRange: range(), freshnessMs: 10_000, instant: false };
     expect(staleCheck([], ctx)).toEqual({ stale: false });
     expect(staleCheck([series([1], [null])], ctx)).toEqual({ stale: false });
+  });
+});
+
+describe('atClock', () => {
+  const normal: Status = { state: 'normal', text: 'Up', refId: 'status' };
+  const stale: Status = { state: 'stale', text: 'Up', refId: 'status', reason: 'Sample is stale', kind: 'stale' };
+  /** One status cell as the bind gives it: the status at the range end, and the deadline of a relative range. */
+  const bound = (timeRange: TimeRange, samples = [series([1000])]): PatchMap => {
+    const check = staleCheck(samples, { timeRange, freshnessMs: 1000, instant: false });
+    const status: Status = check.reason
+      ? { state: 'missing', text: '–', refId: 'status', reason: check.reason }
+      : check.stale
+        ? stale
+        : normal;
+    return new Map([
+      [
+        'node-1',
+        {
+          cellId: 'node-1',
+          urls: [],
+          status,
+          ...(check.deadline === undefined ? {} : { staleAfter: { at: check.deadline, status: stale } }),
+        },
+      ],
+    ]);
+  };
+  const relative = range(1000, 'now');
+
+  it('gives the same map up to the deadline, and the stale status after it', () => {
+    const patches = bound(relative);
+    expect(patches.get('node-1')?.staleAfter?.at).toBe(2000);
+    expect(atClock(patches, 1000)).toBe(patches);
+    // a sample is stale after its deadline, not at it
+    expect(atClock(patches, 2000)).toBe(patches);
+    const shown = atClock(patches, 2001);
+    expect(shown).not.toBe(patches);
+    expect(shown.get('node-1')?.status).toBe(stale);
+  });
+
+  it('does not change the patches of the bind: the same patches are fresh again at an earlier moment', () => {
+    const patches = bound(relative);
+    const before = patches.get('node-1');
+    atClock(patches, 5000);
+    expect(patches.get('node-1')).toBe(before);
+    expect(before?.status).toBe(normal);
+    expect(atClock(patches, 1500)).toBe(patches);
+  });
+
+  it('turns the cell stale when the oldest of six status series is past the limit', () => {
+    const six = Array.from({ length: 6 }, () => series([1500]));
+    six[5] = series([1000]);
+    const patches = bound(relative, six);
+    expect(atClock(patches, 2001).get('node-1')?.status?.state).toBe('stale');
+  });
+
+  it('keeps an absolute range at its bound state at every moment', () => {
+    const fresh = bound(range(2000, '2000'));
+    const old = bound(range(2001, '2001'));
+    expect(fresh.get('node-1')?.status?.state).toBe('normal');
+    expect(old.get('node-1')?.status?.state).toBe('stale');
+    expect(atClock(fresh, 3_600_000)).toBe(fresh);
+    expect(atClock(old, 0)).toBe(old);
+  });
+
+  it('keeps a missing timestamp missing: it has no deadline', () => {
+    const patches = bound(relative, [series([], [1])]);
+    expect(atClock(patches, 3_600_000)).toBe(patches);
+    expect(patches.get('node-1')?.status).toMatchObject({ state: 'missing', reason: 'Sample timestamp is missing' });
+  });
+
+  it('changes only the status of the cell whose deadline is past: its halves, its rows and the other cells stay', () => {
+    const patches = bound(relative);
+    const link = { a2b: okHalf({ capacity: 1_000_000_000, capacitySource: 'series' }) };
+    const rows = [{ path: 'classes.host.rows[0]', kind: 'metadata' as const, text: 'node-1' }];
+    const node = { ...patches.get('node-1')!, link, rows };
+    patches.set('node-1', node);
+    const untouched = { cellId: 'link-1', urls: [], link };
+    patches.set('link-1', untouched);
+    const later = bound(range(5000, 'now'), [series([5000])]).get('node-1')!;
+    patches.set('node-2', { ...later, cellId: 'node-2' });
+    const shown = atClock(patches, 2001);
+    expect(shown.get('node-1')).toEqual({ ...node, status: stale });
+    expect(shown.get('node-1')?.link).toBe(link);
+    expect(shown.get('node-1')?.rows).toBe(rows);
+    expect(shown.get('link-1')).toBe(untouched);
+    // the deadline of node-2 is 6000
+    expect(shown.get('node-2')).toBe(patches.get('node-2'));
+    expect([...shown.keys()]).toEqual([...patches.keys()]);
+  });
+
+  it('gives the stale status again for a patch that the pass already changed', () => {
+    const once = atClock(bound(relative), 2001);
+    expect(atClock(once, 9000).get('node-1')?.status).toBe(stale);
   });
 });

@@ -1,14 +1,25 @@
 import { rangeUtil, type DataQueryRequest, type TimeRange } from '@grafana/data';
 import type { Series } from '../query/snapshot';
-import type { CellPatch } from '../types';
-import { isPast, type Status } from './status';
+import type { PatchMap } from '../types';
+import { isPast } from './status';
 
-/** The status that applies after a relative range deadline. The bind does not read the clock. */
-export type StaleMark = { after: number; status: Status };
-export interface FreshnessPatch extends CellPatch {
-  staleStatusV4?: StaleMark;
+/**
+ * The stale pass (spec 3.5): the patches at the moment `now`. A patch whose deadline is past (`staleAfter.at`) shows
+ * its stale status; each other patch is the same object. The patches of the bind do not change, and with no deadline
+ * past the result is the same map.
+ */
+export function atClock(patches: PatchMap, now: number): PatchMap {
+  let shown = patches;
+  for (const [id, patch] of patches) {
+    if (patch.staleAfter && isPast(patch.staleAfter.at, now)) {
+      if (shown === patches) {
+        shown = new Map(patches);
+      }
+      shown.set(id, { ...patch, status: patch.staleAfter.status });
+    }
+  }
+  return shown;
 }
-export type FreshnessPatchMap = Map<string, FreshnessPatch>;
 
 function durationMs(value: unknown): number | undefined {
   if (typeof value !== 'string') {

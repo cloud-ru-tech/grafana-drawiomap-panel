@@ -19,7 +19,7 @@ import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { netL2Pilot } from '../fixtures/pilots-v4';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
-import { bindV4, type PatchV4 } from './bindV4';
+import { bindV4 } from './bindV4';
 import { withValue } from './halfTestKit';
 import { bindContextFor } from './context';
 import type { ReportEntry } from './report';
@@ -94,7 +94,7 @@ function run(config: unknown, cells: Cell[], frames: DataFrame[] = [], opts: Dat
 
 const entries = <K extends ReportEntry['kind']>(report: ReportEntry[], kind: K) =>
   report.filter((e): e is Extract<ReportEntry, { kind: K }> => e.kind === kind);
-const patch = (r: ReturnType<typeof bindV4>, id: string) => r.patches.get(id) as PatchV4;
+const patch = (r: ReturnType<typeof bindV4>, id: string) => r.patches.get(id)!;
 
 const HOST = { match: { key: 'job' }, status: 'up' };
 const hostConfig = (classes: Record<string, unknown> = { host: HOST }, overrides?: Record<string, unknown>) => ({
@@ -1016,7 +1016,7 @@ describe('bindV4: the engine', () => {
     const old = [frame('up', { job: 'a' }, [1], {}, [0])];
     const relative = run(hostConfig(), cells, old, { timeRange: range('now') });
     expect(relative.deadlines).toEqual([180_000]);
-    expect(patch(relative, 'a').staleStatusV4).toMatchObject({ after: 180_000, status: { state: 'stale' } });
+    expect(patch(relative, 'a').staleAfter).toMatchObject({ at: 180_000, status: { state: 'stale' } });
     expect(patch(relative, 'a').status).toMatchObject({ state: 'normal' });
 
     const absolute = run(hostConfig({ host: { ...HOST, freshness: '1m' } }), cells, old);
@@ -1038,7 +1038,7 @@ describe('bindV4: the engine', () => {
       const r = run(hostConfig(), cells, mixed, { timeRange: range('now') });
       expect(patch(r, 'a').status).toMatchObject({ state: 'missing', reason: '1 of 2 series have no value' });
       expect(r.deadlines).toEqual([180_000]);
-      expect(patch(r, 'a').staleStatusV4).toMatchObject({ after: 180_000, status: { state: 'stale' } });
+      expect(patch(r, 'a').staleAfter).toMatchObject({ at: 180_000, status: { state: 'stale' } });
     });
 
     it('all-null series and a failed query stay missing with no deadline', () => {
@@ -1053,7 +1053,7 @@ describe('bindV4: the engine', () => {
       });
       expect(patch(failed, 'a').status).toMatchObject({ state: 'missing' });
       expect(failed.deadlines).toEqual([]);
-      expect(patch(failed, 'a').staleStatusV4).toBeUndefined();
+      expect(patch(failed, 'a').staleAfter).toBeUndefined();
     });
   });
 
@@ -1084,12 +1084,12 @@ describe('bindV4: the engine', () => {
       ],
       [frame('up', { job: 'a' }), frame('up', { job: 'b' })]
     );
-    expect(patch(r, 'a').rowsV4).toEqual([
+    expect(patch(r, 'a').rows).toEqual([
       { path: 'classes.host.rows[0]', kind: 'metadata', label: 'Role', text: 'router' },
       { path: 'classes.host.rows[1]', kind: 'history' },
       { path: 'classes.host.rows[2]', kind: 'drilldown', label: 'Open a', url: '/d/host?var-job=a' },
     ]);
-    expect(patch(r, 'b').rowsV4?.map((row) => row.kind)).toEqual(['history', 'drilldown']);
+    expect(patch(r, 'b').rows?.map((row) => row.kind)).toEqual(['history', 'drilldown']);
     expect(entries(r.report, 'missing-attr')).toEqual([
       { kind: 'missing-attr', cls: 'host', path: 'classes.host.rows[0].text', attr: 'role', cellIds: ['b'] },
     ]);
@@ -1113,13 +1113,13 @@ describe('bindV4: the engine', () => {
       ],
       [frame('up', { job: 'a' }), frame('up', { job: 'b' })]
     );
-    expect(patch(r, 'a').rowsV4).toEqual([
+    expect(patch(r, 'a').rows).toEqual([
       { path: 'classes.host.rows[0]', kind: 'metadata', label: 'Role', text: 'a', url: '/d/role?var-job=a&r=edge' },
       { path: 'classes.host.rows[1]', kind: 'history', url: 'https://example.com/a', newTab: false },
       { path: 'classes.host.rows[2]', kind: 'value' },
     ]);
     // b has no role: the metadata row stays, with no link
-    expect(patch(r, 'b').rowsV4).toEqual([
+    expect(patch(r, 'b').rows).toEqual([
       { path: 'classes.host.rows[0]', kind: 'metadata', label: 'Role', text: 'b' },
       { path: 'classes.host.rows[1]', kind: 'history', url: 'https://example.com/b', newTab: false },
       { path: 'classes.host.rows[2]', kind: 'value' },
@@ -1352,7 +1352,7 @@ describe('bindV4: measured links (S4b)', () => {
     const r = bind(cls, cells('none'), [frame('own', { edge: 'l' }, [42])]);
     expect(r.uses.get('l')!.map((u) => u.refId)).toEqual(['own']);
     expect(patch(r, 'l').link).toBeUndefined();
-    expect(patch(r, 'l').rowsV4).toEqual([{ path: 'classes.lan.rows[0]', kind: 'value' }]);
+    expect(patch(r, 'l').rows).toEqual([{ path: 'classes.lan.rows[0]', kind: 'value' }]);
     expect(patch(r, 'l').urls).toEqual(
       url === '${key}' ? [] : [{ url: `/d/demo?key=${url === '${id}' ? 'l' : 'pa'}` }]
     );

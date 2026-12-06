@@ -266,7 +266,7 @@ function record({ index, validated, data, result }: Env) {
       unavailable: patch.unavailable?.reason,
       link: patch.link && { a2b: half(patch.link.a2b), b2a: half(patch.link.b2a), labelMode: patch.link.labelMode },
       urls: patch.urls.map((u) => ({ url: u.url, title: u.title })),
-      rows: patch.rowsV4?.map((r) => ({ path: r.path, kind: r.kind, label: r.label, text: r.text, url: r.url })),
+      rows: patch.rows?.map((r) => ({ path: r.path, kind: r.kind, label: r.label, text: r.text, url: r.url })),
       card: {
         title: card.title,
         links: card.links.map((l) => ({ title: l.title, href: l.href })),

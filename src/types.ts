@@ -1,5 +1,5 @@
 import type { DataFrame, DisplayValue, Field, GrafanaTheme2, ScopedVars, ThresholdsConfig } from '@grafana/data';
-import type { ArrowStyle, LinkLabelMode } from './model/v4';
+import type { ArrowStyle, LinkLabelMode, RowV4 } from './model/v4';
 import type { Status } from './binding/status';
 
 /* ---------- cells (from the SVG) ---------- */
@@ -314,20 +314,46 @@ export interface LinkTarget {
   newTab?: boolean;
 }
 
+/**
+ * One row of the card of a cell, in the order of the rows of its effective class. A `metadata` row holds its
+ * resolved text and a `drilldown` row its resolved URL; a row whose template does not resolve is not in the list
+ * (spec 3.3). A query row holds only its path: its series are in the bind result under the path of its use. Another
+ * row with a `url` holds the resolved URL of its link; a URL that does not resolve drops the link, not the row.
+ */
+export interface RowSlotV4 {
+  /** the path of the row in the config: the `UsePath` of its use (binding/report) */
+  path: string;
+  kind: RowV4['kind'];
+  label?: string;
+  text?: string;
+  url?: string;
+  /** a row with `newTab: false` opens its link in the current tab */
+  newTab?: boolean;
+}
+
+/**
+ * The patch of a cell: what the bind gives for it, and what the painter, the card, the legend and the problem list
+ * read. The bind does not read the clock (spec 3.5): `atClock` gives the patches at a moment.
+ */
 export interface CellPatch {
   cellId: string;
   /** The status of the status use of the cell. A cell that cannot bind has a `missing` status with no refId. */
   status?: Status;
+  /** On a relative time range: after the moment `at` (ms), the cell shows this stale `status`. */
+  staleAfter?: { at: number; status: Status };
   /** `labelMode`: what the value label of each half shows (`display.link.label.mode`, `none` when absent) */
   link?: { a2b?: HalfState; b2a?: HalfState; labelMode?: LinkLabelMode; arrow?: ArrowStyle };
+  /** The value text on the cell. */
   text?: TextState;
+  /** the display url after template resolution; dashboard variables are resolved later by replaceVariables */
+  urls: LinkTarget[];
+  /** The rows of the card. */
+  rows?: RowSlotV4[];
   /**
    * The cell is configured but nothing binds: an item that touched it was skipped, or its id is ambiguous. The
    * applier paints it in the no-data colour and never restores the drawn fill.
    */
   unavailable?: { reason: string; color: string };
-  /** the display url after template resolution; dashboard variables are resolved later by replaceVariables */
-  urls: LinkTarget[];
 }
 
 export type PatchMap = Map<string, CellPatch>;

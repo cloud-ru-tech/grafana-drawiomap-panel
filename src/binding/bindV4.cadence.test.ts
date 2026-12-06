@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { validateConfig } from '../model/validate';
 import type { CellEntry } from '../types';
-import { bindV4, type PatchV4 } from './bindV4';
+import { bindV4 } from './bindV4';
 import { bindContextFor } from './context';
 import * as freshness from './freshness';
 
@@ -50,6 +50,6 @@ it('finds the cadence of a query once per bind, not once per cell', () => {
   const r = bindWithoutRequest(frames);
   expect(spy).toHaveBeenCalledTimes(1);
   // the median step is 60 s, so one factor of the cadence is 60 s: only the cell with the sample at 0 is stale
-  expect((r.patches.get('h0') as PatchV4).status).toMatchObject({ state: 'normal' });
-  expect((r.patches.get('old') as PatchV4).status).toMatchObject({ state: 'stale' });
+  expect(r.patches.get('h0')?.status).toMatchObject({ state: 'normal' });
+  expect(r.patches.get('old')?.status).toMatchObject({ state: 'stale' });
 });

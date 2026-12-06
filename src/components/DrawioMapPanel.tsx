@@ -355,10 +355,7 @@ function DrawioMapPanelView(props: ViewProps) {
       editing,
       showData: showProblems,
     });
-    return {
-      patches: patches as Map<string, CellPatch>,
-      problems,
-    };
+    return { patches, problems };
   }, [bound, patches, validated.parsed.config, data, replaceVariables, stage.index, editing, showProblems]);
 
   // The corner row, the legend and the timestamp stay in the part of the panel that the page shows. The offsets go

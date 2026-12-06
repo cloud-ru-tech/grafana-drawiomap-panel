@@ -1,10 +1,20 @@
 import { formattedValueToString, type Field, type PanelData } from '@grafana/data';
-import type { MatchV4, RowV4 } from '../model/v4';
+import type { MatchV4 } from '../model/v4';
 import type { validateConfig } from '../model/validate';
 import { reduceAcross } from '../query/reduce';
 import { equalityKey, indexSeries } from '../query/seriesIndex';
 import type { QuerySnapshot, Series } from '../query/snapshot';
-import type { BindContext, CellIndex, CellMeta, HalfState, SeriesInfo, TextState } from '../types';
+import type {
+  BindContext,
+  CellIndex,
+  CellMeta,
+  CellPatch,
+  HalfState,
+  PatchMap,
+  RowSlotV4,
+  SeriesInfo,
+  TextState,
+} from '../types';
 import { capacityV4, type LinkCapacity } from './capacity';
 import { effectiveClass, type ResolvedClass } from './classes';
 import { noDataColor } from './color';
@@ -20,7 +30,7 @@ import {
 } from './identity';
 import { scaleSpeedWidths } from './linkWidth';
 import { halfState } from './engine';
-import { cadenceOf, freshnessMs, staleCheck, type FreshnessPatch } from './freshness';
+import { cadenceOf, freshnessMs, staleCheck } from './freshness';
 import { linkFeeds } from './linkFeeds';
 import { createRegexCache, parseMatchBlock, resolveBlock, type ParseResult, type ResolvedMatcher } from './matcher';
 import type { ReportEntry, UsePath } from './report';
@@ -31,30 +41,6 @@ import { resolveTemplateV4, type TemplateScopeV4 } from './template';
 import { defaultReduce } from './units';
 import { fieldPath, LINK_FIELDS, listUses, type Use } from './uses';
 import { resolveTitleV4, resolveUrlV4 } from '../interact/links';
-
-/**
- * One row of the card of a cell, in the order of the rows of its effective class. A `metadata` row holds its
- * resolved text and a `drilldown` row its resolved URL; a row whose template does not resolve is not in the list
- * (spec 3.3). A query row holds only its path: its series are in `series` under the path of its use. Another row
- * with a `url` holds the resolved URL of its link; a URL that does not resolve drops the link, not the row.
- */
-export interface RowSlotV4 {
-  path: UsePath;
-  kind: RowV4['kind'];
-  label?: string;
-  text?: string;
-  url?: string;
-  /** a row with `newTab: false` opens its link in the current tab */
-  newTab?: boolean;
-}
-
-/**
- * The patch of a bound cell. `status` is the status of the status use and `staleStatusV4` the status after the
- * deadline of a relative range (spec 3.5): the stale pass (`useStaleStatusV4`) applies it.
- */
-export interface PatchV4 extends FreshnessPatch {
-  rowsV4?: RowSlotV4[];
-}
 
 export interface BindInputV4 {
   index: CellIndex;
@@ -68,7 +54,7 @@ export interface BindInputV4 {
 }
 
 export interface BindResultV4 {
-  patches: Map<string, PatchV4>;
+  patches: PatchMap;
   /** cell id → the uses of the cell (spec 3.2 step 4) */
   uses: Map<string, Use[]>;
   /** cell id → use path → the series that the use selects for the cell, in the order of spec 3.7 */
@@ -247,7 +233,7 @@ function expectsOne(use: Use, eff: ResolvedClass): { reduce?: string } | undefin
 /**
  * The v4 bind (spec 3.2 steps 3–12, 3.6–3.8, 4). It groups the cells by `bind`, lists the uses of each cell from its
  * effective class, selects the series of each use, and gives the patches, the series of each use, the match report
- * and the stale deadlines. The clock is not an input: `useStaleStatusV4` applies the deadlines. The cells of an
+ * and the stale deadlines. The clock is not an input: `atClock` applies the deadlines. The cells of an
  * invalid class, of an unknown class, of an abstract class and the cell of an invalid override are unavailable.
  */
 export function bindV4(input: BindInputV4): BindResultV4 {
@@ -569,7 +555,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       }
     }
 
-    const patch: PatchV4 = { cellId: meta.id, urls: [] };
+    const patch: CellPatch = { cellId: meta.id, urls: [] };
     const statusUse = uses.find((u) => u.kind === 'status');
     const statusResult = statusUse ? results.get(statusUse.path) : undefined;
     let status: Status | undefined;
@@ -616,7 +602,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
         statusResult.snapshot.state === 'idle' ||
         (!statusResult.problem && statusResult.series.length === 0));
     templates(meta, eff, scope, patch, uses, end?.end === 'none' ? end.needs : [], statusUnavailable);
-    if (end?.end === 'none' && !uses.length && !patch.urls.length && !patch.rowsV4?.length) {
+    if (end?.end === 'none' && !uses.length && !patch.urls.length && !patch.rows?.length) {
       return;
     }
     out.patches.set(meta.id, patch);
@@ -648,7 +634,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
    * with partial coverage still checks its finite samples: stale ranks above missing (3.4). Series with no finite
    * value give no age, so an all-null selection stays missing.
    */
-  function freshness(status: Status, use: Use, r: UseResult, eff: ResolvedClass, patch: PatchV4): Status {
+  function freshness(status: Status, use: Use, r: UseResult, eff: ResolvedClass, patch: CellPatch): Status {
     if (r.problem || r.snapshot.state !== 'ready') {
       return status;
     }
@@ -677,7 +663,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       return staleOf(status, age);
     }
     if (check.deadline !== undefined) {
-      patch.staleStatusV4 = { after: check.deadline, status: staleOf(status, age) };
+      patch.staleAfter = { at: check.deadline, status: staleOf(status, age) };
       deadlines.add(check.deadline);
     }
     return status;
@@ -755,9 +741,9 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     eff: ResolvedClass,
     uses: Use[],
     results: Map<UsePath, UseResult>
-  ): PatchV4['link'] {
+  ): CellPatch['link'] {
     const capacity = out.capacity.get(meta.id)!;
-    const link: NonNullable<PatchV4['link']> = { labelMode: eff.linkLabel ?? 'none', arrow: eff.arrow ?? 'point' };
+    const link: NonNullable<CellPatch['link']> = { labelMode: eff.linkLabel ?? 'none', arrow: eff.arrow ?? 'point' };
     for (const dir of ['a2b', 'b2a'] as const) {
       const use = uses.find(
         (u) => (u.kind === 'up' || u.kind === 'down') && linkFeeds(u.end, 'up', 'down')[dir] === u.kind
@@ -792,7 +778,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     meta: CellMeta,
     eff: ResolvedClass,
     scope: TemplateScopeV4,
-    patch: PatchV4,
+    patch: CellPatch,
     uses: Use[],
     quiet: string[],
     suppressUnresolved: boolean
@@ -828,7 +814,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       const href = row.url === undefined ? null : url(row.url, `${path}.url`);
       return href === null ? {} : { url: href, ...(row.newTab === false ? { newTab: false } : {}) };
     };
-    patch.rowsV4 = eff.rows.flatMap((row): RowSlotV4[] => {
+    patch.rows = eff.rows.flatMap((row): RowSlotV4[] => {
       const path = row.origin;
       if (row.kind === 'metadata') {
         return resolves(row.text, `${path}.text`)

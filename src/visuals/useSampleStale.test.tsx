@@ -33,6 +33,13 @@ describe('useClock', () => {
     view.unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
+  it('reads the clock at the mount: a deadline that is already past needs no timer and no second read', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(3000);
+    const view = renderHook(() => useClock([2000]));
+    expect(view.result.current).toBe(3000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it('corrects a deadline that is already passed when it arrives, in a microtask and with no timer', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(1000);

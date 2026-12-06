@@ -113,7 +113,7 @@ describe('useBoundDiagram', () => {
     expect(buildCardV4('l', result.current.bound, result.current.cardContext).title).toBe('A ↔ C');
   });
 
-  it('binds a cell of a valid config and gives a patch with a status view', () => {
+  it('binds a cell of a valid config and gives a patch with a status', () => {
     const inputs = inputsOf();
     const { result } = renderHook(() => useBoundDiagram(inputs));
     expect(result.current.validated.report).toEqual([]);
@@ -156,20 +156,68 @@ describe('useBoundDiagram', () => {
     it('turns a status stale after its deadline with no new bind', () => {
       // the sample is at 0 and the interval is 60 s: the "3x" deadline is 180 s
       const inputs = inputsOf({ data: panelData(0, 'now') });
-      const { result } = renderHook(() => useBoundDiagram(inputs));
+      const { result, rerender } = renderHook(() => useBoundDiagram(inputs));
       expect(result.current.bound.deadlines).toEqual([180_000]);
       expect(result.current.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'normal' });
+      // before the deadline the stale pass gives the map of the bind: no copy
+      expect(result.current.patches).toBe(result.current.bound.patches);
+      // one timer, for the deadline of the bind
+      expect(vi.getTimerCount()).toBe(1);
       const before = result.current.bound;
 
+      // at the deadline the sample is not yet past it
       act(() => {
-        vi.advanceTimersByTime(100_000);
+        vi.advanceTimersByTime(80_000);
+      });
+      expect(result.current.patches).toBe(before.patches);
+      act(() => {
+        vi.advanceTimersByTime(20_000);
       });
       const patch = result.current.patches.get('node-rtr-a');
-      expect(patch?.status).toMatchObject({ state: 'stale' });
+      expect(patch?.status).toMatchObject({
+        state: 'stale',
+        kind: 'stale',
+        text: before.patches.get('node-rtr-a')?.status?.text,
+      });
       // the bind patch stays as it was
       expect(result.current.bound).toBe(before);
       expect(result.current.bound.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'normal' });
       expect(bindV4).toHaveBeenCalledTimes(1);
+      // the last deadline is past: no timer is left, and a render with no tick gives the same patches
+      expect(vi.getTimerCount()).toBe(0);
+      const shown = result.current.patches;
+      rerender();
+      expect(result.current.patches).toBe(shown);
+      expect(bindV4).toHaveBeenCalledTimes(1);
+    });
+
+    it('applies a deadline that is already past at the mount, with no timer', () => {
+      vi.setSystemTime(200_000);
+      const inputs = inputsOf({ data: panelData(0, 'now') });
+      const { result } = renderHook(() => useBoundDiagram(inputs));
+      expect(result.current.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'stale' });
+      expect(vi.getTimerCount()).toBe(0);
+      expect(bindV4).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes the deadline of new data and releases the timer of the old data and of the unmount', () => {
+      const first = inputsOf({ data: panelData(0, 'now') });
+      const { result, rerender, unmount } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
+        initialProps: first,
+      });
+      expect(vi.getTimerCount()).toBe(1);
+      // a newer sample: the deadline moves from 180 s to 270 s
+      rerender({ ...first, data: panelData(90_000, 'now') });
+      expect(result.current.bound.deadlines).toEqual([270_000]);
+      expect(vi.getTimerCount()).toBe(1);
+      act(() => {
+        vi.advanceTimersByTime(100_000);
+      });
+      // 200 s: past the old deadline, before the new one
+      expect(result.current.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'normal' });
+      expect(vi.getTimerCount()).toBe(1);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
     });
   });
 

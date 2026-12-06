@@ -351,13 +351,13 @@ describe('opensCard', () => {
   it('is true for a cell with a url, a row of its class or a status', () => {
     expect(opensCard(bare({ urls: [{ url: '/d/x' }] }))).toBe(true);
     expect(
-      opensCard(bare({ rowsV4: [{ path: 'rows[0]', kind: 'metadata', label: 'Device', text: 'node-rtr-a' }] }))
+      opensCard(bare({ rows: [{ path: 'rows[0]', kind: 'metadata', label: 'Device', text: 'node-rtr-a' }] }))
     ).toBe(true);
     expect(opensCard(bare({ status }))).toBe(true);
   });
   it('is false for a cell that only colours, or has an empty list of rows', () => {
     expect(opensCard(bare())).toBe(false);
-    expect(opensCard(bare({ rowsV4: [] }))).toBe(false);
+    expect(opensCard(bare({ rows: [] }))).toBe(false);
   });
   it('is true for a cell whose series have data links, for example a link with only up and down', () => {
     const series = (config: FieldConfig): Series => {
