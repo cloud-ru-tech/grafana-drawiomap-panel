@@ -95,8 +95,6 @@ function entryPath(entry: ReportEntry): string {
   switch (entry.kind) {
     case 'schema':
       return entry.path;
-    case 'outdated-config':
-      return 'version';
     case 'class-cycle':
     case 'class-unknown-parent':
     case 'class-invalid-parent':
@@ -110,8 +108,6 @@ function entryMessage(entry: ReportEntry): string {
   switch (entry.kind) {
     case 'schema':
       return `${entry.path}: ${entry.message}`;
-    case 'outdated-config':
-      return `This is a version ${String(entry.version)} config. The panel reads only version 4.`;
     case 'class-cycle':
       return `Class "${entry.cls}" extends itself through its parents.`;
     case 'class-unknown-parent':

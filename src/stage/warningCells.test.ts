@@ -54,7 +54,6 @@ describe('the cells of a warning', () => {
     for (const entry of [
       { kind: 'schema', path: 'classes.n', message: 'bad' },
       { kind: 'yaml', line: 3, message: 'bad' },
-      { kind: 'outdated-config', version: 3 },
       { kind: 'class-cycle', cls: 'n' },
       { kind: 'class-no-cells', cls: 'n' },
       { kind: 'orphan-series', refId: 'up', labels: [], more: 0 },

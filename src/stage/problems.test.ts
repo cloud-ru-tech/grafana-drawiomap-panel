@@ -88,7 +88,6 @@ function run(over: Partial<BuildProblemsInput> = {}): ProblemItem[] {
     index: over.index ?? indexOf(...ids),
     data: over.data ?? { timeRange: defaultRange() },
     queryInfo: over.queryInfo ?? defaultInfo(),
-    legacyRules: over.legacyRules ?? 0,
     editing: over.editing ?? false,
     showData: over.showData ?? true,
   });
@@ -525,17 +524,15 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
     ]);
     const report: ReportEntry[] = [
       { kind: 'class-no-cells', cls: 'unused' },
-      { kind: 'outdated-config', version: 3 },
+      { kind: 'schema', path: 'version', message: 'Invalid literal value, expected 4' },
     ];
     const list = run({
       patches,
       bound: { report, uses: new Map() },
-      legacyRules: 2,
       editing: true,
     });
     expect(list.map((p) => [p.scope, p.severity, p.summary])).toEqual([
-      ['panel', 'error', 'Old config version: the panel binds nothing'],
-      ['panel', 'warning', 'The panel ignores 2 rules of version 1'],
+      ['panel', 'error', 'Config setting version is not valid'],
       ['panel', 'warning', 'No cell uses class "unused"'],
       ['cell', 'error', '2 cells are critical: query C2 (VictoriaMetrics)'],
       ['cell', 'error', '1 cell is down: query D1 (VictoriaMetrics)'],

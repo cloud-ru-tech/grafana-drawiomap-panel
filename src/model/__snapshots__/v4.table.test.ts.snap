@@ -4963,15 +4963,16 @@ exports[`parseConfig over the config table > root: a date 1`] = `
 }
 `;
 
-exports[`parseConfig over the config table > root: a fractional version below 4 is outdated 1`] = `
+exports[`parseConfig over the config table > root: a fractional version below 4 1`] = `
 {
   "config": null,
   "invalidClasses": [],
   "invalidOverrides": [],
   "report": [
     {
-      "kind": "outdated-config",
-      "version": 1.5,
+      "kind": "schema",
+      "message": "Invalid literal value, expected 4",
+      "path": "version",
     },
   ],
 }
@@ -5022,7 +5023,7 @@ exports[`parseConfig over the config table > root: a string 1`] = `
 }
 `;
 
-exports[`parseConfig over the config table > root: a version that is not a number is not outdated 1`] = `
+exports[`parseConfig over the config table > root: a version that is not a number 1`] = `
 {
   "config": null,
   "invalidClasses": [],
@@ -5482,43 +5483,66 @@ exports[`parseConfig over the config table > root: undefined 1`] = `
 }
 `;
 
-exports[`parseConfig over the config table > root: version -1 is outdated 1`] = `
+exports[`parseConfig over the config table > root: version -1 1`] = `
 {
   "config": null,
   "invalidClasses": [],
   "invalidOverrides": [],
   "report": [
     {
-      "kind": "outdated-config",
-      "version": -1,
+      "kind": "schema",
+      "message": "Invalid literal value, expected 4",
+      "path": "version",
+    },
+    {
+      "kind": "schema",
+      "message": "This setting is necessary: add it.",
+      "path": "classes",
     },
   ],
 }
 `;
 
-exports[`parseConfig over the config table > root: version 0 is outdated 1`] = `
+exports[`parseConfig over the config table > root: version 0 1`] = `
 {
   "config": null,
   "invalidClasses": [],
   "invalidOverrides": [],
   "report": [
     {
-      "kind": "outdated-config",
-      "version": 0,
+      "kind": "schema",
+      "message": "Invalid literal value, expected 4",
+      "path": "version",
+    },
+    {
+      "kind": "schema",
+      "message": "This setting is necessary: add it.",
+      "path": "classes",
     },
   ],
 }
 `;
 
-exports[`parseConfig over the config table > root: version 3 is outdated 1`] = `
+exports[`parseConfig over the config table > root: version 3 1`] = `
 {
   "config": null,
   "invalidClasses": [],
   "invalidOverrides": [],
   "report": [
     {
-      "kind": "outdated-config",
-      "version": 3,
+      "kind": "schema",
+      "message": "Invalid literal value, expected 4",
+      "path": "version",
+    },
+    {
+      "kind": "schema",
+      "message": "This setting is necessary: add it.",
+      "path": "classes",
+    },
+    {
+      "kind": "schema",
+      "message": "The panel does not know the key "patterns": remove it.",
+      "path": "patterns",
     },
   ],
 }

@@ -298,7 +298,7 @@ describe('DrawioMapPanel', () => {
     expect(container.querySelector('[data-cell-id="pg-node~lte"]')!.getAttribute('data-dmap-status')).toBe('critical');
   });
 
-  it('shows one setup problem for a version 3 config in panel edit, nothing to viewers, and binds nothing', async () => {
+  it('shows version 3 schema errors in panel edit and leaves the diagram unbound', async () => {
     const old = { version: 3, queries: [], patterns: [] } as unknown as Options['config'];
     const view = render(<DrawioMapPanel {...props({ options: { ...options, config: old } })} />);
     const wrapper = await view.findByTestId('dmap-panel');
@@ -309,11 +309,9 @@ describe('DrawioMapPanel', () => {
 
     act(() => locationService.partial({ editPanel: 1 }));
     onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
-    await waitFor(() => expect(wrapper.getAttribute('data-dmap-problems')).toBe('1'));
+    await waitFor(() => expect(wrapper.getAttribute('data-dmap-problems')).toBe('4'));
     fireEvent.pointerEnter(screen.getByTestId('dmap-problem-icon'), { pointerType: 'mouse' });
-    expect(screen.getByTestId('dmap-problem-tooltip').textContent).toContain(
-      'Old config version: the panel binds nothing'
-    );
+    expect(screen.getByTestId('dmap-problem-tooltip').textContent).toContain('Config setting version is not valid');
   });
 
   it('uses one grouped missing-attr problem in panel edit and hides it in view mode', async () => {
@@ -392,7 +390,7 @@ describe('DrawioMapPanel', () => {
     expect(await findByTestId('dmap-panel')).toBeTruthy();
   });
 
-  it('ignores the saved rules of version 1, binds the v4 config and adds one setup problem in panel edit', async () => {
+  it('ignores the saved rules of version 1 and keeps the v4 bindings and problem count in panel edit', async () => {
     locationService.partial({ editPanel: 1 });
     onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
     const p = props();
@@ -402,14 +400,9 @@ describe('DrawioMapPanel', () => {
     const before = Number(wrapper.getAttribute('data-dmap-problems'));
     const saved = { ...options, rules: [{ name: 'links', select: { kind: 'link' } }, { name: 'old' }] };
     rerender(<DrawioMapPanel {...p} options={saved} />);
-    await waitFor(() => expect(Number(wrapper.getAttribute('data-dmap-problems'))).toBe(before + 1));
+    expect(Number(wrapper.getAttribute('data-dmap-problems'))).toBe(before);
     // the config still binds the links
     expect(container.querySelector('polyline.dmap-half')).not.toBeNull();
-    const icon = screen.getByTestId('dmap-problem-icon');
-    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
-    expect(screen.getByTestId('dmap-problem-tooltip').firstElementChild?.textContent).toBe(
-      'The panel ignores 2 rules of version 1'
-    );
   });
 
   it('mounts the svg, binds and draws overlay halves', async () => {
@@ -1369,15 +1362,14 @@ describe('DrawioMapPanel problem list highlight', () => {
   it('a problem row lights its cells and dims the others; leave, blur and close clear; a panel-level row lights nothing', async () => {
     locationService.partial({ editPanel: 1 });
     onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
-    // node-up matches on an attribute that no cell has: one setup problem about the node-up cells; the old rules: panel-level
+    // A missing attribute identifies cells. An unused class gives a panel-wide problem.
     const config = withClass('node-up', { match: { absent: 'job' } });
-    const { container } = render(
-      <DrawioMapPanel {...props({ options: { ...options, config, rules: [{ name: 'old' }] } as Options })} />
-    );
+    config.classes.unused = { match: { key: 'job' }, status: 'up' };
+    const { container } = render(<DrawioMapPanel {...props({ options: { ...options, config } })} />);
     fireEvent.click(await screen.findByTestId('dmap-problem-icon'));
     const rows = await screen.findAllByTestId('dmap-problem-item');
     const cellRow = rows.find((r) => r.textContent!.includes('no attribute "absent"'))!;
-    const panelRow = rows.find((r) => r.textContent!.includes('rule of version 1'))!;
+    const panelRow = rows.find((r) => r.textContent!.includes('No cell uses class "unused"'))!;
     expect(Number(cellRow.getAttribute('data-dmap-cells'))).toBeGreaterThan(0);
     expect(panelRow.hasAttribute('data-dmap-cells')).toBe(false);
 
@@ -1589,7 +1581,10 @@ describe('DrawioMapPanel problem icon and grouping', () => {
     onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
     rerender(
       <DrawioMapPanel
-        {...statusPanel(3, reasons, { problems: { show: false }, rules: [{ name: 'old' }] } as Partial<Options>)}
+        {...statusPanel(3, reasons, {
+          problems: { show: false },
+          config: { version: 4, classes: { dev: { match: { key: 'key' }, status: 'q' }, unused: { extends: 'dev' } } },
+        })}
       />
     );
     const icon = await screen.findByTestId('dmap-problem-icon');

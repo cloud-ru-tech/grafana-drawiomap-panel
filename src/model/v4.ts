@@ -301,10 +301,6 @@ export function checkChains(parsed: ParsedConfig): void {
 export function parseConfig(input: unknown): ParsedConfig {
   const raw = withoutUndefined(input);
   const result: ParsedConfig = { config: null, invalidClasses: new Map(), invalidOverrides: new Map(), report: [] };
-  if (isRecord(raw) && typeof raw.version === 'number' && raw.version < 4) {
-    result.report.push({ kind: 'outdated-config', version: raw.version }); // D22
-    return result;
-  }
   const parsedEnvelope = run(envelope, raw, []);
   if ('issues' in parsedEnvelope) {
     result.report.push(...schemaEntries(parsedEnvelope.issues));

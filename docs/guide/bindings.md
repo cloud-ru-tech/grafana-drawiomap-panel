@@ -19,7 +19,7 @@ Only page 1 of a multi-page diagram is shown, and only page 1 is bound. The **Di
 
 A binding joins a cell of the diagram to the series of the panel queries. The config has **classes**. A class says what its cells show: a status, a text, hover rows, a chart, and for a link the two directions and the capacity. A cell joins a class with its attribute `bind`. Its other attributes (`key`, `port`, and so on) tell which series belong to the cell.
 
-The config is version 4. This is the first panel version that reads it. A config of version 3 or older binds nothing (see [Old configs](#old-configs)).
+Set `version: 4` in the binding config. Any other version produces a schema error at `version`. The diagram still renders and its cells stay unbound.
 
 The queries are the targets of the panel. A class names a target by its **refId** (`A`, `up`, `lan_tx`). The panel runs no query of its own.
 
@@ -531,7 +531,6 @@ The following table gives the extra cause key. Different keys stay in separate r
 | `unknown-override`                                                                     | Cell id                                           |
 | `schema`                                                                               | Full YAML path and message                        |
 | `yaml`                                                                                 | Line and message                                  |
-| `outdated-config`                                                                      | Version                                           |
 | `query-unavailable`                                                                    | refId, state and message                          |
 | `many-fields`, `invalid-series`                                                        | refId and message                                 |
 | `orphan-series`                                                                        | refId, label sets and overflow count              |
@@ -541,7 +540,6 @@ The following table gives the extra cause key. Different keys stay in separate r
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `schema`                                                      | A field has a wrong name, type or form. The entry gives the YAML path.                                                            |
 | `yaml`                                                        | A YAML syntax error. The editor only.                                                                                             |
-| `outdated-config`                                             | The config has version 3 or older.                                                                                                |
 | `class-no-match`                                              | Cells bind a class that has no `match`.                                                                                           |
 | `class-cycle`, `class-unknown-parent`, `class-invalid-parent` | The chain of `extends` has an error. The class and the classes below it are invalid.                                              |
 | `unknown-ref`                                                 | No panel target has this refId.                                                                                                   |
@@ -578,12 +576,8 @@ Finite Grafana data frames with one numeric field per series support histories. 
 
 Only the Prometheus and TestData plugins of the [tested matrix](../research/authoring-compatibility.md) have browser evidence.
 
-### Old configs
+### Updating a saved config
 
-This plugin has no migration code.
-
-- A config with `"version": 3` or lower loads, the diagram renders, the panel binds nothing and shows one note: `This configuration has version 3. The panel reads version 4 only: write the config again as version 4.` Write the config again as version 4, or regenerate it.
-- The option `rules` of version 1 is gone. A dashboard that still has it loads. The panel ignores the rules and shows one warning: `The panel ignores N rules of version 1. Write the bindings again as a version 4 config.` The saved value stays in the dashboard JSON until you remove it.
-- An old `editorUrl` value is ignored (see [Editor](editor.md)).
+Rewrite or regenerate older bindings in the v4 format. The panel ignores removed options such as `editorUrl` (see [Editor](editor.md)).
 
 Back up the dashboard JSON before you change a config.

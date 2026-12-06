@@ -81,7 +81,7 @@ export interface BuildProblemsInput {
   index: CellIndex;
   data: Pick<PanelData, 'errors' | 'error' | 'request' | 'timeRange'>;
   queryInfo: (refId: string) => QueryInfo;
-  legacyRules: number;
+  legacyRules?: number;
   /** Panel edit shows setup problems and adds author guidance to no-data status details. */
   editing: boolean;
   /** The Show problems option (default true). Off hides data problems; panel edit still shows setup problems. */
@@ -685,18 +685,6 @@ function formatReportGroup(
         'panel'
       );
 
-    case 'outdated-config': {
-      const versionText =
-        typeof entry.version === 'number' || typeof entry.version === 'string'
-          ? `has version ${entry.version}`
-          : 'has no valid version';
-      return make(
-        `The config ${versionText}. This panel reads only version 4, and the plugin does not convert an old config. Write the classes again in the version 4 form (see the guide, "Old configs").`,
-        'error',
-        'panel'
-      );
-    }
-
     case 'class-cycle':
       return make(
         `The inheritance chain at \`classes.${entry.cls}.extends\` loops back to "${entry.cls}". Change \`classes.${entry.cls}.extends\` to break the loop.`,
@@ -1000,30 +988,14 @@ function formatReportGroup(
  * - Order: panel problems first, then cell problems; worst severity first; then most affected cells first.
  */
 export function buildProblems(input: BuildProblemsInput): ProblemItem[] {
-  const { patches, bound, config, index, data, queryInfo, legacyRules, editing, showData } = input;
+  const { patches, bound, config, index, data, queryInfo, editing, showData } = input;
   const collected: Array<{ item: ProblemItem; subrank: number; seq: number }> = [];
   let seq = 0;
   const push = (item: ProblemItem, subrank = 50) => {
     collected.push({ item, subrank, seq: seq++ });
   };
 
-  // 1. Legacy v1 rules (setup, warning, panel)
-  if (editing && legacyRules > 0) {
-    const legacyDetails =
-      'The dashboard still has rules that an old version of the plugin saved. This panel does not read them. Remove `rules` from the panel options JSON after you write the bindings in version 4.';
-    push({
-      key: JSON.stringify(['panel', 'legacy-rules']),
-      summary: `The panel ignores ${counted(legacyRules, 'rule')} of version 1`,
-      details: legacyDetails,
-      detailParts: [prose(legacyDetails)],
-      severity: 'warning',
-      group: 'setup',
-      scope: 'panel',
-      cells: [],
-    });
-  }
-
-  // 2. Failed queries: split used (data, error) and unused (setup, warning)
+  // Failed queries: split used (data, error) and unused (setup, warning)
   const failed = failedQueries(bound.report, data);
   const usedFailed = failed.filter((f) => !f.unused);
   const unusedFailed = failed.filter((f) => f.unused);
@@ -1042,7 +1014,7 @@ export function buildProblems(input: BuildProblemsInput): ProblemItem[] {
     }
   }
 
-  // 3. Cell-status problems (data + status:missing-timestamp setup)
+  // Cell-status problems (data + status:missing-timestamp setup)
   const { items: statusItems, noDataStatusCells } = buildStatusProblems({
     patches,
     index,
@@ -1055,7 +1027,7 @@ export function buildProblems(input: BuildProblemsInput): ProblemItem[] {
     push(s.item, s.subrank);
   }
 
-  // 4. Setup report entries (panel edit only)
+  // Setup report entries (panel edit only)
   if (editing) {
     const raw = otherEntries(bound.report, failed).filter(
       (entry) =>

@@ -9,7 +9,6 @@ describe('S4 report contract', () => {
     expect(REPORT_KINDS).toEqual([
       'schema',
       'yaml',
-      'outdated-config',
       'class-no-match',
       'class-cycle',
       'class-unknown-parent',
@@ -49,10 +48,6 @@ describe('S4 report contract', () => {
       kind: 'yaml';
       line: number;
       message: string;
-    }>();
-    expectTypeOf<Extract<ReportEntry, { kind: 'outdated-config' }>>().toEqualTypeOf<{
-      kind: 'outdated-config';
-      version: unknown;
     }>();
     expectTypeOf<Extract<ReportEntry, { kind: 'class-no-match' }>>().toEqualTypeOf<{
       kind: 'class-no-match';

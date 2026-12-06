@@ -17,7 +17,7 @@ Read this file when you review a diff. Each rule needs judgement. Mechanical rul
 
 - A value that is missing shows as "no data" in grey. It must never show as a good state (green, 0 %).
 - On refresh, keep the last good render until the new data arrives. A refresh must not reset zoom, a pinned card or the open editor.
-- Old saved panel options must still load. Ignore or migrate a removed option (for example `editorUrl`); do not fail on it. For the bindings config (`options.config`) the "migrate" clause is suspended until 1.0: a config of an older version loads without a failure, binds nothing and shows one note (`outdated-config`); there is no migration code.
+- Silently migrate or ignore removed panel options when loading a saved dashboard. The panel supports only v4 binding configs (`options.config`). A config with any version other than `version: 4` fails schema validation. The diagram still loads and its cells stay unbound.
 - Graphs start at zero by default. A change to the Y range goes through `yDomain`.
 
 ## View mode and the editor

@@ -336,12 +336,6 @@ function EntryDetails({ entry }: { entry: ReportEntry }) {
           <span>{`cap="${entry.cap}" and capacity="${entry.capacity}" (cap wins)`}</span>
         </span>
       );
-    case 'outdated-config':
-      return (
-        <span className={styles.details}>
-          <span>{`Version ${String(entry.version)} (the panel reads version 4 only)`}</span>
-        </span>
-      );
     case 'unmeasured-link':
       if (!entry.attrs.length) {
         return null;

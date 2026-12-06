@@ -25,7 +25,6 @@ describe('groupReport', () => {
     'end-ambiguous': { kind: 'end-ambiguous', cls: 'dev', cellIds: ['a'] },
     schema: { kind: 'schema', path: 'classes.dev.bad', message: 'Unknown field' },
     yaml: { kind: 'yaml', line: 2, message: 'Bad indent' },
-    'outdated-config': { kind: 'outdated-config', version: 3 },
     'class-no-match': { kind: 'class-no-match', cls: 'dev', cellIds: ['a'] },
     'class-cycle': { kind: 'class-cycle', cls: 'dev' },
     'class-unknown-parent': { kind: 'class-unknown-parent', cls: 'dev' },
@@ -91,8 +90,6 @@ describe('groupReport', () => {
       second.refId = 'other';
     } else if ('message' in second) {
       second.message = 'Another error';
-    } else if (second.kind === 'outdated-config') {
-      second.version = 2;
     } else if (second.kind === 'unknown-class') {
       second.bind = 'other';
     } else if (second.kind === 'unknown-override') {
