@@ -75,20 +75,20 @@ describe('staleCheck', () => {
     samples[5] = series([80_000, 100_000], [1, null]);
     expect(
       staleCheck(samples, { timeRange: range(), request: request(), freshnessMs: 10_000, instant: false })
-    ).toEqual({ stale: false, deadline: 90_000 });
+    ).toEqual({ stale: false, deadline: 90_000, oldest: 80_000, relative: true });
     expect(
       staleCheck(samples, {
         timeRange: range(100_000, dateTime(100_000)),
         freshnessMs: 10_000,
         instant: false,
       })
-    ).toEqual({ stale: true });
+    ).toEqual({ stale: true, oldest: 80_000, relative: false });
   });
 
   it('uses strict age comparison at the end of an absolute range', () => {
     const ctx = { timeRange: range(100_000, '100000'), freshnessMs: 10_000, instant: false };
-    expect(staleCheck([series([90_000])], ctx)).toEqual({ stale: false });
-    expect(staleCheck([series([89_999])], ctx)).toEqual({ stale: true });
+    expect(staleCheck([series([90_000])], ctx)).toEqual({ stale: false, oldest: 90_000, relative: false });
+    expect(staleCheck([series([89_999])], ctx)).toEqual({ stale: true, oldest: 89_999, relative: false });
   });
 
   it('adds the relative range lag to the deadline and clamps a future range end to zero lag', () => {
@@ -99,7 +99,7 @@ describe('staleCheck', () => {
         freshnessMs: 10_000,
         instant: false,
       })
-    ).toEqual({ stale: false, deadline: 3_705_000 });
+    ).toEqual({ stale: false, deadline: 3_705_000, oldest: 95_000, relative: true });
     expect(
       staleCheck([series([95_000])], {
         timeRange: range(200_000, 'now/d'),
@@ -107,7 +107,7 @@ describe('staleCheck', () => {
         freshnessMs: 10_000,
         instant: false,
       })
-    ).toEqual({ stale: false, deadline: 105_000 });
+    ).toEqual({ stale: false, deadline: 105_000, oldest: 95_000, relative: true });
   });
 
   it('uses zero lag when there is no request', () => {
@@ -117,7 +117,7 @@ describe('staleCheck', () => {
         freshnessMs: 10_000,
         instant: false,
       })
-    ).toEqual({ stale: false, deadline: 105_000 });
+    ).toEqual({ stale: false, deadline: 105_000, oldest: 95_000, relative: true });
   });
 
   it('does not check an instant-only target, including one with no timestamp', () => {
@@ -142,7 +142,7 @@ describe('staleCheck', () => {
         freshnessMs: 10_000,
         instant: target.instant && !target.range,
       })
-    ).toEqual({ stale: false, deadline: 105_000 });
+    ).toEqual({ stale: false, deadline: 105_000, oldest: 95_000, relative: true });
   });
 
   it('reports a missing last sample timestamp, so the caller can show missing', () => {

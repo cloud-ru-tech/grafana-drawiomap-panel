@@ -36,8 +36,8 @@ const scope: TemplateScopeV4 = {
   value: '41 Mb/s',
 };
 
-const BAD_DOLLAR = 'write ${attr} for a cell attribute, $var or ${var:format} for a dashboard variable';
-const METADATA_VAR = 'a metadata text reads no dashboard variable';
+const BAD_DOLLAR = 'Write ${attr} for a cell attribute, or $var / ${var:format} for a dashboard variable.';
+const METADATA_VAR = 'A metadata text cannot read a dashboard variable.';
 
 describe('resolveTemplateV4', () => {
   it('substitutes the cell attributes, the edge ends, the labels and the value', () => {

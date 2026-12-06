@@ -41,7 +41,8 @@ describe('the cells of a warning', () => {
   it('a failed query: every cell that binds one of its queries (status, rows, link halves)', () => {
     const failure: QueryFailure = {
       datasource: 'VM',
-      cause: 'is not reachable',
+      datasourceKind: 'name',
+      causeKind: 'dns',
       details: '',
       queries: [{ refId: 'cpu' }, { refId: 'rx' }],
     };

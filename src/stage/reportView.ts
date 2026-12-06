@@ -188,6 +188,7 @@ function causeOf(entry: ReportEntry): unknown {
     case 'matcher-error':
       return [entry.text, entry.message];
     case 'no-series':
+      return entry.refId ?? null;
     case 'template-unresolved':
     case 'unused-field':
     case 'class-no-match':
@@ -197,10 +198,14 @@ function causeOf(entry: ReportEntry): unknown {
     case 'class-invalid-parent':
       return null;
     case 'many-series':
-      return entry.cells.map(({ id, count }) => [id, count] as const).sort(([a], [b]) => a.localeCompare(b));
+      return [
+        entry.refId ?? null,
+        entry.cells.map(({ id, count }) => [id, count] as const).sort(([a], [b]) => a.localeCompare(b)),
+      ];
     case 'unit-mismatch':
       return [...new Set(entry.units)].sort();
     case 'capacity-fallback':
+      return [entry.reason, entry.refId ?? null];
     case 'no-edge-ends':
       return entry.reason;
     case 'bad-cap':
@@ -274,9 +279,11 @@ export function reportLine(entry: ReportEntry): string {
     case 'class-no-match':
       return `The class has no match`;
     case 'class-cycle':
+      return `Class "${entry.cls}" extends itself in a loop`;
     case 'class-unknown-parent':
+      return `Class "${entry.cls}" extends an unknown class`;
     case 'class-invalid-parent':
-      return entry.kind;
+      return `Class "${entry.cls}" extends a class that is not valid`;
     case 'missing-attr':
       return `${counted(entry.cellIds.length, 'cell')} ${have(entry.cellIds.length)} no attribute \`${entry.attr}\``;
     case 'matcher-error':

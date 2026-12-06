@@ -119,12 +119,14 @@ describe('S4 report contract', () => {
       kind: 'no-series';
       cls: string;
       use: UsePath;
+      refId?: string;
       cellIds: string[];
     }>();
     expectTypeOf<Extract<ReportEntry, { kind: 'many-series' }>>().toEqualTypeOf<{
       kind: 'many-series';
       cls: string;
       use: UsePath;
+      refId?: string;
       cells: Array<{ id: string; count: number }>;
     }>();
     expectTypeOf<Extract<ReportEntry, { kind: 'orphan-series' }>>().toEqualTypeOf<{
@@ -154,6 +156,7 @@ describe('S4 report contract', () => {
       kind: 'capacity-fallback';
       cls: string;
       reason: string;
+      refId?: string;
       cellIds: string[];
     }>();
     expectTypeOf<Extract<ReportEntry, { kind: 'bad-cap' }>>().toEqualTypeOf<{

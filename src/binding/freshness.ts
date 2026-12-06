@@ -67,7 +67,7 @@ export function freshnessMs(policy: string, cadence: number | undefined): number
 export function staleCheck(
   series: Series[],
   ctx: { timeRange: TimeRange; request?: DataQueryRequest; freshnessMs?: number; instant: boolean }
-): { stale: boolean; deadline?: number; reason?: string } {
+): { stale: boolean; deadline?: number; reason?: string; oldest?: number; relative?: boolean } {
   if (ctx.instant || ctx.freshnessMs === undefined || !Number.isFinite(ctx.freshnessMs) || ctx.freshnessMs < 0) {
     return { stale: false };
   }
@@ -92,8 +92,8 @@ export function staleCheck(
   const to = ctx.timeRange.to.valueOf();
   const relative = typeof ctx.timeRange.raw.to === 'string' && ctx.timeRange.raw.to.includes('now');
   if (!relative) {
-    return { stale: isPast(oldest + ctx.freshnessMs, to) };
+    return { stale: isPast(oldest + ctx.freshnessMs, to), oldest, relative: false };
   }
   const lag = Math.max(0, (ctx.request?.startTime ?? to) - to);
-  return { stale: false, deadline: oldest + ctx.freshnessMs + lag };
+  return { stale: false, deadline: oldest + ctx.freshnessMs + lag, oldest, relative: true };
 }

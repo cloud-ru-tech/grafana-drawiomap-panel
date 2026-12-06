@@ -272,7 +272,7 @@ it('keeps the reports of the merge for a frame with repeated times and for an un
   const unordered = frame({ a: '1' }, [2, 1, 0], [1, 2, 3]);
   const { series, report } = indexSeries([unordered, frame({ a: '2' })], 'rate');
   expect(report).toEqual([
-    { kind: 'invalid-series', refId: 'rate', message: 'History timestamps must be finite milliseconds in time order.' },
+    { kind: 'invalid-series', refId: 'rate', message: 'The time values must be valid milliseconds in rising order.' },
   ]);
   expect(series.map((s) => [s.labels, s.times])).toEqual([
     [{ a: '1' }, []],

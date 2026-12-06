@@ -132,7 +132,7 @@ describe('SparklineView', () => {
           stale
         />
       );
-      const hint = screen.getByText('Stale data');
+      const hint = screen.getByText('Old data');
       const hintH = parseFloat(hint.style.height);
       expect(hintH).toBeGreaterThan(0);
       const valueH = showValue ? LINE_HEIGHT : 0;
@@ -168,7 +168,7 @@ describe('SparklineView', () => {
       />
     );
     expect(screen.getByText('One sample')).toBeTruthy();
-    expect(screen.getByText('Stale data')).toBeTruthy();
+    expect(screen.getByText('Old data')).toBeTruthy();
     expect(screen.getByText('30%')).toBeTruthy();
     expect(sparkline).not.toHaveBeenCalled();
   });
@@ -204,7 +204,7 @@ describe('the text lines and the compact rule of a chart box', () => {
     expect(container.firstElementChild!.getAttribute('aria-label')).toContain('A very long title');
     expect(parseFloat(title.style.height)).toBe(LINE_HEIGHT);
     expect(title.title).toContain('3%');
-    const hint = screen.getByText('Stale data');
+    const hint = screen.getByText('Old data');
     expect(lastProps().height + parseFloat(title.style.height) + parseFloat(hint.style.height)).toBeLessThanOrEqual(70);
   });
   it.each([
@@ -218,7 +218,7 @@ describe('the text lines and the compact rule of a chart box', () => {
   ])('with the value line and the hint: height %i draws a plot: %s', (height, drawn, plot) => {
     sparkline.mockClear();
     view(height, { stale: true });
-    expect(screen.getByText('Stale data')).toBeTruthy();
+    expect(screen.getByText('Old data')).toBeTruthy();
     expect(sparkline.mock.calls.length > 0).toBe(drawn);
     if (drawn) {
       expect(lastProps().height).toBe(plot);
@@ -233,7 +233,7 @@ describe('the text lines and the compact rule of a chart box', () => {
   ])('height %i: the stale hint is in the value line when the two lines do not fit: %s', (height, merged) => {
     sparkline.mockClear();
     const { container } = view(height, { stale: true, label: 'CPU' });
-    const hint = screen.getByText('Stale data');
+    const hint = screen.getByText('Old data');
     expect(screen.getByText('3%')).toBeTruthy();
     const line = container.querySelector<HTMLElement>('[title="CPU 3%"]')!;
     // one hint, in the value line or on a line of its own: never a hint below the box
@@ -266,7 +266,7 @@ describe('the text lines and the compact rule of a chart box', () => {
     const value = { text: '42', numeric: 42 } as any;
     render(<BarGaugeView value={value} field={{ min: 0, max: 100 }} width={180} height={LINE_HEIGHT + 5} stale />);
     expect(bar).not.toHaveBeenCalled();
-    expect(screen.getByText('Stale data')).toBeTruthy();
+    expect(screen.getByText('Old data')).toBeTruthy();
     expect(screen.getByText('42')).toBeTruthy();
   });
   it('gives a bar gauge at the threshold its room after the hint', () => {
@@ -304,8 +304,8 @@ describe('BarGaugeView', () => {
   it('shows the stale hint only when the chart is stale', () => {
     const value = { text: '30', numeric: 30 };
     const { rerender } = render(<BarGaugeView value={value} field={{ min: 0, max: 100 }} width={180} height={70} />);
-    expect(screen.queryByText('Stale data')).toBeNull();
+    expect(screen.queryByText('Old data')).toBeNull();
     rerender(<BarGaugeView value={value} field={{ min: 0, max: 100 }} width={180} height={70} stale />);
-    expect(screen.getByText('Stale data')).toBeTruthy();
+    expect(screen.getByText('Old data')).toBeTruthy();
   });
 });

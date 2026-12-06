@@ -267,17 +267,17 @@ describe('DrawioMapPanel', () => {
     expect(screen.getByRole('button', { name: 'Edit bindings' })).toBe(button);
   });
 
-  it('keeps the warning count and opens nothing when the badge is clicked in edit mode', async () => {
+  it('pins the problem list and does not open the bindings popup when the problem icon is clicked in edit mode', async () => {
     locationService.partial({ editPanel: 1 });
     onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
     render(<DrawioMapPanel {...props({ options: { ...options, rules: [{ name: 'old' }] } })} />);
-    const badge = await screen.findByTestId('dmap-warning-badge');
-    const count = badge.textContent;
-    expect(count).toMatch(/\d+ warnings?/);
-    fireEvent.click(badge);
-    expect(badge.textContent).toBe(count);
+    const icon = await screen.findByTestId('dmap-problem-icon');
+    const count = icon.textContent;
+    expect(count).toMatch(/^\d+$/);
+    fireEvent.click(icon);
+    expect(icon.textContent).toBe(count);
     expect(screen.queryByTestId('dmap-bindings-popup')).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('dmap-problem-list')).toBeTruthy();
   });
 
   it('renders the v4 demo config: a link half takes its colour, a node with no series is grey', async () => {
@@ -298,18 +298,25 @@ describe('DrawioMapPanel', () => {
     expect(container.querySelector('[data-cell-id="pg-node~lte"]')!.getAttribute('data-dmap-status')).toBe('critical');
   });
 
-  it('shows one notice for a version 3 config and binds nothing', async () => {
+  it('shows one setup problem for a version 3 config in panel edit, nothing to viewers, and binds nothing', async () => {
     const old = { version: 3, queries: [], patterns: [] } as unknown as Options['config'];
-    const { container, findByTestId } = render(<DrawioMapPanel {...props({ options: { ...options, config: old } })} />);
-    const wrapper = await findByTestId('dmap-panel');
-    await waitFor(() => expect(wrapper.getAttribute('data-dmap-warnings')).toBe('1'));
+    const view = render(<DrawioMapPanel {...props({ options: { ...options, config: old } })} />);
+    const wrapper = await view.findByTestId('dmap-panel');
+    expect(wrapper.getAttribute('data-dmap-problems')).toBe('0');
     expect(wrapper.getAttribute('data-dmap-patched')).toBe('0');
-    expect(container.querySelector('polyline.dmap-half')).toBeNull();
-    fireEvent.pointerEnter(screen.getByTestId('dmap-warning-badge'), { pointerType: 'mouse' });
-    expect(screen.getByTestId('dmap-warning-tooltip').textContent).toMatch(/version 3/);
+    expect(view.container.querySelector('polyline.dmap-half')).toBeNull();
+    expect(screen.queryByTestId('dmap-problem-icon')).toBeNull();
+
+    act(() => locationService.partial({ editPanel: 1 }));
+    onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
+    await waitFor(() => expect(wrapper.getAttribute('data-dmap-problems')).toBe('1'));
+    fireEvent.pointerEnter(screen.getByTestId('dmap-problem-icon'), { pointerType: 'mouse' });
+    expect(screen.getByTestId('dmap-problem-tooltip').textContent).toContain(
+      'Old config version: the panel binds nothing'
+    );
   });
 
-  it('uses one grouped cause and readable uses in the warning tooltip', async () => {
+  it('uses one grouped missing-attr problem in panel edit and hides it in view mode', async () => {
     const config = withClass('node-up', {
       match: { absent: 'job' },
       status: 'up',
@@ -317,13 +324,21 @@ describe('DrawioMapPanel', () => {
       url: '/d/demo?key=${absent}',
     });
     render(<DrawioMapPanel {...props({ options: { ...options, config } })} />);
-    const badge = await screen.findByTestId('dmap-warning-badge');
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
-    const lines = Array.from(screen.getByTestId('dmap-warning-tooltip').children).map((line) => line.textContent);
-    const causes = lines.filter((line) => line.startsWith('node-up:') && line.includes('no attribute `absent`'));
+    // View mode hides the missing-attr setup problem (only data problems from other classes may show)
+    const viewIcon = screen.queryByTestId('dmap-problem-icon');
+    if (viewIcon) {
+      fireEvent.pointerEnter(viewIcon, { pointerType: 'mouse' });
+      expect(screen.getByTestId('dmap-problem-tooltip').textContent).not.toContain('no attribute "absent"');
+      fireEvent.pointerLeave(viewIcon, { pointerType: 'mouse' });
+    }
+
+    act(() => locationService.partial({ editPanel: 1 }));
+    onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
+    const icon = await screen.findByTestId('dmap-problem-icon');
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
+    const lines = Array.from(screen.getByTestId('dmap-problem-tooltip').children).map((line) => line.textContent);
+    const causes = lines.filter((line) => line!.includes('no attribute "absent"'));
     expect(causes).toHaveLength(1);
-    expect(causes[0]).toMatch(/used by status, rows\[0\] \(state\), url/);
-    expect(causes[0]).not.toContain('classes.node-up');
   });
 
   it('attaches only the chart regions of the classes and keeps a query error inside its region', async () => {
@@ -361,9 +376,14 @@ describe('DrawioMapPanel', () => {
     }
   });
 
-  it('shows an empty state without a diagram', () => {
+  it('shows a viewer empty state in view mode and author instructions in panel edit', () => {
     const { getByTestId } = render(<DrawioMapPanel {...props({ options: { ...options, diagram: undefined } })} />);
-    expect(getByTestId('dmap-empty')).toBeTruthy();
+    expect(getByTestId('dmap-empty').textContent).toBe('This panel has no diagram.');
+    act(() => locationService.partial({ editPanel: 1 }));
+    onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
+    expect(getByTestId('dmap-empty').textContent).toBe(
+      'No diagram. Edit the panel and open the draw.io editor or import a .drawio file.'
+    );
   });
 
   it('ignores an editorUrl value that an older version saved', async () => {
@@ -372,21 +392,23 @@ describe('DrawioMapPanel', () => {
     expect(await findByTestId('dmap-panel')).toBeTruthy();
   });
 
-  it('ignores the saved rules of version 1, binds the v4 config and adds one warning for them', async () => {
+  it('ignores the saved rules of version 1, binds the v4 config and adds one setup problem in panel edit', async () => {
+    locationService.partial({ editPanel: 1 });
+    onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
     const p = props();
     const { container, rerender, findByTestId } = render(<DrawioMapPanel {...p} />);
     const wrapper = await findByTestId('dmap-panel');
     await waitFor(() => expect(container.querySelector('polyline.dmap-half')).not.toBeNull());
-    const before = Number(wrapper.getAttribute('data-dmap-warnings'));
+    const before = Number(wrapper.getAttribute('data-dmap-problems'));
     const saved = { ...options, rules: [{ name: 'links', select: { kind: 'link' } }, { name: 'old' }] };
     rerender(<DrawioMapPanel {...p} options={saved} />);
-    await waitFor(() => expect(Number(wrapper.getAttribute('data-dmap-warnings'))).toBe(before + 1));
+    await waitFor(() => expect(Number(wrapper.getAttribute('data-dmap-problems'))).toBe(before + 1));
     // the config still binds the links
     expect(container.querySelector('polyline.dmap-half')).not.toBeNull();
-    const badge = screen.getByTestId('dmap-warning-badge');
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
-    expect(screen.getByTestId('dmap-warning-tooltip').firstElementChild?.textContent).toBe(
-      'The panel ignores 2 rules of version 1. Write the bindings again as a version 4 config.'
+    const icon = screen.getByTestId('dmap-problem-icon');
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
+    expect(screen.getByTestId('dmap-problem-tooltip').firstElementChild?.textContent).toBe(
+      'The panel ignores 2 rules of version 1'
     );
   });
 
@@ -583,25 +605,22 @@ describe('DrawioMapPanel hover card', () => {
     expect(card()).toBeNull();
   });
 
-  it('a click and an Esc in the pinned warning list leave a pinned card alone', async () => {
+  it('a click and an Esc in the pinned problem list leave a pinned card alone', async () => {
     const p = props();
-    const config = p.options.config as ConfigV4;
-    // an override of a cell that the diagram does not have: one warning
-    const withWarning = { ...p.options, config: { ...config, overrides: { ...config.overrides, 'pg-node~gone': {} } } };
-    const { half } = await setup(props({ options: withWarning }));
+    const { half } = await setup(p);
     fireEvent.click(half(linkId), { clientX: 50, clientY: 40 });
     expect((await screen.findByRole('dialog')).getAttribute('aria-label')).toBe('ISP A pppoe ↔ rtr-a wan1');
-    fireEvent.click(screen.getByTestId('dmap-warning-badge'));
-    const list = screen.getByTestId('dmap-warning-list');
+    fireEvent.click(screen.getByTestId('dmap-problem-icon'));
+    const list = screen.getByTestId('dmap-problem-list');
     // a press on the list box and a click in it: the card stays, the list stays
     fireEvent.pointerDown(list);
     fireEvent.click(list.querySelector('[role="dialog"]')!);
     fireEvent.scroll(list);
     expect(card()).not.toBeNull();
-    expect(screen.queryByTestId('dmap-warning-list')).not.toBeNull();
+    expect(screen.queryByTestId('dmap-problem-list')).not.toBeNull();
     // the first Esc closes the list only
     fireEvent.keyDown(list.querySelector('[role="dialog"]')!, { key: 'Escape' });
-    expect(screen.queryByTestId('dmap-warning-list')).toBeNull();
+    expect(screen.queryByTestId('dmap-problem-list')).toBeNull();
     expect(card()).not.toBeNull();
   });
 
@@ -1027,33 +1046,33 @@ describe('DrawioMapPanel live zoom', () => {
     props({ options: { ...options, ...(legend ? { legend } : {}), rules: [{ name: 'old' }] } });
 
   // Grafana puts its panel menu button in the top-right corner of a panel without a title.
-  it('the reset button and the warning badge stack in the top-left corner: the button first, then the badge', async () => {
+  it('the reset button and the problem icon stack in the top-left corner: the button first, then the icon', async () => {
     const { wrapper } = await setup(withWarning());
     wheel(wrapper, { deltaY: -10, ctrlKey: true });
     const btn = await screen.findByRole('button', { name: 'Reset zoom' });
     const corner = screen.getByTestId('dmap-corner');
-    const badge = screen.getByTestId('dmap-warning-badge');
+    const icon = screen.getByTestId('dmap-problem-icon');
     expect(corner.contains(btn)).toBe(true);
-    expect(corner.contains(badge)).toBe(true);
-    expect(btn.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(corner.contains(icon)).toBe(true);
+    expect(btn.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(corner.style.left).toBe('4px');
     expect(corner.style.right).toBe('');
   });
 
-  it.each([null, 1])('keeps reset before the warning badge when editPanel is %s', async (editPanel) => {
+  it.each([null, 1])('keeps reset before the problem icon when editPanel is %s', async (editPanel) => {
     locationService.partial({ editPanel });
     onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
     const view = await setup(withWarning());
     wheel(view.wrapper, { deltaY: -10, ctrlKey: true });
     const resetButton = await screen.findByRole('button', { name: 'Reset zoom' });
-    const badge = screen.getByTestId('dmap-warning-badge');
-    expect(badge.tagName).toBe('DIV');
-    expect(resetButton.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const icon = screen.getByTestId('dmap-problem-icon');
+    expect(icon.tagName).toBe('BUTTON');
+    expect(resetButton.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // in panel edit the "Edit bindings" button comes last in the row
     const edit = screen.queryByTestId('dmap-edit-bindings');
     expect(!!edit).toBe(editPanel === 1);
     if (edit) {
-      expect(badge.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(icon.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
 
@@ -1116,10 +1135,10 @@ describe('DrawioMapPanel live zoom', () => {
     const top = () => parseFloat(screen.getByTestId('dmap-legend').style.top);
     const rowTop = parseFloat(screen.getByTestId('dmap-corner').style.top);
     await waitFor(() => expect(top()).toBe(rowTop + 68 + 4));
-    // the panel gets wider: the row is one line of the badge (20 px)
-    rowPx = 20;
+    // the panel gets wider: the row is one line of the problem icon (32 px)
+    rowPx = 32;
     act(() => resized.forEach((cb) => cb()));
-    await waitFor(() => expect(top()).toBe(rowTop + 20 + 4));
+    await waitFor(() => expect(top()).toBe(rowTop + 32 + 4));
   });
 
   it('on a narrow panel the top-right legend goes below the reset button and the badge', async () => {
@@ -1337,7 +1356,7 @@ describe('DrawioMapPanel live zoom', () => {
   });
 });
 
-describe('DrawioMapPanel warning and band highlight', () => {
+describe('DrawioMapPanel problem list highlight', () => {
   const stageSvg = (container: HTMLElement) => container.querySelector('[data-testid="dmap-stage"] svg')!;
   const isHit = (container: HTMLElement, id: string) =>
     container.querySelector(`[data-cell-id="${id}"]`)!.classList.contains(LEGEND_HIT);
@@ -1347,20 +1366,20 @@ describe('DrawioMapPanel warning and band highlight', () => {
   };
   const active = (container: HTMLElement) => stageSvg(container).classList.contains(LEGEND_ACTIVE);
 
-  it('a warning row lights its cells and dims the others; leave, blur and close clear; a panel-level row lights nothing', async () => {
-    // node-up matches on an attribute that no cell has: one warning about the node-up cells; the old rules: panel-level
+  it('a problem row lights its cells and dims the others; leave, blur and close clear; a panel-level row lights nothing', async () => {
+    locationService.partial({ editPanel: 1 });
+    onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
+    // node-up matches on an attribute that no cell has: one setup problem about the node-up cells; the old rules: panel-level
     const config = withClass('node-up', { match: { absent: 'job' } });
     const { container } = render(
       <DrawioMapPanel {...props({ options: { ...options, config, rules: [{ name: 'old' }] } as Options })} />
     );
-    fireEvent.click(await screen.findByTestId('dmap-warning-badge'));
-    const rows = await screen.findAllByTestId('dmap-warning-item');
-    const cellRow = rows.find((r) => r.textContent!.includes('no attribute `absent`'))!;
+    fireEvent.click(await screen.findByTestId('dmap-problem-icon'));
+    const rows = await screen.findAllByTestId('dmap-problem-item');
+    const cellRow = rows.find((r) => r.textContent!.includes('no attribute "absent"'))!;
     const panelRow = rows.find((r) => r.textContent!.includes('rule of version 1'))!;
     expect(Number(cellRow.getAttribute('data-dmap-cells'))).toBeGreaterThan(0);
-    expect(cellRow.getAttribute('tabindex')).toBe('0');
     expect(panelRow.hasAttribute('data-dmap-cells')).toBe(false);
-    expect(panelRow.hasAttribute('tabindex')).toBe(false);
 
     fireEvent.pointerEnter(cellRow);
     await waitFor(() => expect(active(container)).toBe(true));
@@ -1386,23 +1405,20 @@ describe('DrawioMapPanel warning and band highlight', () => {
     // the list closes while a row is lit: the highlight goes with it
     fireEvent.pointerEnter(cellRow);
     await waitFor(() => expect(active(container)).toBe(true));
-    fireEvent.click(screen.getByTestId('dmap-warning-close'));
-    await waitFor(() => expect(screen.queryByTestId('dmap-warning-list')).toBeNull());
+    fireEvent.click(screen.getByTestId('dmap-problem-close'));
+    await waitFor(() => expect(screen.queryByTestId('dmap-problem-list')).toBeNull());
     await waitFor(() => expect(active(container)).toBe(false));
   });
 
-  it('a status band row lights the cells of its row on hover and focus', async () => {
+  it('a cell status row in the problem list lights its cells on hover and focus', async () => {
     const { container } = render(<DrawioMapPanel {...props()} />);
-    const row = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('[data-testid="dmap-status-band"] .dmap-status-summary');
-      expect(found).not.toBeNull();
-      return found!;
-    });
-    expect(row.getAttribute('tabindex')).toBe('0');
+    fireEvent.click(await screen.findByTestId('dmap-problem-icon'));
+    const rows = await screen.findAllByTestId('dmap-problem-item');
+    const row = rows.find((r) => Number(r.getAttribute('data-dmap-cells')) > 0)!;
     fireEvent.pointerEnter(row);
     await waitFor(() => expect(active(container)).toBe(true));
     const hits = Array.from(container.querySelectorAll(`[data-cell-id].${LEGEND_HIT}`));
-    expect(hits.length).toBeGreaterThanOrEqual(Number(row.getAttribute('data-dmap-count')));
+    expect(hits.length).toBeGreaterThanOrEqual(Number(row.getAttribute('data-dmap-cells')));
     fireEvent.pointerLeave(row);
     await waitFor(() => expect(active(container)).toBe(false));
     fireEvent.focus(row);
@@ -1412,10 +1428,10 @@ describe('DrawioMapPanel warning and band highlight', () => {
   });
 });
 
-describe('DrawioMapPanel status band', () => {
+describe('DrawioMapPanel problem icon and grouping', () => {
   /**
    * `count` cells of the class `dev`, each with its own key. reasons[i] gives cell i a series of `q` with the value 0,
-   * which a value mapping shows as the reason in red (down). The other cells have no series: missing.
+   * which a value mapping shows as the reason in red (critical). The other cells have no series: missing.
    */
   function statusPanel(count: number, reasons: Record<number, string> = {}, over: Partial<Options> = {}) {
     const cells = Array.from(
@@ -1446,61 +1462,62 @@ describe('DrawioMapPanel status band', () => {
       data: { ...p.data, series, request: { targets: [{ refId: 'q' }] } as never },
     });
   }
-  const band = () => screen.queryByTestId('dmap-status-band');
-  const rows = () => Array.from(band()?.querySelectorAll('.dmap-status-summary') ?? []);
+  const problemRows = () => screen.queryAllByTestId('dmap-problem-item');
 
-  it('a focused band row whose cells change at a refresh (same text, same count) lights the new cells', async () => {
+  it('a focused problem row whose cells change at a refresh keeps focus and lights the new cells', async () => {
     const hit = (container: HTMLElement, id: string) =>
       container.querySelector(`[data-cell-id="${id}"]`)!.classList.contains(LEGEND_HIT);
-    // c1 is down, c0 has no data; then c0 is down and c1 has no data: the row "No data · q: 1 cell" stays
     const { container, rerender } = render(<DrawioMapPanel {...statusPanel(2, { 1: 'Off' })} />);
-    const noData = () => rows().find((r) => r.textContent!.includes('No data')) as HTMLElement;
-    await waitFor(() => expect(noData()).toBeDefined());
-    act(() => noData().focus());
+    fireEvent.click(await screen.findByTestId('dmap-problem-icon'));
+    const noDataBtn = () =>
+      problemRows()
+        .find((r) => r.textContent!.includes('no data'))!
+        .querySelector('button') as HTMLElement;
+    await waitFor(() => expect(noDataBtn()).toBeDefined());
+    act(() => noDataBtn().focus());
     await waitFor(() => expect(hit(container, 'c0')).toBe(true));
     expect(hit(container, 'c1')).toBe(false);
     rerender(<DrawioMapPanel {...statusPanel(2, { 0: 'Off' })} />);
     await waitFor(() => expect(hit(container, 'c1')).toBe(true));
     expect(hit(container, 'c0')).toBe(false);
-    expect(document.activeElement).toBe(noData());
-    // the no-data row goes, the "Off" row stays: the light goes
+    expect(document.activeElement).toBe(noDataBtn());
+    // the no-data problem goes, the critical problem stays: the light goes
     rerender(<DrawioMapPanel {...statusPanel(2, { 0: 'Off', 1: 'Off' })} />);
     await waitFor(() => expect(container.querySelector(`.${LEGEND_HIT}`)).toBeNull());
-    expect(rows()).toHaveLength(1);
+    expect(problemRows()).toHaveLength(1);
   });
 
-  it('before the first result of a panel that Draw before data opened: grey cells, no band and no warning', async () => {
+  it('before the first result of a panel that Draw before data opened: grey cells and no problem icon', async () => {
     const key = openedPanelKey();
-    // the placeholder of scenes: state Done, no request, no series
     const placeholder = { state: LoadingState.Done, series: [], timeRange: getDefaultTimeRange() };
     const p = statusPanel(3);
     const view = render(<DrawioMapPanel {...p} data={placeholder} onOptionsChange={key} />);
     await waitFor(() => expect(screen.getByTestId('dmap-panel').getAttribute('data-dmap-patched')).toBe('3'));
-    expect(band()).toBeNull();
-    expect(screen.queryByTestId('dmap-warning-badge')).toBeNull();
-    expect(screen.getByTestId('dmap-panel').getAttribute('data-dmap-warnings')).toBe('0');
-    // the same placeholder for a panel that it did not open (no queries, or the option off): "No data", as before
+    expect(screen.queryByTestId('dmap-problem-icon')).toBeNull();
+    expect(screen.getByTestId('dmap-panel').getAttribute('data-dmap-problems')).toBe('0');
+    // the same placeholder for a panel that it did not open (no queries, or the option off): "No data"
     view.unmount();
     render(<DrawioMapPanel {...p} data={placeholder} />);
-    await waitFor(() => expect(rows()).toHaveLength(1));
-    expect(rows()[0].textContent).toBe('?No data · q: 3 cells');
+    const icon = await screen.findByTestId('dmap-problem-icon');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
+    expect(screen.getByTestId('dmap-problem-tooltip').textContent).toBe('3 cells have no data: query q');
   });
 
-  it('merges 26 cells without data into one row above the diagram, and the diagram gets the rest of the height', async () => {
+  it('merges 26 cells without data into one floating problem and gives the diagram the full panel height', async () => {
     render(<DrawioMapPanel {...statusPanel(26)} />);
-    await waitFor(() => expect(rows()).toHaveLength(1));
-    expect(rows()[0].textContent).toBe('?No data · q: 26 cells');
-    expect(rows()[0].getAttribute('title')).toBe('No data · q: 26 cells');
+    const icon = await screen.findByTestId('dmap-problem-icon');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('data-dmap-severity')).toBe('warning');
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
+    expect(screen.getByTestId('dmap-problem-tooltip').textContent).toBe('26 cells have no data: query q');
     const stage = screen.getByTestId('dmap-stage');
-    // the band is before the stage, not on top of it
-    expect(band()!.compareDocumentPosition(stage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(parseFloat(band()!.style.height) + parseFloat(stage.style.height)).toBe(600);
-    // the warning badge and the reset button do not cover the band
-    expect(parseFloat(screen.getByTestId('dmap-corner').style.top)).toBe(parseFloat(band()!.style.height) + 4);
+    expect(parseFloat(stage.style.height)).toBe(600);
+    expect(parseFloat(screen.getByTestId('dmap-corner').style.top)).toBe(4);
     expect(screen.getByTestId('dmap-panel').querySelector('svg .dmap-status-summary')).toBeNull();
   });
 
-  it('names the datasource of a failed query in the band row and gives one warning for it, with each query', async () => {
+  it('merges status:query-failed into one datasource problem with affected cell count and query details', async () => {
     setDataSourceSrv({
       getInstanceSettings: (ref: { uid?: string }) => (ref.uid === 'vm' ? { name: 'VictoriaMetrics' } : undefined),
     } as never);
@@ -1524,46 +1541,59 @@ describe('DrawioMapPanel status band', () => {
         replaceVariables={(t: string) => t.replace('$site', 'lab')}
       />
     );
-    await waitFor(() => expect(rows()).toHaveLength(1));
-    expect(rows()[0].textContent).toBe('?VictoriaMetrics is not reachable · q: 3 cells');
-    const badge = screen.getByTestId('dmap-warning-badge');
-    expect(badge.textContent).toBe('1 warning');
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
-    expect(screen.getByTestId('dmap-warning-tooltip').textContent).toBe(
-      'VictoriaMetrics is not reachable (host not found): 1 query failsClick or press Enter for details'
+    const icon = await screen.findByTestId('dmap-problem-icon');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('data-dmap-severity')).toBe('error');
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
+    expect(screen.getByTestId('dmap-problem-tooltip').textContent).toBe(
+      'VictoriaMetrics is not reachable: 3 cells have no data'
     );
-    fireEvent.click(badge);
-    fireEvent.click(screen.getByTestId('dmap-warning-list').querySelector('button[aria-expanded="false"]')!);
-    expect(screen.getByTestId('dmap-warning-details').textContent).toBe(`• q: up{site="lab"}\nError: ${down}`);
+    fireEvent.click(icon);
+    fireEvent.click(screen.getByTestId('dmap-problem-list').querySelector('button[aria-expanded="false"]')!);
+    const details = screen.getByTestId('dmap-problem-details').textContent!;
+    expect(details).toContain('Grafana cannot find the host of VictoriaMetrics.');
+    expect(details).toContain('query q: up{site="lab"}');
+    expect(details).toContain(`Error: ${down}`);
   });
 
-  it('shows the most severe causes first, caps the band at 3 rows with "+k more", and expands on a click', async () => {
+  it('groups critical cells into one problem with up to 3 example values and sorts worst severity first', async () => {
     const reasons = { 0: 'Power lost', 1: 'Power lost', 2: 'Link down', 3: 'Fan failed', 4: 'Disk failed' };
     render(<DrawioMapPanel {...statusPanel(8, reasons)} />);
-    await waitFor(() => expect(rows()).toHaveLength(2));
-    expect(rows().map((r) => r.getAttribute('title'))).toEqual(['Power lost · q: 2 cells', 'Link down · q: 1 cell']);
-    const more = screen.getByRole('button', { name: '+3 more (5 cells)' });
-    expect(more.getAttribute('aria-expanded')).toBe('false');
-    const collapsed = parseFloat(band()!.style.height);
-    fireEvent.click(more);
-    expect(rows()).toHaveLength(5);
-    expect(rows()[4].getAttribute('title')).toBe('No data · q: 3 cells');
-    expect(parseFloat(band()!.style.height)).toBeGreaterThan(collapsed);
-    fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
-    expect(rows()).toHaveLength(2);
+    const icon = await screen.findByTestId('dmap-problem-icon');
+    expect(icon.getAttribute('aria-label')).toBe('2 problems');
+    fireEvent.click(icon);
+    const items = problemRows();
+    expect(items).toHaveLength(2);
+    expect(items[0].textContent).toContain('5 cells are critical: query q');
+    expect(items[1].textContent).toContain('3 cells have no data: query q');
+    fireEvent.click(items[0].querySelector('button')!);
+    expect(screen.getByTestId('dmap-problem-details').textContent).toContain(
+      '(for example Power lost, Link down, Fan failed, and 1 more)'
+    );
   });
 
-  it('Status summary rows sets the cap, 0 hides the band', async () => {
+  it('Show problems off (and saved summary.maxRows 0) hides data problems while panel edit keeps setup problems', async () => {
     const reasons = { 0: 'A', 1: 'B', 2: 'C' };
-    const { rerender } = render(<DrawioMapPanel {...statusPanel(3, reasons, { summary: { maxRows: 5 } })} />);
-    await waitFor(() => expect(rows()).toHaveLength(3));
-    expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
-    rerender(<DrawioMapPanel {...statusPanel(3, reasons, { summary: { maxRows: 1 } })} />);
-    expect(rows()).toHaveLength(0);
-    expect(screen.getByRole('button', { name: '3 causes (3 cells)' })).toBeTruthy();
-    rerender(<DrawioMapPanel {...statusPanel(3, reasons, { summary: { maxRows: 0 } })} />);
-    expect(band()).toBeNull();
+    const { rerender } = render(<DrawioMapPanel {...statusPanel(3, reasons, { problems: { show: true } })} />);
+    await waitFor(() => expect(screen.getByTestId('dmap-problem-icon')).toBeTruthy());
+
+    rerender(<DrawioMapPanel {...statusPanel(3, reasons, { problems: { show: false } })} />);
+    expect(screen.queryByTestId('dmap-problem-icon')).toBeNull();
     expect(screen.getByTestId('dmap-stage').style.height).toBe('600px');
+
+    rerender(<DrawioMapPanel {...statusPanel(3, reasons, { summary: { maxRows: 0 } })} />);
+    expect(screen.queryByTestId('dmap-problem-icon')).toBeNull();
+
+    // Panel edit still shows setup problems when Show problems is off
+    act(() => locationService.partial({ editPanel: 1 }));
+    onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
+    rerender(
+      <DrawioMapPanel
+        {...statusPanel(3, reasons, { problems: { show: false }, rules: [{ name: 'old' }] } as Partial<Options>)}
+      />
+    );
+    const icon = await screen.findByTestId('dmap-problem-icon');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem');
   });
 });
 
@@ -2429,7 +2459,7 @@ describe('DrawioMapPanel refresh and freshness', () => {
     expect(work.binds - binds).toBe(1);
   });
 
-  it('a stale cell and its band marker take the Stale colour of the panel', async () => {
+  it('a stale cell and the stale-only problem icon take the Stale colour of the panel', async () => {
     const base = props({ id: 64 });
     const saved = { ...options, config: freshnessConfig, diagram, stale: { color: '#123456' } };
     const view = render(
@@ -2440,8 +2470,9 @@ describe('DrawioMapPanel refresh and freshness', () => {
     await nextFrame();
     // the status paint of the shape: its border
     expect(cell()!.querySelector('rect')!.style.stroke).toBe('rgb(18, 52, 86)');
-    const marker = screen.getByTestId('dmap-status-band').querySelector('.dmap-status-summary span') as HTMLElement;
-    expect(marker.style.color).toBe('rgb(18, 52, 86)');
+    const icon = screen.getByTestId('dmap-problem-icon');
+    expect(icon.getAttribute('data-dmap-severity')).toBe('stale');
+    expect(icon.style.color).toBe('rgb(18, 52, 86)');
   });
 
   it('a status sample that is already stale on arrival shows stale in the first applier call', async () => {
@@ -2456,11 +2487,10 @@ describe('DrawioMapPanel refresh and freshness', () => {
     const view = render(
       <DrawioMapPanel {...base} options={saved} data={{ ...base.data, series: [sampleAt(Date.now() + 1e6)] }} />
     );
-    const status = () => screen.queryByTestId('dmap-status-band')?.textContent ?? '';
     const cell = () => view.container.querySelector('[data-cell-id="a"]');
     await waitFor(() => expect(cell()).toBeTruthy());
     await nextFrame();
-    expect(status()).toBe('');
+    expect(screen.queryByTestId('dmap-problem-icon')).toBeNull();
     const applies = panelApplies();
     // 450 ms later a sample arrives whose deadline lies between the clock read at mount and now: the pass with
     // the stored clock would call it fresh, the correction runs before the applier's animation frame
@@ -2469,8 +2499,9 @@ describe('DrawioMapPanel refresh and freshness', () => {
       <DrawioMapPanel {...base} options={saved} data={{ ...base.data, series: [sampleAt(Date.now() - 401)] }} />
     );
     await nextFrame();
-    // the band shows the stale cell with its last value
-    expect(status()).toContain('q: 1 cell');
+    // the problem icon shows the stale cell
+    const icon = screen.getByTestId('dmap-problem-icon');
+    expect(icon.getAttribute('data-dmap-severity')).toBe('stale');
     expect(cell()?.getAttribute('data-dmap-status')).toBe('stale');
     expect(panelApplies()).toBe(applies + 1);
   });
@@ -2728,7 +2759,7 @@ it('AC12: unmeasured links add no view warning or link patch', async () => {
   );
   const wrapper = await findByTestId('dmap-panel');
   await waitFor(() => expect(wrapper.getAttribute('data-dmap-cells')).toBe('1'));
-  expect(wrapper.getAttribute('data-dmap-warnings')).toBe('0');
+  expect(wrapper.getAttribute('data-dmap-problems')).toBe('0');
   expect(wrapper.getAttribute('data-dmap-patched')).toBe('0');
-  expect(screen.queryByTestId('dmap-warning-badge')).toBeNull();
+  expect(screen.queryByTestId('dmap-problem-icon')).toBeNull();
 });

@@ -162,7 +162,11 @@ export interface CardModelV4 {
 }
 
 /** The bind inputs give the class, frames, range and optional XML for the drawn link title. */
-export type CardContextV4 = CardContext & Pick<BindInputV4, 'index' | 'xml' | 'validated' | 'data'>;
+export type CardContextV4 = CardContext &
+  Pick<BindInputV4, 'index' | 'xml' | 'validated' | 'data'> & {
+    /** Panel edit shows setup details in card rows; view mode hides setup internals. */
+    editing?: boolean;
+  };
 
 /** Eight distinct hues from the Grafana classic palette, in stable line order. */
 function lineColor(theme: GrafanaTheme2, i: number): string {
@@ -182,6 +186,49 @@ interface UseData {
   snapshot: QuerySnapshot;
   series: Series[];
   problem?: string;
+  problemKind?: 'unknown-query' | 'missing-attr' | 'matcher-error';
+  missingAttr?: string;
+}
+
+/** The status row text for the hover card, aligned with the problem list and hiding setup internals in view mode. */
+function statusCardText(status: NonNullable<PatchV4['statusView']>, fallbackText: string, editing: boolean): string {
+  switch (status.statusKind) {
+    case 'stale':
+      return 'Old data';
+    case 'query-failed':
+    case 'unsupported-data':
+      return 'Query failed';
+    case 'loading':
+      return 'Loading data';
+    case 'no-data-down':
+    case 'no-data-nodata':
+      return NO_DATA_ROW;
+    case 'no-value':
+      return 'No value';
+    case 'partial-no-value':
+      return editing && status.partial
+        ? `Incomplete data (${status.partial.empty} of ${status.partial.total} empty)`
+        : 'Incomplete data';
+    case 'missing-timestamp':
+      return editing ? 'Data has no time' : NO_DATA_ROW;
+    case 'invalid-binding':
+      return editing ? 'Binding is not valid' : NO_DATA_ROW;
+    case 'unknown-class':
+      return editing ? 'Unknown class' : NO_DATA_ROW;
+    case 'class-no-match':
+      return editing ? 'Class has no match' : NO_DATA_ROW;
+    case 'unknown-query':
+      return editing ? 'Unknown query' : NO_DATA_ROW;
+    case 'missing-attr':
+      return editing ? (status.missingAttr ? `No attribute "${status.missingAttr}"` : status.reason) : NO_DATA_ROW;
+    case 'matcher-error':
+      return editing ? 'Regex is not valid' : NO_DATA_ROW;
+    default:
+      if (status.reason === 'Sample is stale') {
+        return 'Old data';
+      }
+      return status.reason || fallbackText;
+  }
 }
 
 /**
@@ -219,7 +266,7 @@ export function buildCardV4(cellId: string, bound: BindResultV4, ctx: CardContex
       kind: 'status',
       status: status.state,
       title: status.state,
-      text: status.reason || (patch.statusV4?.text ?? ''),
+      text: statusCardText(status, patch.statusV4?.text ?? '', !!ctx.editing),
       state: 'ready',
       stale: false,
     });
@@ -320,13 +367,21 @@ function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseR
     const snapshot = snapshotV4(ctx.data, use.refId);
     const series = bound.series.get(cellId)?.get(path) ?? [];
     if (targets && !targets.has(use.refId)) {
-      return { use, snapshot, series, problem: 'Unknown query' };
+      return { use, snapshot, series, problem: 'Unknown query', problemKind: 'unknown-query' };
     }
     for (const entry of bound.report) {
       if ((entry.kind === 'missing-attr' || entry.kind === 'matcher-error') && entry.path === path) {
         if (entry.cellIds.includes(cellId)) {
-          const problem = entry.kind === 'missing-attr' ? `Missing attribute ${entry.attr}` : 'Matcher error';
-          return { use, snapshot, series, problem };
+          return entry.kind === 'missing-attr'
+            ? {
+                use,
+                snapshot,
+                series,
+                problem: `No attribute "${entry.attr}"`,
+                problemKind: 'missing-attr',
+                missingAttr: entry.attr,
+              }
+            : { use, snapshot, series, problem: 'Regex is not valid', problemKind: 'matcher-error' };
         }
       }
     }
@@ -365,8 +420,17 @@ function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseR
 type RowFields = { label?: string; unit?: string; decimals?: number; reduce?: 'sum' | 'max' | 'mean' };
 
 /** Why a use has nothing to show, with the state of the row; undefined when it has series. */
-function noSeries(d: UseData): { text: string; state: HistoryModel['state'] } | undefined {
+function noSeries(d: UseData, editing = false): { text: string; state: HistoryModel['state'] } | undefined {
   if (d.problem) {
+    if (!editing) {
+      return { text: NO_DATA_ROW, state: 'empty' };
+    }
+    if (d.problemKind === 'missing-attr' && d.missingAttr) {
+      return { text: `No attribute "${d.missingAttr}"`, state: 'unsupported' };
+    }
+    if (d.problemKind === 'matcher-error') {
+      return { text: 'Regex is not valid', state: 'unsupported' };
+    }
     return { text: d.problem, state: 'unsupported' };
   }
   const state = d.snapshot.state;
@@ -420,12 +484,12 @@ function lineLabel(d: UseData, s: Series): string {
 function historyRowV4(
   key: string,
   d: UseData,
-  ctx: CardContext,
+  ctx: CardContextV4,
   stale: { stale: boolean; staleAfter?: number }
 ): HistoryRowV4 {
   const row = (d.use.row ?? {}) as RowFields & { min?: LowerBound; max?: number; colors?: string[] };
   const base = { key, kind: 'history' as const, title: rowTitle(d, row), ...stale, more: 0 };
-  const missing = noSeries(d);
+  const missing = noSeries(d, !!ctx.editing);
   if (missing) {
     return { ...base, ...missing, lines: [], domain: yDomain([], { min: row.min, max: row.max }) };
   }
@@ -484,12 +548,12 @@ function lastValue(values: ReadonlyArray<number | null>): number | undefined {
 function valueRowV4(
   key: string,
   d: UseData,
-  ctx: CardContext,
+  ctx: CardContextV4,
   stale: { stale: boolean; staleAfter?: number }
 ): CardRowV4 {
   const row = (d.use.row ?? {}) as RowFields;
   const base = { key, kind: 'value' as const, title: rowTitle(d, row), ...stale };
-  const missing = noSeries(d);
+  const missing = noSeries(d, !!ctx.editing);
   if (missing) {
     return { ...base, ...missing };
   }
@@ -512,7 +576,7 @@ function updownRow(
   key: string,
   data: [UseData, UseData],
   reader: UseReader,
-  ctx: CardContext,
+  ctx: CardContextV4,
   stale: { stale: boolean; staleAfter?: number }
 ): CardRowV4 {
   const row = (data[0].use.row ?? {}) as RowFields & { up?: string; down?: string };
@@ -551,7 +615,7 @@ function updownRow(
     const d = byDirection[direction];
     const label = direction === 'up' ? '↑' : '↓';
     const mirrored = direction === 'down';
-    const missing = noSeries(d);
+    const missing = noSeries(d, !!ctx.editing);
     if (missing) {
       const history: HistoryModel =
         missing.state === 'empty'

@@ -21,11 +21,16 @@ export const plugin = new PanelPlugin<Options>(DrawioMapPanel)
       drawBeforeData(panel);
       return migrateOptions(panel.options as Options);
     },
-    // also at the same plugin version: a boolean or the earlier `shift` mode pasted or provisioned with this version
+    // also at the same plugin version: a boolean or shift focus, or saved summary.maxRows without problems
     (panel) => {
       drawBeforeData(panel);
-      const focus = (panel.options as Options | undefined)?.hover?.focus;
-      return typeof focus === 'boolean' || focus === 'shift';
+      const opts = panel.options as Options | undefined;
+      const focus = opts?.hover?.focus;
+      return (
+        typeof focus === 'boolean' ||
+        focus === 'shift' ||
+        (opts?.summary?.maxRows !== undefined && opts?.problems === undefined)
+      );
     }
   )
   .setNoPadding()
@@ -199,20 +204,19 @@ export const plugin = new PanelPlugin<Options>(DrawioMapPanel)
           ],
         },
       })
-      .addNumberInput({
-        path: 'summary.maxRows',
-        name: 'Status summary rows',
+      .addBooleanSwitch({
+        path: 'problems.show',
+        name: 'Show problems',
         description:
-          'The band above the diagram shows one row for each status cause. More causes go into a "+N more" row. 0 hides the band.',
+          'Show data problems in the problem icon in the top-left corner. Panel edit still shows setup problems when off.',
         category: ['View'],
-        defaultValue: DEFAULT_OPTIONS.summary.maxRows,
-        settings: { min: 0, integer: true },
+        defaultValue: DEFAULT_OPTIONS.problems.show,
       })
       .addColorPicker({
         path: 'stale.color',
         name: 'Stale colour',
         description:
-          'The colour of a cell or a link whose last sample is older than its freshness. The status band and the legend use it too.',
+          'The colour of a cell or a link whose last sample is older than its freshness. The problem icon and the legend use it too.',
         category: ['View'],
         defaultValue: DEFAULT_OPTIONS.stale.color,
       })

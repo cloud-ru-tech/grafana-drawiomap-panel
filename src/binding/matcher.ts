@@ -87,7 +87,10 @@ export function parseMatchBlock(block: MatchV4 | Record<string, string | string[
       const itemPath = yamlPath(Array.isArray(value) ? [attr, index] : [attr], path);
       const parsed = typeof text === 'string' ? MATCHER.exec(text) : null;
       if (!parsed) {
-        errors.push({ path: itemPath, message: 'write a label or a double-quoted label matcher' });
+        errors.push({
+          path: itemPath,
+          message: 'Write a label name, or a label with an operator and a double-quoted value.',
+        });
         continue;
       }
       const label = parsed[1];
@@ -99,7 +102,10 @@ export function parseMatchBlock(block: MatchV4 | Record<string, string | string[
       const decoded = unescapeString(parsed[3]);
       const parts = decoded === undefined ? undefined : templateParts(decoded);
       if (!parts) {
-        errors.push({ path: itemPath, message: 'use PromQL string escapes and cell attribute placeholders only' });
+        errors.push({
+          path: itemPath,
+          message: 'Use only PromQL string escapes and cell attribute placeholders.',
+        });
         continue;
       }
       for (const part of parts) {
@@ -115,7 +121,7 @@ export function parseMatchBlock(block: MatchV4 | Record<string, string | string[
     return { ok: false, errors };
   }
   if (!readsCell) {
-    return { ok: false, errors: [{ path, message: 'match must read a cell attribute' }] };
+    return { ok: false, errors: [{ path, message: 'Add at least one cell attribute to match.' }] };
   }
   return { ok: true, block: { matchers, requiredAttrs: [...requiredAttrs] } };
 }

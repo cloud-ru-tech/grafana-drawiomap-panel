@@ -4,7 +4,15 @@ import type { validateConfig } from '../model/validate';
 import { reduceAcross } from '../query/reduce';
 import { equalityKey, indexSeries } from '../query/seriesIndex';
 import type { QuerySnapshot, Series } from '../query/snapshot';
-import type { BindContext, CellIndex, CellMeta, HalfState, SeriesInfo, StatusV4Fields } from '../types';
+import type {
+  BindContext,
+  CellIndex,
+  CellMeta,
+  HalfState,
+  SeriesInfo,
+  StatusProblemKind,
+  StatusV4Fields,
+} from '../types';
 import { capacityV4, type LinkCapacity } from './capacity';
 import { effectiveClass, type ResolvedClass } from './classes';
 import { noDataColor } from './color';
@@ -96,9 +104,23 @@ const ORPHAN_CAP = 50;
 
 const NO_TARGET: QuerySnapshot = { state: 'empty', fetchedAt: 0, fromCache: false };
 
-/** The status of the painter, the band and the legend from a v4 status. */
+/** The status of the painter, the problem list and the legend from a v4 status. */
 export function statusViewOf(status: StatusV4): StatusView & StatusV4Fields {
-  const { state, severity, color, text, refId, reason, value } = status;
+  const {
+    state,
+    severity,
+    color,
+    text,
+    refId,
+    reason,
+    value,
+    statusKind,
+    partial,
+    missingAttr,
+    sampleAt,
+    freshnessMs: limitMs,
+    relativeRange,
+  } = status;
   return {
     state,
     reason: reason ?? '',
@@ -110,23 +132,38 @@ export function statusViewOf(status: StatusV4): StatusView & StatusV4Fields {
     text,
     refId,
     ...(value === undefined ? {} : { value }),
+    ...(statusKind === undefined ? {} : { statusKind }),
+    ...(partial === undefined ? {} : { partial }),
+    ...(missingAttr === undefined ? {} : { missingAttr }),
+    ...(sampleAt === undefined ? {} : { sampleAt }),
+    ...(limitMs === undefined ? {} : { freshnessMs: limitMs }),
+    ...(relativeRange === undefined ? {} : { relativeRange }),
   };
 }
 
-const missingStatus = (reason: string, refId = ''): StatusV4 => ({
+const missingStatus = (reason: string, refId = '', statusKind?: StatusProblemKind, missingAttr?: string): StatusV4 => ({
   state: 'missing',
   severity: 'missing',
   text: NO_DATA_TEXT,
   refId,
   reason,
+  ...(statusKind === undefined ? {} : { statusKind }),
+  ...(missingAttr === undefined ? {} : { missingAttr }),
 });
 
-const staleOf = (status: StatusV4): StatusV4 => ({
+const staleOf = (
+  status: StatusV4,
+  staleInfo?: { sampleAt?: number; freshnessMs?: number; relativeRange?: boolean }
+): StatusV4 => ({
   state: 'stale',
   severity: 'stale',
   text: status.text,
   refId: status.refId,
   reason: 'Sample is stale',
+  statusKind: 'stale',
+  ...(staleInfo?.sampleAt === undefined ? {} : { sampleAt: staleInfo.sampleAt }),
+  ...(staleInfo?.freshnessMs === undefined ? {} : { freshnessMs: staleInfo.freshnessMs }),
+  ...(staleInfo?.relativeRange === undefined ? {} : { relativeRange: staleInfo.relativeRange }),
 });
 
 type CellsEntry = Extract<ReportEntry, { cellIds: string[] }>;
@@ -167,11 +204,11 @@ class Report {
     }
   }
 
-  manySeries(cls: string, use: UsePath, id: string, count: number): void {
+  manySeries(cls: string, use: UsePath, id: string, count: number, refId?: string): void {
     const key = JSON.stringify(['many-series', cls, use]);
     let found = this.byKey.get(key) as Extract<ReportEntry, { kind: 'many-series' }> | undefined;
     if (!found) {
-      found = { kind: 'many-series', cls, use, cells: [] };
+      found = { kind: 'many-series', cls, use, ...(refId ? { refId } : {}), cells: [] };
       this.byKey.set(key, found);
       this.entries.push(found);
     }
@@ -204,7 +241,13 @@ interface Block {
 interface Selection {
   series: Series[];
   resolved?: ResolvedMatcher[];
-  problem?: { reason: string; detail?: string; entry?: (cls: string, path: UsePath) => CellsFree };
+  problem?: {
+    reason: string;
+    detail?: string;
+    statusKind: StatusProblemKind;
+    missingAttr?: string;
+    entry?: (cls: string, path: UsePath) => CellsFree;
+  };
 }
 
 /** The result of one use for one cell. */
@@ -213,6 +256,8 @@ interface UseResult {
   series: Series[];
   /** set when the binding of the use is not usable for the cell: an unknown refId, a missing attribute, a bad regex */
   problem?: string;
+  statusKind?: StatusProblemKind;
+  missingAttr?: string;
   /** set when the series have units that do not convert (spec 3.7) */
   mixed?: boolean;
 }
@@ -345,7 +390,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
   const select = (use: Use, meta: CellMeta, q: Query): Selection => {
     const block = blockOf(use);
     if (!block.parsed.ok) {
-      return { series: [], problem: { reason: INVALID_BINDING } };
+      return { series: [], problem: { reason: INVALID_BINDING, statusKind: 'invalid-binding' } };
     }
     const resolved = resolveBlock(block.parsed.block, attrOf(meta), regexCache);
     if (!resolved.ok) {
@@ -355,6 +400,8 @@ export function bindV4(input: BindInputV4): BindResultV4 {
           series: [],
           problem: {
             reason: `Missing attribute ${attr}`,
+            statusKind: 'missing-attr',
+            missingAttr: attr,
             entry: (cls, path) => ({ kind: 'missing-attr', cls, path, attr }),
           },
         };
@@ -365,6 +412,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
         problem: {
           reason: 'Matcher error',
           detail: message,
+          statusKind: 'matcher-error',
           entry: (cls, path) => ({ kind: 'matcher-error', cls, path, text, message }),
         },
       };
@@ -390,8 +438,8 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     return { series, resolved: resolved.resolved };
   };
 
-  const unavailable = (meta: CellMeta, reason: string) => {
-    const status = missingStatus(reason);
+  const unavailable = (meta: CellMeta, reason: string, statusKind: StatusProblemKind) => {
+    const status = missingStatus(reason, '', statusKind);
     out.patches.set(meta.id, {
       cellId: meta.id,
       scope: { cell: meta.attrs },
@@ -422,7 +470,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       }
     }
     if (parsed.invalidOverrides.has(meta.id)) {
-      unavailable(meta, INVALID_BINDING);
+      unavailable(meta, INVALID_BINDING, 'invalid-binding');
     } else if (bind === undefined) {
       continue;
     } else if (classes.has(bind)) {
@@ -433,10 +481,10 @@ export function bindV4(input: BindInputV4): BindResultV4 {
         cellsOf.set(bind, [meta]);
       }
     } else if (parsed.invalidClasses.has(bind)) {
-      unavailable(meta, INVALID_BINDING);
+      unavailable(meta, INVALID_BINDING, 'invalid-binding');
     } else {
       report.cell({ kind: 'unknown-class', bind }, meta.id);
-      unavailable(meta, 'Unknown class');
+      unavailable(meta, 'Unknown class', 'unknown-class');
     }
   }
   for (const cellId of [...Object.keys(config.overrides), ...parsed.invalidOverrides.keys()]) {
@@ -455,7 +503,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       const eff = effectiveClass(classes.get(name)!, config.overrides[meta.id], meta.id);
       if (eff.abstract) {
         report.cell({ kind: 'class-no-match', cls: name }, meta.id);
-        unavailable(meta, 'The class has no match');
+        unavailable(meta, 'The class has no match', 'class-no-match');
         continue;
       }
       if (!meta.isEdge) {
@@ -521,10 +569,16 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       let result: UseResult;
       if (unknown) {
         report.once({ kind: 'unknown-ref', cls, path: use.path, refId: use.refId });
-        result = { snapshot: NO_TARGET, series: [], problem: 'Unknown query' };
+        result = { snapshot: NO_TARGET, series: [], problem: 'Unknown query', statusKind: 'unknown-query' };
       } else {
         const problem = selection.problem;
-        result = { snapshot: q.snapshot, series: selection.series, problem: problem?.reason };
+        result = {
+          snapshot: q.snapshot,
+          series: selection.series,
+          problem: problem?.reason,
+          statusKind: problem?.statusKind,
+          missingAttr: problem?.missingAttr,
+        };
         if (problem?.entry) {
           report.cell(problem.entry(cls, use.path), meta.id);
         } else if (!problem && (q.snapshot.state === 'ready' || q.snapshot.state === 'empty')) {
@@ -570,12 +624,12 @@ export function bindV4(input: BindInputV4): BindResultV4 {
 
     const patch: PatchV4 = { cellId: meta.id, scope: { cell: meta.attrs }, urls: [] };
     const statusUse = uses.find((u) => u.kind === 'status');
+    const statusResult = statusUse ? results.get(statusUse.path) : undefined;
     let status: StatusV4 | undefined;
-    if (statusUse) {
-      const r = results.get(statusUse.path)!;
-      status = r.problem
-        ? missingStatus(r.problem, statusUse.refId)
-        : statusOfUse(r.snapshot, r.series, {
+    if (statusUse && statusResult) {
+      status = statusResult.problem
+        ? missingStatus(statusResult.problem, statusUse.refId, statusResult.statusKind, statusResult.missingAttr)
+        : statusOfUse(statusResult.snapshot, statusResult.series, {
             refId: statusUse.refId,
             missing: eff.missing ?? 'nodata',
             theme: ctx.theme,
@@ -607,7 +661,15 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     if (meta.isEdge && uses.some((use) => use.kind === 'up' || use.kind === 'down')) {
       patch.link = linkHalves(meta, eff, uses, results);
     }
-    templates(meta, eff, scope, patch, uses, end?.end === 'none' ? end.needs : []);
+    // Do not emit template-unresolved when the status query failed, is loading, or returned no data.
+    const statusUnavailable =
+      !!statusResult &&
+      (statusResult.snapshot.state === 'error' ||
+        statusResult.snapshot.state === 'unsupported' ||
+        statusResult.snapshot.state === 'loading' ||
+        statusResult.snapshot.state === 'idle' ||
+        (!statusResult.problem && statusResult.series.length === 0));
+    templates(meta, eff, scope, patch, uses, end?.end === 'none' ? end.needs : [], statusUnavailable);
     if (end?.end === 'none' && !uses.length && !patch.urls.length && !patch.rowsV4?.length) {
       return;
     }
@@ -619,7 +681,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     const cls = eff.name;
     const count = result.series.length;
     if (count === 0) {
-      report.cell({ kind: 'no-series', cls, use: use.path }, cellId);
+      report.cell({ kind: 'no-series', cls, use: use.path, refId: use.refId }, cellId);
       return;
     }
     if (count > 1 && use.kind !== 'status' && use.kind !== 'capacity') {
@@ -631,7 +693,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     }
     const one = expectsOne(use, eff);
     if (count > 1 && one && one.reduce === undefined) {
-      report.manySeries(cls, use.path, cellId, count);
+      report.manySeries(cls, use.path, cellId, count, use.refId);
     }
   }
 
@@ -645,20 +707,25 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       return status;
     }
     const q = query(use.refId);
+    const limitMs = freshnessMs(eff.freshness ?? config!.freshness, cadenceOfQuery(use.refId, q));
     const check = staleCheck(r.series, {
       timeRange: data.timeRange,
       request: data.request,
-      freshnessMs: freshnessMs(eff.freshness ?? config!.freshness, cadenceOfQuery(use.refId, q)),
+      freshnessMs: limitMs,
       instant: isInstant(data, use.refId),
     });
     if (check.reason !== undefined) {
-      return missingStatus(check.reason, use.refId);
+      return missingStatus(check.reason, use.refId, 'missing-timestamp');
     }
+    const staleInfo =
+      check.oldest !== undefined && limitMs !== undefined
+        ? { sampleAt: check.oldest, freshnessMs: limitMs, relativeRange: check.relative }
+        : undefined;
     if (check.stale) {
-      return staleOf(status);
+      return staleOf(status, staleInfo);
     }
     if (check.deadline !== undefined) {
-      patch.staleStatusV4 = { after: check.deadline, status: staleOf(status) };
+      patch.staleStatusV4 = { after: check.deadline, status: staleOf(status, staleInfo) };
       deadlines.add(check.deadline);
     }
     return status;
@@ -789,7 +856,8 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     scope: TemplateScopeV4,
     patch: PatchV4,
     uses: Use[],
-    quiet: string[]
+    quiet: string[],
+    suppressUnresolved: boolean
   ): void {
     const cls = eff.name;
     const resolves = (text: string, path: string): boolean => {
@@ -797,7 +865,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       r.missing
         .filter((attr) => !quiet.includes(attr))
         .forEach((attr) => report.cell({ kind: 'missing-attr', cls, path, attr }, meta.id));
-      if (r.unresolved.length) {
+      if (r.unresolved.length && !suppressUnresolved) {
         report.cell({ kind: 'template-unresolved', cls, path }, meta.id);
       }
       return !r.missing.length && !r.unresolved.length;

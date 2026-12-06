@@ -18,6 +18,7 @@ export function DiagramEditor({ value, onChange }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const svg = value?.svg;
   const contract = useMemo(() => (svg ? contractWarning(svg) : undefined), [svg]);
+  const htmlLabels = useMemo(() => (svg ? (svg.match(/<foreignObject\b/gi) ?? []).length : 0), [svg]);
 
   const save = useCallback(
     (r: { xml: string; svg: string }) => {
@@ -68,6 +69,15 @@ export function DiagramEditor({ value, onChange }: Props) {
           data-testid="dmap-contract-warning"
         >
           {contract}
+        </div>
+      ) : null}
+      {htmlLabels > 0 ? (
+        <div
+          style={{ marginBottom: theme.spacing(1), color: theme.colors.text.secondary }}
+          data-testid="dmap-html-labels-note"
+        >
+          {htmlLabels} {htmlLabels === 1 ? 'label uses' : 'labels use'} HTML text. Labels with plain text make the
+          diagram smaller. Clear <strong>Formatted Text</strong> on the labels in draw.io.
         </div>
       ) : null}
       {/* The options pane can be 300 px wide: the buttons wrap to the next row. */}

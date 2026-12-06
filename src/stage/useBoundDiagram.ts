@@ -14,6 +14,8 @@ export interface BoundDiagramInputs {
   config: unknown;
   data: PanelData;
   bindContext: BindContext;
+  /** Panel edit: card rows show setup details; view mode hides setup internals. */
+  editing?: boolean;
 }
 
 export interface BoundDiagram {
@@ -32,7 +34,7 @@ export interface BoundDiagram {
  * band and the legend read `statusView`, so it follows the stale status.
  */
 export function useBoundDiagram(inputs: BoundDiagramInputs): BoundDiagram {
-  const { index, xml, config, data, bindContext } = inputs;
+  const { index, xml, config, data, bindContext, editing = false } = inputs;
   const validated = useMemo(() => validateConfig(config), [config]);
   const bound = useMemo(
     () => bindV4({ index, xml, validated, data, ctx: bindContext }),
@@ -54,8 +56,8 @@ export function useBoundDiagram(inputs: BoundDiagramInputs): BoundDiagram {
   }, [stale, bound.patches]);
   const { theme, replaceVariables, fieldThresholds } = bindContext;
   const cardContext = useMemo(
-    (): CardContextV4 => ({ theme, replaceVariables, fieldThresholds, index, xml, validated, data }),
-    [theme, replaceVariables, fieldThresholds, index, xml, validated, data]
+    (): CardContextV4 => ({ theme, replaceVariables, fieldThresholds, index, xml, validated, data, editing }),
+    [theme, replaceVariables, fieldThresholds, index, xml, validated, data, editing]
   );
   return { validated, bound, patches, cardContext };
 }

@@ -91,7 +91,7 @@ export function ValueLine({
       ) : null}
       {inlineHint ? (
         <span role="status" style={{ flex: 'none', marginLeft: '0.6em', color: theme.colors.text.secondary }}>
-          Stale data
+          Old data
         </span>
       ) : null}
     </div>
@@ -103,7 +103,7 @@ export function StaleHint() {
   const theme = useTheme2();
   return (
     <TextLine role="status" color={theme.colors.text.secondary}>
-      Stale data
+      Old data
     </TextLine>
   );
 }

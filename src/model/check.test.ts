@@ -25,37 +25,41 @@ describe('the states of a check', () => {
   it('a wrong type stops the check and gives INVALID with one issue', () => {
     const ctx: Ctx = { issues: [] };
     expect(letters(5, ['x'], ctx)).toBe(INVALID);
-    expect(ctx.issues).toEqual([{ path: ['x'], message: 'Expected string, received number' }]);
-    expect(check(letters, undefined)).toEqual({ issues: [{ path: ['at'], message: 'Required' }] });
+    expect(ctx.issues).toEqual([{ path: ['x'], message: 'Use a string value here.' }]);
+    expect(check(letters, undefined)).toEqual({
+      issues: [{ path: ['at'], message: 'This setting is necessary: add it.' }],
+    });
   });
 
   it('a failed rule keeps the value and adds an issue; the rules run in order', () => {
     const ctx: Ctx = { issues: [] };
     expect(string(notEmpty, regex(/x/, 'needs x'))('', ['x'], ctx)).toBe('');
-    expect(ctx.issues.map((i) => i.message)).toEqual(['String must contain at least 1 character(s)', 'needs x']);
+    expect(ctx.issues.map((i) => i.message)).toEqual(['Write at least one character.', 'needs x']);
   });
 
-  it('names the type of a value as zod does', () => {
+  it('names the expected type in plain words', () => {
     const at = (data: unknown) => (check(letters, data) as { issues: Array<{ message: string }> }).issues[0].message;
-    expect(at(null)).toBe('Expected string, received null');
-    expect(at([])).toBe('Expected string, received array');
-    expect(at({})).toBe('Expected string, received object');
-    expect(at(NaN)).toBe('Expected string, received nan');
-    expect(at(true)).toBe('Expected string, received boolean');
-    expect(check(number(), NaN)).toEqual({ issues: [{ path: ['at'], message: 'Expected number, received nan' }] });
+    expect(at(null)).toBe('Use a string value here.');
+    expect(at([])).toBe('Use a string value here.');
+    expect(at({})).toBe('Use a string value here.');
+    expect(at(NaN)).toBe('Use a string value here.');
+    expect(at(true)).toBe('Use a string value here.');
+    expect(check(number(), NaN)).toEqual({ issues: [{ path: ['at'], message: 'Use a number value here.' }] });
   });
 });
 
 describe('array', () => {
-  it('checks each index up to the length: a hole reads as undefined and gives "Required"', () => {
+  it('checks each index up to the length: a hole reads as undefined and gives a missing-setting message', () => {
     const c = array(letters);
     expect(check(c, Object.assign(new Array(2), { 0: 'ab' }))).toEqual({
-      issues: [{ path: ['at', 1], message: 'Required' }],
+      issues: [{ path: ['at', 1], message: 'This setting is necessary: add it.' }],
     });
     expect(check(c, Object.assign(new Array(2), { 1: 'ab' }))).toEqual({
-      issues: [{ path: ['at', 0], message: 'Required' }],
+      issues: [{ path: ['at', 0], message: 'This setting is necessary: add it.' }],
     });
-    expect(check(c, new Array(1))).toEqual({ issues: [{ path: ['at', 0], message: 'Required' }] });
+    expect(check(c, new Array(1))).toEqual({
+      issues: [{ path: ['at', 0], message: 'This setting is necessary: add it.' }],
+    });
     expect(check(c, ['ab', 'cd'])).toEqual({ value: ['ab', 'cd'] });
   });
 });
@@ -71,12 +75,14 @@ describe('union', () => {
   it('gives the issues of the first option that kept its value', () => {
     expect(check(c, 'A')).toEqual({ issues: [{ path: ['at'], message: 'letters only' }] });
     expect(check(c, ['ab', 'A'])).toEqual({ issues: [{ path: ['at', 1], message: 'letters only' }] });
-    expect(check(c, [])).toEqual({ issues: [{ path: ['at'], message: 'Array must contain at least 1 element(s)' }] });
+    expect(check(c, [])).toEqual({ issues: [{ path: ['at'], message: 'Add at least one item to this list.' }] });
   });
 
-  it('gives "Invalid input" when no option keeps its value, and drops the issues of the options', () => {
-    expect(check(c, 5)).toEqual({ issues: [{ path: ['at'], message: 'Invalid input' }] });
-    expect(check(c, ['A', 5])).toEqual({ issues: [{ path: ['at'], message: 'Invalid input' }] });
+  it('gives a plain message when no option keeps its value, and drops the issues of the options', () => {
+    expect(check(c, 5)).toEqual({ issues: [{ path: ['at'], message: 'This value does not match an allowed form.' }] });
+    expect(check(c, ['A', 5])).toEqual({
+      issues: [{ path: ['at'], message: 'This value does not match an allowed form.' }],
+    });
   });
 });
 
@@ -87,9 +93,9 @@ describe('refine', () => {
     expect(check(c, {})).toEqual({ issues: [{ path: ['at'], message: 'empty' }] });
     expect(check(c, { A: 'b' })).toEqual({ issues: [{ path: ['at', 'A'], message: 'letters only' }] });
     expect(check(c, { a: 5 })).toEqual({
-      issues: [{ path: ['at', 'a'], message: 'Expected string, received number' }],
+      issues: [{ path: ['at', 'a'], message: 'Use a string value here.' }],
     });
-    expect(check(c, 'x')).toEqual({ issues: [{ path: ['at'], message: 'Expected object, received string' }] });
+    expect(check(c, 'x')).toEqual({ issues: [{ path: ['at'], message: 'Use an object value here.' }] });
   });
 });
 
@@ -117,10 +123,10 @@ describe('object', () => {
     expect(check(c, { zeta: 1, size: 'big', alpha: 2, name: 5 })).toEqual({
       issues: [
         { path: ['at', 'kind'], message: 'Invalid literal value, expected "k"' },
-        { path: ['at', 'name'], message: 'Expected string, received number' },
-        { path: ['at', 'size'], message: 'Expected number, received string' },
-        { path: ['at', 'zeta'], message: 'Unknown key "zeta".' },
-        { path: ['at', 'alpha'], message: 'Unknown key "alpha".' },
+        { path: ['at', 'name'], message: 'Use a string value here.' },
+        { path: ['at', 'size'], message: 'Use a number value here.' },
+        { path: ['at', 'zeta'], message: 'The panel does not know the key "zeta": remove it.' },
+        { path: ['at', 'alpha'], message: 'The panel does not know the key "alpha": remove it.' },
       ],
     });
   });
@@ -132,7 +138,9 @@ describe('object', () => {
 
   it('is INVALID when a field has the wrong type, so a union does not keep it', () => {
     const u = union<string | { kind: 'k'; name?: string; size?: number }>(string(), c);
-    expect(check(u, { kind: 'k', name: 5 })).toEqual({ issues: [{ path: ['at'], message: 'Invalid input' }] });
+    expect(check(u, { kind: 'k', name: 5 })).toEqual({
+      issues: [{ path: ['at'], message: 'This value does not match an allowed form.' }],
+    });
     expect(check(u, { kind: 'k', name: 'A' })).toEqual({ issues: [{ path: ['at', 'name'], message: 'letters only' }] });
   });
 });
@@ -140,11 +148,11 @@ describe('object', () => {
 describe('oneOf', () => {
   const c = oneOf(['a', 'b']);
 
-  it('gives the zod messages for a wrong type and a wrong value', () => {
+  it('gives plain messages for a wrong type and a wrong value', () => {
     expect(check(c, 'a')).toEqual({ value: 'a' });
-    expect(check(c, 1)).toEqual({ issues: [{ path: ['at'], message: "Expected 'a' | 'b', received number" }] });
+    expect(check(c, 1)).toEqual({ issues: [{ path: ['at'], message: 'Use one of: a, b.' }] });
     expect(check(c, 'c')).toEqual({
-      issues: [{ path: ['at'], message: "Invalid enum value. Expected 'a' | 'b', received 'c'" }],
+      issues: [{ path: ['at'], message: 'Use one of: a, b.' }],
     });
   });
 });

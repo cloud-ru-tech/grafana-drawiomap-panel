@@ -58,6 +58,23 @@ describe('DiagramEditor Edit bindings button', () => {
   });
 });
 
+describe('DiagramEditor HTML labels note', () => {
+  it('shows a note when the SVG has foreignObject labels and hides it without them', () => {
+    const withHtml: Diagram = {
+      xml: '<mxfile/>',
+      svg: '<svg><g data-cell-id="1"><switch><foreignObject><div>a</div></foreignObject></switch><switch><foreignObject><div>b</div></foreignObject></switch></g></svg>',
+      hash: 'abc',
+      updatedAt: '2026-10-17T00:00:00Z',
+    };
+    const { unmount } = renderEditor(withHtml);
+    expect(screen.getByTestId('dmap-html-labels-note').textContent).toContain('2 labels use HTML text');
+    expect(screen.getByTestId('dmap-html-labels-note').textContent).toContain('Formatted Text');
+    unmount();
+    renderEditor(diagram('1'));
+    expect(screen.queryByTestId('dmap-html-labels-note')).toBeNull();
+  });
+});
+
 describe('DiagramEditor editor button', () => {
   it('says "Edit in draw.io" for a saved diagram and "New diagram" without one', () => {
     const { unmount } = renderEditor(diagram('1'));

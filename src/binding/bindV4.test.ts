@@ -241,7 +241,7 @@ describe('bindV4: the report kinds of spec 4', () => {
       [frame('up', { job: 'b' })]
     );
     expect(entries(r.report, 'no-series')).toEqual([
-      { kind: 'no-series', cls: 'host', use: 'classes.host.status', cellIds: ['a'] },
+      { kind: 'no-series', cls: 'host', use: 'classes.host.status', refId: 'up', cellIds: ['a'] },
     ]);
     expect(patch(r, 'a').statusView).toMatchObject({ state: 'down' });
   });
@@ -266,6 +266,7 @@ describe('bindV4: the report kinds of spec 4', () => {
         kind: 'many-series',
         cls: 'host',
         use: 'classes.host.text',
+        refId: 'temp',
         cells: [
           { id: 'a', count: 2 },
           { id: 'b', count: 3 },
@@ -350,7 +351,7 @@ describe('bindV4: the report kinds of spec 4', () => {
       ]
     );
     expect(entries(r.report, 'capacity-fallback')).toEqual([
-      { kind: 'capacity-fallback', cls: 'lan', reason: 'not positive', cellIds: ['l'] },
+      { kind: 'capacity-fallback', cls: 'lan', reason: 'not positive', refId: 'speed', cellIds: ['l'] },
     ]);
     expect(patch(r, 'l').link?.a2b).toMatchObject({ capacity: 1e9, percent: 50, capacitySource: 'attr' });
   });
@@ -367,10 +368,10 @@ describe('bindV4: the report kinds of spec 4', () => {
       ]
     );
     expect(entries(r.report, 'no-series')).toEqual([
-      { kind: 'no-series', cls: 'lan', use: 'classes.lan.capacity.b2a', cellIds: ['l'] },
+      { kind: 'no-series', cls: 'lan', use: 'classes.lan.capacity.b2a', refId: 'down_speed', cellIds: ['l'] },
     ]);
     expect(entries(r.report, 'capacity-fallback')).toEqual([
-      { kind: 'capacity-fallback', cls: 'lan', reason: 'no series', cellIds: ['l'] },
+      { kind: 'capacity-fallback', cls: 'lan', reason: 'no series', refId: 'down_speed', cellIds: ['l'] },
     ]);
     expect(patch(r, 'l').link?.a2b).toMatchObject({ capacity: 2e9, capacitySource: 'series' });
     expect(patch(r, 'l').link?.b2a).toMatchObject({ capacity: 1e9, capacitySource: 'attr' });
@@ -730,7 +731,42 @@ describe('bindV4: the engine', () => {
       [frame('rate', { job: 'a', i: '1' }), frame('rate', { job: 'a', i: '2' })]
     );
     expect(entries(r.report, 'many-series')).toEqual([
-      { kind: 'many-series', cls: 'host', use: 'classes.host.rows[0]', cells: [{ id: 'a', count: 2 }] },
+      {
+        kind: 'many-series',
+        cls: 'host',
+        use: 'classes.host.rows[0]',
+        refId: 'rate',
+        cells: [{ id: 'a', count: 2 }],
+      },
+    ]);
+  });
+
+  it('does not emit template-unresolved when the status query returned no data, failed, or is loading', () => {
+    const cfg = hostConfig({
+      host: {
+        ...HOST,
+        url: '/d/device?val=${value}&lbl=${labels.job}',
+      },
+    });
+    const cells: Cell[] = [['a', { bind: 'host', key: 'a' }]];
+    // no data for status
+    const noData = run(cfg, cells, [frame('up', { job: 'other' })]);
+    expect(entries(noData.report, 'template-unresolved')).toEqual([]);
+    expect(patch(noData, 'a').urls).toEqual([]);
+    // failed status query
+    const failed = run(cfg, cells, [], {
+      refs: ['up'],
+      state: LoadingState.Error,
+      errors: [{ refId: 'up', message: 'boom' }],
+    });
+    expect(entries(failed.report, 'template-unresolved')).toEqual([]);
+    // loading status query
+    const loading = run(cfg, cells, [], { refs: ['up'], state: LoadingState.Loading });
+    expect(entries(loading.report, 'template-unresolved')).toEqual([]);
+    // multiple status series still emits template-unresolved
+    const many = run(cfg, cells, [frame('up', { job: 'a', i: '1' }), frame('up', { job: 'a', i: '2' })]);
+    expect(entries(many.report, 'template-unresolved')).toEqual([
+      { kind: 'template-unresolved', cls: 'host', path: 'classes.host.url', cellIds: ['a'] },
     ]);
   });
 

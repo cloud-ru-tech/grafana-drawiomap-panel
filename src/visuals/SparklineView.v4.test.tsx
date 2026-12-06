@@ -129,7 +129,7 @@ describe('SparklineView: N lines in one chart', () => {
         stale
       />
     );
-    expect(screen.getByText('Stale data')).toBeTruthy();
+    expect(screen.getByText('Old data')).toBeTruthy();
   });
 });
 
@@ -227,17 +227,17 @@ describe('Card: a history row with N lines', () => {
     expect(calls()[0].config).toMatchObject({ unit: 'percent', decimals: 1 });
   });
 
-  it('shows "Stale data" for a stale row, and turns stale at the deadline with no new data', () => {
+  it('shows "Old data" for a stale row, and turns stale at the deadline with no new data', () => {
     const { unmount } = render(<Card model={cardOf(row({ stale: true }))} pinned={false} width={800} height={600} />);
-    expect(screen.getByText('Stale data')).toBeTruthy();
+    expect(screen.getByText('Old data')).toBeTruthy();
     unmount();
     vi.useFakeTimers();
     try {
       vi.setSystemTime(4000);
       const later = render(<Card model={cardOf(row({ staleAfter: 5000 }))} pinned={false} width={800} height={600} />);
-      expect(screen.queryByText('Stale data')).toBeNull();
+      expect(screen.queryByText('Old data')).toBeNull();
       act(() => vi.advanceTimersByTime(1001));
-      expect(screen.getByText('Stale data')).toBeTruthy();
+      expect(screen.getByText('Old data')).toBeTruthy();
       later.unmount();
     } finally {
       vi.useRealTimers();

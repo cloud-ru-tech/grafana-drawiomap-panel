@@ -285,7 +285,7 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
     expect(screen.getByRole('status').textContent).toBe('CPU: Loading data');
     b.unmount();
     const unknown = setup({ chart: { kind: 'value', query: 'mem', label: 'Memory' } }, cpuFrames(1));
-    render(
+    const viewUnknown = render(
       <ChartLayer
         root={unknown.root}
         cells={unknown.cells}
@@ -295,10 +295,22 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
         ctx={unknown.ctx}
       />
     );
+    expect(screen.getByRole('status').textContent).toBe('Memory: No data');
+    viewUnknown.unmount();
+    render(
+      <ChartLayer
+        root={unknown.root}
+        cells={unknown.cells}
+        viewport={unknown.host}
+        charts={unknown.charts}
+        bound={unknown.bound}
+        ctx={{ ...unknown.ctx, editing: true }}
+      />
+    );
     expect(screen.getByRole('status').textContent).toBe('Memory: Unknown query');
   });
 
-  it('shows "Stale data" for a chart whose series are stale', () => {
+  it('shows "Old data" for a chart whose series are stale', () => {
     // the last sample is at 0 s, the absolute range ends at 120 s: older than 10 s
     const s = setup({ freshness: '10s', chart: { kind: 'value', query: 'cpu' } }, [
       frame('cpu', { job: 'ap-1' }, [1], { min: 0, max: 10 }, [0]),
@@ -306,7 +318,7 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
     render(
       <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
     );
-    expect(screen.getByText('Stale data')).toBeTruthy();
+    expect(screen.getByText('Old data')).toBeTruthy();
   });
 
   it('keeps the plot of a stale history chart inside its box, with one hint', () => {
@@ -317,7 +329,7 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
     render(
       <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
     );
-    const hints = screen.getAllByText('Stale data');
+    const hints = screen.getAllByText('Old data');
     expect(hints).toHaveLength(1);
     const box = hints[0].parentElement as HTMLElement;
     const plotH = (sparkline.mock.calls.at(-1)![0] as any).height;
@@ -345,7 +357,7 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
     render(
       <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
     );
-    const hints = screen.getAllByText('Stale data');
+    const hints = screen.getAllByText('Old data');
     expect(hints).toHaveLength(1);
     const barH = barBox.mock.calls.at(-1)![0].height;
     expect(barH + LINE_HEIGHT + parseFloat(hints[0].style.height)).toBeLessThanOrEqual(70);
@@ -359,7 +371,7 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
     render(
       <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
     );
-    const hints = screen.getAllByText('Stale data');
+    const hints = screen.getAllByText('Old data');
     expect(hints).toHaveLength(1);
     const svg = screen.getByTestId('dmap-mirror-spark');
     expect(

@@ -38,8 +38,8 @@ const VARIABLE_PLACEHOLDER = /^[A-Za-z_]\w*:.+$/;
 const BARE_VARIABLE = /\$\{[^}]*\}|\$(\w+)|\[\[(\w+?)\]\]/g;
 
 export const BAD_PLACEHOLDER_MESSAGE =
-  'write ${attr} for a cell attribute, $var or ${var:format} for a dashboard variable';
-export const METADATA_VARIABLE_MESSAGE = 'a metadata text reads no dashboard variable';
+  'Write ${attr} for a cell attribute, or $var / ${var:format} for a dashboard variable.';
+export const METADATA_VARIABLE_MESSAGE = 'A metadata text cannot read a dashboard variable.';
 export const GRAFANA_VARIABLE_HINT = 'write $__name for a Grafana variable';
 
 /** One `${…}` of a text: a cell attribute, an edge end attribute, a status label, the value, a variable or bad. */

@@ -29,7 +29,7 @@ export const panelWarning = (text: string, key = text): WarningItem => ({
 
 /** The key of a failed query group: its datasource and its cause (not the count of its queries). */
 export const failureKey = (failure: QueryFailure): string =>
-  JSON.stringify(['failure', failure.datasource, failure.cause]);
+  JSON.stringify(['failure', failure.datasourceKind, failure.datasource, failure.causeKind, failure.status ?? null]);
 
 /** The cells that bind a query of `refIds` (any use: status, text, rows, charts, link halves, capacity). */
 export function cellsOfRefIds(uses: ReadonlyMap<string, readonly Use[]>, refIds: ReadonlySet<string>): string[] {

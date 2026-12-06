@@ -116,7 +116,7 @@ it('shows a history row that has no chart as its text, and keeps a failure local
 it('keeps the whole chart box for the plot of a stale history row, with one hint in the row head', () => {
   sparkline.mockClear();
   renderCard(cardOf(historyRow({ stale: true, lines: [line([1, 2, 3])] })));
-  const hint = screen.getByText('Stale data');
+  const hint = screen.getByText('Old data');
   // the hint is in the head of the row, in the secondary colour, and not in the chart box (it would take room from the plot)
   expect(screen.getByTestId('dmap-card-value').contains(hint)).toBe(true);
   expect(screen.getByTestId('dmap-card-spark').contains(hint)).toBe(false);
@@ -126,11 +126,11 @@ it('keeps the whole chart box for the plot of a stale history row, with one hint
 });
 it('shows a stale value row with the stale hint, and a fresh one without it', () => {
   const { unmount } = renderCard(cardOf(valueRow({ text: '42%', stale: true })));
-  expect(screen.getByText('Stale data')).toBeTruthy();
+  expect(screen.getByText('Old data')).toBeTruthy();
   expect(screen.getByText('42%')).toBeTruthy();
   unmount();
   renderCard(cardOf(valueRow({ text: '42%' })));
-  expect(screen.queryByText('Stale data')).toBeNull();
+  expect(screen.queryByText('Old data')).toBeNull();
 });
 it('expires a displayed value row at its deadline without data updates and cancels its clock when the card closes', () => {
   vi.useFakeTimers();
@@ -140,9 +140,9 @@ it('expires a displayed value row at its deadline without data updates and cance
     const { unmount } = render(
       <Card model={model} pinned={false} x={20} y={20} width={800} height={600} onClose={() => {}} />
     );
-    expect(screen.queryByText('Stale data')).toBeNull();
+    expect(screen.queryByText('Old data')).toBeNull();
     act(() => vi.advanceTimersByTime(1001));
-    expect(screen.getByText('Stale data')).toBeTruthy();
+    expect(screen.getByText('Old data')).toBeTruthy();
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   } finally {
@@ -306,7 +306,7 @@ describe('row links', () => {
       )
     );
     expect(screen.getAllByTestId('dmap-card-row').map((r) => r.getAttribute('aria-label'))).toEqual([
-      'Open Temperature: 42 °C, Stale data',
+      'Open Temperature: 42 °C, Old data',
       // many lines: no value
       'Open Load, +3 more',
       'Open node-a',

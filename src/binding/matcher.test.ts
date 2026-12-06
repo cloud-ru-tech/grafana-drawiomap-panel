@@ -93,7 +93,7 @@ describe('parseMatchBlock', () => {
     (match) => {
       expect(parseMatchBlock(match, path)).toEqual({
         ok: false,
-        errors: [{ path, message: 'match must read a cell attribute' }],
+        errors: [{ path, message: 'Add at least one cell attribute to match.' }],
       });
     }
   );

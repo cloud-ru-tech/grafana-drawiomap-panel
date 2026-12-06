@@ -2,7 +2,7 @@ import { formattedValueToString, type GrafanaTheme2 } from '@grafana/data';
 import { fieldDisplay } from '../query/frames';
 import { reduceValues } from '../query/reduce';
 import type { QuerySnapshot, Series } from '../query/snapshot';
-import type { StatusV4Fields } from '../types';
+import type { StatusProblemKind, StatusV4Fields } from '../types';
 import { severityOf } from './severity';
 import { STATUS_SEVERITY, type StatusView } from './status';
 
@@ -21,7 +21,7 @@ export interface StatusV4 extends StatusV4Fields {
 }
 
 export interface StatusOptions {
-  /** the refId of the status use; the band and the legend group by it */
+  /** the refId of the status use; the problem list and the legend group by it */
   refId: string;
   /** `down`: zero series of a ready query is a proven outage */
   missing: 'nodata' | 'down';
@@ -38,7 +38,17 @@ function valueStatus(series: Series, { refId, theme, timeZone }: StatusOptions):
   }
   const display = fieldDisplay(series.field, theme, timeZone)(value);
   const severity = severityOf({ text: display.text, color: display.color ?? '' }, theme);
-  return { state: severity, severity, color: display.color, text: formattedValueToString(display), refId, value };
+  const statusKind: StatusProblemKind | undefined =
+    severity === 'down' || severity === 'critical' || severity === 'warning' ? severity : undefined;
+  return {
+    state: severity,
+    severity,
+    color: display.color,
+    text: formattedValueToString(display),
+    refId,
+    value,
+    ...(statusKind ? { statusKind } : {}),
+  };
 }
 
 /**
@@ -49,30 +59,37 @@ function valueStatus(series: Series, { refId, theme, timeZone }: StatusOptions):
  * The caller handles a refId that no target has ("Unknown query", `unknown-ref`) before this: the snapshot of such a
  * refId is `empty`, and `missing: down` must not apply to it.
  */
-/** The reason of a status whose query failed: the status band names the datasource in place of it. */
+/** The reason of a status whose query failed. */
 export const QUERY_FAILED = 'Query failed';
-/** The reason of a status whose query has no result yet (the first load): the status band does not show it alone. */
+/** The reason of a status whose query has no result yet (the first load): never shown in the problem icon. */
 export const LOADING_DATA = 'Loading data';
 
 export function statusOfUse(snapshot: QuerySnapshot, series: Series[], opts: StatusOptions): StatusV4 {
-  const noValue = (reason: string, state: 'missing' | 'down' = 'missing'): StatusV4 => ({
+  const noValue = (
+    reason: string,
+    statusKind: StatusProblemKind,
+    state: 'missing' | 'down' = 'missing',
+    partial?: { empty: number; total: number }
+  ): StatusV4 => ({
     state,
     severity: state,
     text: NO_DATA_TEXT,
     refId: opts.refId,
     reason,
+    statusKind,
+    ...(partial ? { partial } : {}),
   });
   switch (snapshot.state) {
     case 'error':
-      return noValue(QUERY_FAILED);
+      return noValue(QUERY_FAILED, 'query-failed');
     case 'unsupported':
-      return noValue('Unsupported data');
+      return noValue('Unsupported data', 'unsupported-data');
     case 'idle':
     case 'loading':
-      return noValue(LOADING_DATA);
+      return noValue(LOADING_DATA, 'loading');
   }
   if (!series.length) {
-    return noValue('No data', opts.missing === 'down' ? 'down' : 'missing');
+    return opts.missing === 'down' ? noValue('No data', 'no-data-down', 'down') : noValue('No data', 'no-data-nodata');
   }
   let worst: StatusV4 | undefined;
   let empty = 0;
@@ -80,13 +97,16 @@ export function statusOfUse(snapshot: QuerySnapshot, series: Series[], opts: Sta
     let status = valueStatus(item, opts);
     if (!status) {
       empty++;
-      status = noValue('No value');
+      status = noValue('No value', 'no-value');
     }
     if (!worst || STATUS_SEVERITY[status.state] < STATUS_SEVERITY[worst.state]) {
       worst = status;
     }
   }
   return worst!.state === 'missing' && empty < series.length
-    ? noValue(`${empty} of ${series.length} series have no value`)
+    ? noValue(`${empty} of ${series.length} series have no value`, 'partial-no-value', 'missing', {
+        empty,
+        total: series.length,
+      })
     : worst!;
 }

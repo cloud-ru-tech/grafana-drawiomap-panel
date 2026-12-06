@@ -5,7 +5,7 @@ import type { LegendCorner } from '../types';
 
 describe('legendCorners', () => {
   it('places the four corners of a wide panel', () => {
-    expect(legendCorners(0, 0, 800)).toEqual({
+    expect(legendCorners(0, 800)).toEqual({
       'top-left': { left: 4, top: 4 },
       // below the area of the Grafana panel menu button
       'top-right': { right: 4, top: 32 },
@@ -14,21 +14,20 @@ describe('legendCorners', () => {
     });
   });
 
-  it('puts the top-left legend below the band and the row of the reset button and the badge', () => {
-    expect(legendCorners(40, 20, 800)['top-left']).toEqual({ left: 4, top: 40 + 4 + 20 + 4 });
-    expect(legendCorners(40, 0, 800)['top-left']).toEqual({ left: 4, top: 44 });
+  it('puts the top-left legend below the row of the reset button and the problem icon', () => {
+    expect(legendCorners(32, 800)['top-left']).toEqual({ left: 4, top: 4 + 32 + 4 });
+    expect(legendCorners(0, 800)['top-left']).toEqual({ left: 4, top: 4 });
   });
 
-  it('a wide panel keeps the top-right legend below the menu area or the band, not below the row', () => {
-    expect(legendCorners(0, 32, 800)['top-right']).toEqual({ right: 4, top: 32 });
-    expect(legendCorners(60, 32, 800)['top-right']).toEqual({ right: 4, top: 64 });
+  it('a wide panel keeps the top-right legend below the menu area, not below the row', () => {
+    expect(legendCorners(32, 800)['top-right']).toEqual({ right: 4, top: 32 });
   });
 
   it('a narrow panel puts the top-right legend below the row, when the row shows', () => {
     const narrow = SHEET_BELOW - 1;
-    expect(legendCorners(10, 32, narrow)['top-right']).toEqual({ right: 4, top: 10 + 4 + 32 + 4 });
-    expect(legendCorners(10, 0, narrow)['top-right']).toEqual({ right: 4, top: 32 });
-    expect(legendCorners(10, 32, SHEET_BELOW)['top-right']).toEqual({ right: 4, top: 32 });
+    expect(legendCorners(32, narrow)['top-right']).toEqual({ right: 4, top: 4 + 32 + 4 });
+    expect(legendCorners(0, narrow)['top-right']).toEqual({ right: 4, top: 32 });
+    expect(legendCorners(32, SHEET_BELOW)['top-right']).toEqual({ right: 4, top: 32 });
   });
 });
 

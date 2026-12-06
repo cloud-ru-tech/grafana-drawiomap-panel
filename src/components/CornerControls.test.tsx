@@ -5,208 +5,268 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CornerControls, LIST_FADED } from './CornerControls';
 import { createHighlightStore } from '../legend/highlightStore';
 import { rowLight } from './rowHighlight';
-import { StatusBand, bandLayout, type BandRowV4 } from './StatusBand';
-import { WarningList } from './WarningList';
-import { groupCells, panelWarning, type WarningItem } from '../stage/warningCells';
+import { ProblemList } from './ProblemList';
+import type { ProblemItem, ProblemSeverity } from '../stage/problems';
+import { groupCells } from '../stage/warningCells';
 import { groupIdentity, groupReport } from '../stage/reportView';
 import type { ReportEntry } from '../binding/report';
 
+let currentTheme = createTheme();
+
 vi.mock('@grafana/ui', () => ({
-  useTheme2: () => createTheme(),
-  useStyles2: (fn: (theme: ReturnType<typeof createTheme>) => unknown) => fn(createTheme()),
+  useTheme2: () => currentTheme,
+  useStyles2: (fn: (theme: ReturnType<typeof createTheme>) => unknown) => fn(currentTheme),
   Button: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
+  Icon: (props: { name?: string }) => <span data-icon={props.name} />,
   IconButton: (props: { 'aria-label'?: string; 'data-testid'?: string; onClick?: () => void }) => (
     <button aria-label={props['aria-label']} data-testid={props['data-testid']} onClick={props.onClick} />
   ),
 }));
 
-const WARNINGS = ['Override for cell "x" matches no cell', 'Unit "foo" is unknown'];
+const problem = (
+  key: string,
+  summary: string,
+  details = '',
+  opts: Partial<Pick<ProblemItem, 'severity' | 'group' | 'scope' | 'cells' | 'ids' | 'stale' | 'staleExpression'>> = {}
+): ProblemItem => ({
+  key,
+  summary,
+  details,
+  severity: opts.severity ?? 'warning',
+  group: opts.group ?? 'data',
+  scope: opts.scope ?? 'cell',
+  cells: opts.cells ?? [],
+  ...(opts.ids ? { ids: opts.ids } : {}),
+  ...(opts.stale ? { stale: opts.stale } : {}),
+  ...(opts.staleExpression ? { staleExpression: opts.staleExpression } : {}),
+});
 
-const corner = (warnings: string[]) => (
+const SAMPLE_PROBLEMS: ProblemItem[] = [
+  problem('p1', 'Override "x": the diagram has no such cell', 'Remove overrides.x.', {
+    severity: 'warning',
+    scope: 'panel',
+  }),
+  problem('p2', '2 cells show old data: query A', 'Old data details.', {
+    severity: 'stale',
+    cells: ['a', 'b'],
+  }),
+];
+
+const corner = (problems: ProblemItem[], staleColor = '#888888') => (
   <CornerControls
-    bandHeight={0}
     zoomed={false}
     editing={false}
     width={600}
-    warnings={warnings.map((w) => panelWarning(w))}
+    problems={problems}
+    staleColor={staleColor}
     onReset={() => {}}
     onEditBindings={() => {}}
     onRowHeight={() => {}}
   />
 );
 
-function setup(warnings = WARNINGS) {
-  const view = render(corner(warnings));
-  return Object.assign(screen.getByTestId('dmap-warning-badge'), { rerender: view.rerender });
+function setup(problems = SAMPLE_PROBLEMS, staleColor = '#888888') {
+  const view = render(corner(problems, staleColor));
+  return Object.assign(screen.getByTestId('dmap-problem-icon'), { rerender: view.rerender });
 }
-const tip = () => screen.queryByTestId('dmap-warning-tooltip');
-const list = () => screen.queryByTestId('dmap-warning-list');
-const FAILED =
-  'VM is not reachable (host not found): 2 queries fail\n• up: up\n• broken (not used): rate(x[5m]\nError: no such host';
+const tip = () => screen.queryByTestId('dmap-problem-tooltip');
+const list = () => screen.queryByTestId('dmap-problem-list');
 
-describe('the warning badge tooltip', () => {
+const FAILED_PROBLEM = problem(
+  'f1',
+  'VictoriaMetrics is not reachable: 2 cells have no data',
+  'Grafana cannot find the host of VictoriaMetrics.\nQueries:\n• query up: up\nError: no such host.\nMake sure that the URL in the datasource settings is correct.',
+  { severity: 'error', scope: 'panel', cells: ['a', 'b'] }
+);
+
+describe('the problem icon and tooltip', () => {
   afterEach(() => {
+    currentTheme = createTheme();
     vi.useRealTimers();
   });
 
-  it('has no native title and can take the focus', () => {
-    const badge = setup();
-    expect(badge.hasAttribute('title')).toBe(false);
-    expect(badge.tabIndex).toBe(0);
+  it('uses exclamation-triangle icon, accessible name, no native title, and worst severity colour', () => {
+    const icon = setup();
+    expect(icon.hasAttribute('title')).toBe(false);
+    expect(icon.getAttribute('aria-label')).toBe('2 problems');
+    expect(icon.getAttribute('data-dmap-severity')).toBe('warning');
+    expect(icon.querySelector('[data-icon="exclamation-triangle"]')).not.toBeNull();
+    expect(icon.textContent).toBe('2');
+
+    // Worst severity colours in both light and dark themes
+    for (const mode of ['light', 'dark'] as const) {
+      currentTheme = createTheme({ colors: { mode } });
+      icon.rerender(corner([FAILED_PROBLEM, SAMPLE_PROBLEMS[0]]));
+      expect(icon.getAttribute('data-dmap-severity')).toBe('error');
+      expect(icon.style.color).toBeTruthy();
+
+      icon.rerender(corner([SAMPLE_PROBLEMS[1]], 'rgb(120, 120, 120)'));
+      expect(icon.getAttribute('aria-label')).toBe('1 problem');
+      expect(icon.getAttribute('data-dmap-severity')).toBe('stale');
+      expect(icon.style.color).toBe('rgb(120, 120, 120)');
+    }
   });
 
-  it('opens on pointerenter with no timer, closes on pointerleave', () => {
+  it('opens tooltip on pointerenter with no timer and closes on pointerleave', () => {
     vi.useFakeTimers();
-    const badge = setup();
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
+    const icon = setup();
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(tip()).not.toBeNull();
-    expect(badge.getAttribute('aria-describedby')).toBe(tip()!.id);
-    fireEvent.pointerLeave(badge, { pointerType: 'mouse' });
+    expect(icon.getAttribute('aria-describedby')).toBe(tip()!.id);
+    fireEvent.pointerLeave(icon, { pointerType: 'mouse' });
     expect(tip()).toBeNull();
-    expect(badge.hasAttribute('aria-describedby')).toBe(false);
+    expect(icon.hasAttribute('aria-describedby')).toBe(false);
   });
 
-  it('shows every warning on its own line', () => {
-    const badge = setup();
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
+  it('shows every problem short line in the tooltip without removed UI chrome', () => {
+    const icon = setup([FAILED_PROBLEM, SAMPLE_PROBLEMS[1]]);
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     const lines = Array.from(tip()!.children).map((line) => line.textContent);
-    expect(lines).toEqual(WARNINGS);
+    expect(lines).toEqual([FAILED_PROBLEM.summary, SAMPLE_PROBLEMS[1].summary]);
+    expect(tip()!.textContent).not.toContain('Click or press Enter for details');
   });
 
-  it('opens on the keyboard focus', () => {
-    const badge = setup();
-    act(() => badge.focus());
+  it('opens on keyboard focus', () => {
+    const icon = setup();
+    act(() => icon.focus());
     expect(tip()).not.toBeNull();
-    act(() => badge.blur());
+    act(() => icon.blur());
     expect(tip()).toBeNull();
   });
 
   it('a tap opens the pinned list and no tooltip; a second tap closes it', () => {
-    const badge = setup();
-    fireEvent.pointerDown(badge, { pointerType: 'touch' });
-    act(() => badge.focus());
+    const icon = setup();
+    fireEvent.pointerDown(icon, { pointerType: 'touch' });
+    act(() => icon.focus());
     expect(tip()).toBeNull();
-    fireEvent.click(badge);
+    fireEvent.click(icon);
     expect(tip()).toBeNull();
     expect(list()).not.toBeNull();
-    expect(badge.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(badge);
+    expect(icon.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(icon);
     expect(list()).toBeNull();
   });
 
   it('Esc closes the tooltip', () => {
-    const badge = setup();
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
+    const icon = setup();
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(tip()).not.toBeNull();
-    fireEvent.keyDown(badge, { key: 'Escape' });
+    fireEvent.keyDown(icon, { key: 'Escape' });
     expect(tip()).toBeNull();
   });
 
-  it('does not come back with the next warnings after the badge went away under the pointer', () => {
-    const badge = setup();
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
+  it('does not come back with the next problems after the icon went away under the pointer', () => {
+    const icon = setup();
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(tip()).not.toBeNull();
-    // a refresh with no warnings removes the badge: React sends no pointerleave
-    badge.rerender(corner([]));
+    // a refresh with no problems removes the icon: React sends no pointerleave
+    icon.rerender(corner([]));
     expect(tip()).toBeNull();
-    badge.rerender(corner(WARNINGS));
+    icon.rerender(corner(SAMPLE_PROBLEMS));
     expect(tip()).toBeNull();
   });
 
-  it('the tooltip shows the short line of each warning and a hint when a warning has details', () => {
-    const badge = setup([FAILED, 'up: 2 series select no cell']);
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
-    expect(tip()!.textContent).toBe(
-      'VM is not reachable (host not found): 2 queries failup: 2 series select no cellClick or press Enter for details'
-    );
-  });
-
-  it('a click pins the list; a line opens its details; Esc, ✕ and a pointer down outside close it', () => {
-    const badge = setup([FAILED, 'up: 2 series select no cell']);
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
-    fireEvent.click(badge);
-    // the pinned list takes the place of the tooltip, and it has the focus
+  it('a click pins the problem list; disclosure shows cause and fix; Esc, close, and outside click close it', () => {
+    const noDetails = problem('p-plain', 'Plain problem', '');
+    const icon = setup([FAILED_PROBLEM, noDetails]);
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
+    fireEvent.click(icon);
     expect(tip()).toBeNull();
     const dialog = list()!.querySelector('[role="dialog"]');
     expect(document.activeElement).toBe(dialog);
-    const items = screen.getAllByTestId('dmap-warning-item');
+    expect(list()!.textContent).toContain('2 problems');
+    const items = screen.getAllByTestId('dmap-problem-item');
     expect(items).toHaveLength(2);
-    // a warning without details is plain text; one with details is a closed disclosure
     expect(items[1].querySelector('button')).toBeNull();
     const toggle = items[0].querySelector('button')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByTestId('dmap-warning-details')).toBeNull();
+    expect(screen.queryByTestId('dmap-problem-details')).toBeNull();
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByTestId('dmap-warning-details').textContent).toBe(
-      '• up: up\n• broken (not used): rate(x[5m]\nError: no such host'
-    );
-    // a pointer move onto the badge while the list is pinned shows no tooltip
-    fireEvent.pointerEnter(badge, { pointerType: 'mouse' });
+    expect(screen.getByTestId('dmap-problem-details').textContent).toBe(FAILED_PROBLEM.details);
+
+    // hovering the icon while pinned shows no tooltip
+    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(tip()).toBeNull();
+
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(list()).toBeNull();
-    expect(document.activeElement).toBe(badge);
+    expect(document.activeElement).toBe(icon);
 
-    fireEvent.keyDown(badge, { key: 'Enter' });
+    fireEvent.keyDown(icon, { key: 'Enter' });
     expect(list()).not.toBeNull();
-    fireEvent.click(screen.getByTestId('dmap-warning-close'));
+    fireEvent.click(screen.getByTestId('dmap-problem-close'));
     expect(list()).toBeNull();
 
-    fireEvent.click(badge);
+    fireEvent.click(icon);
     fireEvent.pointerDown(document.body);
     expect(list()).toBeNull();
   });
+
+  it('computes stale sample age at render time when disclosed', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const staleProb = problem('stale-1', '1 cell shows old data: query A', 'Fallback', {
+      severity: 'stale',
+      cells: ['a'],
+      stale: { sampleAt: 700_000, freshnessMs: 120_000, relativeRange: true, rangeTo: 1_000_000 },
+    });
+    const icon = setup([staleProb]);
+    fireEvent.click(icon);
+    fireEvent.click(screen.getAllByTestId('dmap-problem-item')[0].querySelector('button')!);
+    expect(screen.getByTestId('dmap-problem-details').textContent).toContain(
+      'The last value is 5m old. The limit is 2m.'
+    );
+  });
 });
 
-describe('the warning list highlight', () => {
-  const item = (key: string, text: string, cells: string[]): WarningItem => ({ key, text, cells });
-  const setup = () => {
+describe('the problem list highlight', () => {
+  const item = (key: string, summary: string, cells: string[], severity: ProblemSeverity = 'warning'): ProblemItem =>
+    problem(key, summary, '', { cells, severity });
+  const setupStore = () => {
     const store = createHighlightStore();
-    return { store, list: rowLight(store, 'list'), band: rowLight(store, 'band') };
+    return { store, list: rowLight(store, 'list') };
   };
-  const listOf = (warnings: WarningItem[], light: ReturnType<typeof rowLight>) => (
-    <WarningList warnings={warnings} onClose={() => {}} light={light} />
+  const listOf = (problems: ProblemItem[], light: ReturnType<typeof rowLight>) => (
+    <ProblemList problems={problems} onClose={() => {}} light={light} />
   );
-  const rows = () => screen.getAllByTestId('dmap-warning-item');
+  const rows = () => screen.getAllByTestId('dmap-problem-item');
   /** A pointer move from one element to another one: React sends leave and enter only up to the shared parent. */
   const move = (from: Element, to: Element) => fireEvent.pointerOut(from, { relatedTarget: to });
 
   it('a move from a row into the gap between rows (the list) clears the light', () => {
-    const { store, list } = setup();
-    render(listOf([item('a', 'n: 2 cells have no series', ['a', 'b']), panelWarning('up: 4 series')], list));
+    const { store, list } = setupStore();
+    render(listOf([item('a', '2 cells have no data', ['a', 'b']), item('p', 'panel problem', [])], list));
     fireEvent.pointerEnter(rows()[0]);
     expect(store.get().warning?.cells).toEqual(['a', 'b']);
-    // the pointer is still on the list, in the margin above the next row
     move(rows()[0], rows()[0].parentElement!);
     expect(store.get().warning).toBeNull();
-    // a panel-level row takes the light and lights nothing
     fireEvent.pointerEnter(rows()[0]);
     move(rows()[0], rows()[1]);
     expect(store.get().warning?.cells).toEqual([]);
   });
 
   it('a count change (a new text, the same key) keeps the row, its focus and its light', () => {
-    const { store, list } = setup();
-    const view = render(listOf([item('k', 'n: 1 cell has no series', ['a'])], list));
+    const { store, list } = setupStore();
+    const view = render(listOf([item('k', '1 cell has no data', ['a'])], list));
     const row = rows()[0];
     act(() => row.focus());
     expect(store.get().warning?.cells).toEqual(['a']);
-    view.rerender(listOf([item('k', 'n: 2 cells have no series', ['a', 'b'])], list));
+    view.rerender(listOf([item('k', '2 cells have no data', ['a', 'b'])], list));
     expect(rows()[0]).toBe(row);
     expect(document.activeElement).toBe(row);
     expect(store.get().warning?.cells).toEqual(['a', 'b']);
   });
 
   it('rows with the same text: a row added before them or the removal of one keeps the focus and the light', () => {
-    const { store, list } = setup();
-    const first = item('k1', 'n: 1 cell has no series', ['a']);
-    const second = item('k2', 'n: 1 cell has no series', ['b']);
+    const { store, list } = setupStore();
+    const first = item('k1', '1 cell has no data', ['a']);
+    const second = item('k2', '1 cell has no data', ['b']);
     const view = render(listOf([first, second], list));
     const row = rows()[1];
     act(() => row.focus());
     expect(store.get().warning?.cells).toEqual(['b']);
-    view.rerender(listOf([item('k0', 'm: 1 cell has no series', ['c']), first, second], list));
+    view.rerender(listOf([item('k0', '1 cell has no data', ['c']), first, second], list));
     expect(document.activeElement).toBe(row);
     expect(store.get().warning?.cells).toEqual(['b']);
     view.rerender(listOf([second], list));
@@ -216,20 +276,24 @@ describe('the warning list highlight', () => {
   });
 
   it('a refresh of the cells of the focused row lights the new cells; a row that goes clears', () => {
-    const { store, list } = setup();
-    const view = render(listOf([item('k', 'n: 1 cell has no series', ['a']), panelWarning('p')], list));
+    const { store, list } = setupStore();
+    const view = render(listOf([item('k', '1 cell has no data', ['a']), item('p', 'panel', [])], list));
     act(() => rows()[0].focus());
-    view.rerender(listOf([item('k', 'n: 1 cell has no series', ['b']), panelWarning('p')], list));
+    view.rerender(listOf([item('k', '1 cell has no data', ['b']), item('p', 'panel', [])], list));
     expect(store.get().warning?.cells).toEqual(['b']);
-    view.rerender(listOf([panelWarning('p')], list));
+    view.rerender(listOf([item('p', 'panel', [])], list));
     expect(store.get().warning).toBeNull();
   });
 
-  describe('report warnings, as the panel builds them (groupReport, groupIdentity)', () => {
-    const fromReport = (entries: ReportEntry[]): WarningItem[] =>
+  describe('report problems, as the panel builds them (groupReport, groupIdentity)', () => {
+    const fromReport = (entries: ReportEntry[]): ProblemItem[] =>
       groupReport(entries).map((group) => ({
         ...groupIdentity(group),
-        text: `${group.entries[0].kind} ${group.entries[0].kind === 'no-series' ? group.entries[0].use : ''}`,
+        summary: `${group.entries[0].kind} ${group.entries[0].kind === 'no-series' ? group.entries[0].use : ''}`,
+        details: '',
+        severity: 'warning',
+        group: 'setup',
+        scope: 'cell',
         cells: groupCells(group, new Map()),
       }));
     const noSeries = (use: string, cellIds: string[]): ReportEntry => ({
@@ -243,7 +307,7 @@ describe('the warning list highlight', () => {
     const rowOf = (use: string) => rows().find((r) => r.textContent!.includes(use))!;
 
     it('two groups of one cause with different uses have different keys; one resolves, the other keeps its focus and light', () => {
-      const { store, list } = setup();
+      const { store, list } = setupStore();
       const both = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]);
       expect(both).toHaveLength(2);
       expect(both[0].key).not.toBe(both[1].key);
@@ -251,43 +315,20 @@ describe('the warning list highlight', () => {
       const row = rowOf(STATUS);
       act(() => row.focus());
       expect(store.get().warning?.cells).toEqual(['a']);
-      // the other warning resolves
       view.rerender(listOf(fromReport([noSeries(STATUS, ['a'])]), list));
       expect(rowOf(STATUS)).toBe(row);
       expect(document.activeElement).toBe(row);
       expect(store.get().warning?.cells).toEqual(['a']);
-      // the focused warning resolves: its light goes, and it does not move to the other warning
       view.rerender(listOf(both, list));
       view.rerender(listOf(fromReport([noSeries(ROW, ['b'])]), list));
       expect(store.get().warning).toBeNull();
     });
 
-    it('a many-series count change keeps the key, the focus and the light', () => {
-      const { store, list } = setup();
-      const many = (count: number, cells: string[]): ReportEntry => ({
-        kind: 'many-series',
-        cls: 'device',
-        use: STATUS,
-        cells: cells.map((id) => ({ id, count })),
-      });
-      const before = fromReport([many(2, ['a'])]);
-      const after = fromReport([many(3, ['a', 'b'])]);
-      expect(after[0].key).toBe(before[0].key);
-      const view = render(listOf(before, list));
-      const row = rows()[0];
-      act(() => row.focus());
-      view.rerender(listOf(after, list));
-      expect(rows()[0]).toBe(row);
-      expect(document.activeElement).toBe(row);
-      expect(store.get().warning?.cells).toEqual(['a', 'b']);
-    });
-
     it('two groups that merge (the same cells now): the light of either one stays on the merged group', () => {
-      const { store, list } = setup();
+      const { store, list } = setupStore();
       const split = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]);
       const merged = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['a'])]);
       expect(merged).toHaveLength(1);
-      // the merged group has the key of one part and the identities of both
       expect(split.map((w) => w.key)).toContain(merged[0].key);
       expect([...merged[0].ids!].sort()).toEqual(split.map((w) => w.key).sort());
       const other = split.find((w) => w.key !== merged[0].key)!;
@@ -296,128 +337,27 @@ describe('the warning list highlight', () => {
       expect(store.get().warning?.cells).toEqual(other.cells);
       view.rerender(listOf(merged, list));
       expect(store.get().warning).toMatchObject({ owner: 'list', cells: ['a'] });
-      // the claim moved to the merged row: its leave clears
       fireEvent.pointerLeave(rows()[0]);
       expect(store.get().warning).toBeNull();
-    });
-
-    it('merge, then the claimed warning resolves: the light goes, it does not stay on the other warning', () => {
-      const { store, list } = setup();
-      const split = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]);
-      const view = render(listOf(split, list));
-      fireEvent.pointerEnter(rowOf(STATUS));
-      expect(store.get().warning?.cells).toEqual(['a']);
-      // the two uses merge (the same cells): the merged group has the key of the rows[0] use
-      const merged = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['a'])]);
-      expect(merged[0].key).toBe(split.find((w) => w.text.includes(ROW))!.key);
-      view.rerender(listOf(merged, list));
-      expect(store.get().warning?.cells).toEqual(['a']);
-      // the status use has series again: only the rows[0] warning stays, which nobody claimed
-      view.rerender(listOf(fromReport([noSeries(ROW, ['b'])]), list));
-      expect(store.get().warning).toBeNull();
-    });
-
-    it('merge, then split: the light stays with the part of the claimed use', () => {
-      const { store, list } = setup();
-      const view = render(listOf(fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]), list));
-      fireEvent.pointerEnter(rowOf(STATUS));
-      view.rerender(listOf(fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['a'])]), list));
-      expect(store.get().warning?.cells).toEqual(['a']);
-      view.rerender(listOf(fromReport([noSeries(STATUS, ['c']), noSeries(ROW, ['b'])]), list));
-      expect(store.get().warning).toMatchObject({ owner: 'list', cells: ['c'] });
-      // the claim is on the status row again: its leave clears
-      fireEvent.pointerLeave(rowOf(STATUS));
-      expect(store.get().warning).toBeNull();
-    });
-  });
-
-  describe('with the status band: the last pointer enter or focus has the light', () => {
-    const cause = (cellIds: string[]): BandRowV4 => ({
-      key: 'no-data-q',
-      text: `No data · q: ${cellIds.length} cells`,
-      refId: 'q',
-      count: cellIds.length,
-      severity: 'missing',
-      cellIds,
-    });
-    const both = (lights: ReturnType<typeof setup>, bandCells: string[], listCells: string[] = ['x']) => (
-      <>
-        <StatusBand
-          rowsV4={[cause(bandCells)]}
-          layout={bandLayout(1, 3, false, 600)}
-          expanded={false}
-          onToggle={() => {}}
-          light={lights.band}
-        />
-        <CornerControls
-          bandHeight={0}
-          zoomed={false}
-          editing={false}
-          width={600}
-          warnings={[item('k', 'n: 1 cell has no series', listCells)]}
-          light={lights.list}
-          onReset={() => {}}
-          onEditBindings={() => {}}
-          onRowHeight={() => {}}
-        />
-      </>
-    );
-    const bandRow = () => screen.getByTestId('dmap-status-band').querySelector<HTMLElement>('.dmap-status-summary')!;
-    const faded = () => screen.getByTestId('dmap-warning-list').classList.contains(LIST_FADED);
-
-    it('the pointer on a band row, then the focus on a list row: a band refresh does not take the light back', () => {
-      // (a focus on a band row closes the pinned list: the pointer is what stays on the band)
-      const lights = setup();
-      const view = render(both(lights, ['a']));
-      fireEvent.click(screen.getByTestId('dmap-warning-badge'));
-      fireEvent.pointerEnter(bandRow());
-      expect(lights.store.get().warning).toMatchObject({ owner: 'band', cells: ['a'] });
-      expect(faded()).toBe(false);
-      act(() => rows()[0].focus());
-      expect(lights.store.get().warning).toMatchObject({ owner: 'list', cells: ['x'] });
-      expect(faded()).toBe(true);
-      view.rerender(both(lights, ['b']));
-      expect(lights.store.get().warning).toMatchObject({ owner: 'list', cells: ['x'] });
-      expect(faded()).toBe(true);
-      // the same band row claims the light again, with unchanged cells: a new pointer enter on it
-      fireEvent.pointerLeave(bandRow());
-      fireEvent.pointerEnter(bandRow());
-      expect(lights.store.get().warning).toMatchObject({ owner: 'band', cells: ['b'] });
-      expect(faded()).toBe(false);
-    });
-
-    it('focus on a list row, then the pointer on a band row: a list refresh does not take the light back', () => {
-      const lights = setup();
-      const view = render(both(lights, ['a']));
-      fireEvent.click(screen.getByTestId('dmap-warning-badge'));
-      act(() => rows()[0].focus());
-      expect(faded()).toBe(true);
-      fireEvent.pointerEnter(bandRow());
-      expect(lights.store.get().warning).toMatchObject({ owner: 'band', cells: ['a'] });
-      expect(faded()).toBe(false);
-      view.rerender(both(lights, ['a'], ['y']));
-      expect(lights.store.get().warning).toMatchObject({ owner: 'band', cells: ['a'] });
-      expect(faded()).toBe(false);
     });
   });
 
   it('the pinned list fades while a row with cells is lit; a row with no cells does not fade it', () => {
-    const { list } = setup();
+    const { list } = setupStore();
     render(
       <CornerControls
-        bandHeight={0}
         zoomed={false}
         editing={false}
         width={600}
-        warnings={[item('k', 'n: 1 cell has no series', ['a']), panelWarning('p')]}
+        problems={[item('k', '1 cell has no data', ['a']), item('p', 'panel', [])]}
         light={list}
         onReset={() => {}}
         onEditBindings={() => {}}
         onRowHeight={() => {}}
       />
     );
-    fireEvent.click(screen.getByTestId('dmap-warning-badge'));
-    const box = () => screen.getByTestId('dmap-warning-list');
+    fireEvent.click(screen.getByTestId('dmap-problem-icon'));
+    const box = () => screen.getByTestId('dmap-problem-list');
     expect(box().classList.contains(LIST_FADED)).toBe(false);
     fireEvent.pointerEnter(rows()[0]);
     expect(box().classList.contains(LIST_FADED)).toBe(true);

@@ -270,7 +270,7 @@ const Row = memo(function Row({
   // stale state and the hidden lines
   const linkLabel = [
     row.title && row.text ? `${linkName}: ${row.text}` : linkName,
-    ...(stale ? ['Stale data'] : []),
+    ...(stale ? ['Old data'] : []),
     ...(row.more ? [`+${row.more} more`] : []),
   ].join(', ');
   const body = (
@@ -304,7 +304,7 @@ const Row = memo(function Row({
           {stale ? (
             <small role="status" style={{ color: theme.colors.text.secondary }}>
               {' '}
-              Stale data
+              Old data
             </small>
           ) : null}
         </span>

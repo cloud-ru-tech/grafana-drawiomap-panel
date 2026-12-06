@@ -777,4 +777,47 @@ describe('buildCardV4: the placeholder data of scenes before the first query res
       { kind: 'history', state: 'empty', text: 'No data' },
     ]);
   });
+
+  it('aligns status and setup card texts between view mode and panel edit', () => {
+    const validated = validateConfig({
+      version: 4,
+      classes: {
+        bad: { match: { host: 'host' }, status: 'up', rows: [{ kind: 'value', query: 'missing_q' }] },
+        abs: { status: 'up' },
+      },
+    });
+    const index = indexOf([
+      ['c-missing-attr', { bind: 'bad' }],
+      ['c-unknown-class', { bind: 'nope' }],
+      ['c-abs', { bind: 'abs' }],
+      ['c-partial', { bind: 'bad', host: 'p1' }],
+    ]);
+    const data: PanelData = {
+      ...panelData([frame('up', { host: 'p1', i: '1' }, [1]), frame('up', { host: 'p1', i: '2' }, [null])]),
+      request: {
+        ...panelData([]).request!,
+        targets: [{ refId: 'up' }],
+      },
+    };
+    const bound = bindV4({ index, validated, data, ctx: bindCtx });
+    const ctx = (editing: boolean) => ({ theme, replaceVariables: (s: string) => s, index, validated, data, editing });
+
+    // View mode hides setup internals as "No data"
+    expect(buildCardV4('c-missing-attr', bound, ctx(false)).rows[0].text).toBe('No data');
+    expect(buildCardV4('c-unknown-class', bound, ctx(false)).rows[0].text).toBe('No data');
+    expect(buildCardV4('c-abs', bound, ctx(false)).rows[0].text).toBe('No data');
+    expect(buildCardV4('c-partial', bound, ctx(false)).rows).toMatchObject([
+      { kind: 'status', text: 'Incomplete data' },
+      { kind: 'value', text: 'No data' },
+    ]);
+
+    // Panel edit shows setup details and partial counts
+    expect(buildCardV4('c-missing-attr', bound, ctx(true)).rows[0].text).toBe('No attribute "host"');
+    expect(buildCardV4('c-unknown-class', bound, ctx(true)).rows[0].text).toBe('Unknown class');
+    expect(buildCardV4('c-abs', bound, ctx(true)).rows[0].text).toBe('Class has no match');
+    expect(buildCardV4('c-partial', bound, ctx(true)).rows).toMatchObject([
+      { kind: 'status', text: 'Incomplete data (1 of 2 empty)' },
+      { kind: 'value', text: 'Unknown query' },
+    ]);
+  });
 });
