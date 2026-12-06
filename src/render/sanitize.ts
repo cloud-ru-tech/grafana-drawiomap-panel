@@ -32,7 +32,8 @@ function hasExternalUrl(cssText: string): boolean {
     return true;
   }
   // No closing parenthesis needed: CSS reads an unclosed url( up to the end of the text.
-  const re = /url\(\s*['"]?\s*(.?)/gi;
+  // CSS white space only: \s would also skip a no-break space, which CSS reads as part of the URL.
+  const re = /url\([ \t\n\r\f]*['"]?[ \t\n\r\f]*(.?)/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(cssText))) {
     if (m[1] !== '#') {
@@ -125,6 +126,10 @@ const CSS_URL_ATTRS = new Set([
 /** The URL after the clean-up of a URL parser: no leading C0 controls and spaces, no tab and no line break. */
 const cleanedUrl = (url: string) => url.replace(/^[\u0000- ]+/, '').replace(/[\t\n\r]/g, '');
 
+/** True for an attribute whose value is the URL of an image: `<image>` and `<feImage>` href, `<img>` src. */
+const isImageUrl = (tag: string, name: string) =>
+  ((name === 'href' || name === 'xlink:href') && IMAGE_TAGS.has(tag)) || (name === 'src' && tag === 'img');
+
 /**
  * True when the hook removes the attribute: a data-* name outside the allowlist, a style or presentation attribute
  * that references another resource, a resource href that is not local, or an image URL that is not embedded.
@@ -185,8 +190,16 @@ function svgPurifier(): DOMPurifyInstance {
   if (!purifier) {
     purifier = DOMPurify(window);
     purifier.addHook('uponSanitizeAttribute', (node, data) => {
-      if (dropsAttribute(node.localName.toLowerCase(), data.attrName, data.attrValue)) {
+      const tag = node.localName.toLowerCase();
+      if (dropsAttribute(tag, data.attrName, data.attrValue)) {
         data.keepAttr = false;
+      } else if (isImageUrl(tag, data.attrName) && !data.attrValue.startsWith('data:')) {
+        // DOMPurify accepts a data: URL only with the scheme in lower case. The kept URL is a data:image/ URL in some
+        // case or a #fragment; write the scheme of a data: URL in lower case so that DOMPurify keeps it.
+        const url = cleanedUrl(data.attrValue);
+        if (EMBEDDED_IMAGE_URL.test(url)) {
+          data.attrValue = `data:${url.slice('data:'.length)}`;
+        }
       }
     });
   }
@@ -254,7 +267,7 @@ export function sanitizeSvgUncached(text: string): SanitizeResult {
  * step and the serialisation. Raise it when any of them changes. A test pins it next to a digest of PURIFY_CONFIG, so a
  * change of the options shows up in review. The cache needs no version in its key: it lives in this module.
  */
-export const SANITIZER_VERSION = 's2-3';
+export const SANITIZER_VERSION = 's2-4';
 
 const MAX_ENTRIES = 8;
 /** 2 bytes per UTF-16 character of the stored output. One diagram with up to 8 million characters of output fits. */

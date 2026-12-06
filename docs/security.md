@@ -99,7 +99,7 @@ the sanitizer.
   draw a diagram.
 - **Remote image URLs.** View mode loads nothing from another host for a diagram. The `href` and `xlink:href` of an
   `<image>` or an `<feImage>` stay only when they are an embedded `data:image/...` URL (the scheme and the type in
-  any case) or a local `#fragment`. The sanitizer removes every other URL (`https:`, `http:`, `//host`, a relative
+  any case; the output has the scheme in lower case) or a local `#fragment`. The sanitizer removes every other URL (`https:`, `http:`, `//host`, a relative
   path). The element stays, with no image. The export of the editor embeds the image files of `drawio/` as `data:` URLs, so these images still show.
   The HTML of a label (inside a `foreignObject`) follows the same rule: the `src` of an `<img>` stays only when it is
   a `data:image/...` URL, and the sanitizer removes every `srcset` (on `<img>` and `<source>`) and every `background`

@@ -223,7 +223,7 @@ describe('sanitizeSvg cache: key inputs', () => {
 
   it('pins the sanitizer options to the version constant', () => {
     // When this fails, you changed PURIFY_CONFIG. Raise SANITIZER_VERSION and update the pin.
-    expect([SANITIZER_VERSION, fnv(JSON.stringify(PURIFY_CONFIG))]).toEqual(['s2-3', '20d55fe5']);
+    expect([SANITIZER_VERSION, fnv(JSON.stringify(PURIFY_CONFIG))]).toEqual(['s2-4', '20d55fe5']);
   });
 });
 

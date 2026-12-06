@@ -210,6 +210,17 @@ describe('sanitizeSvg: remote images', () => {
     expect(out).toContain('src="data:IMAGE/png;base64,BBBB"');
   });
 
+  it('keeps a data: image with a mixed-case scheme and writes the scheme in lower case', () => {
+    const out = clean(
+      wrap(
+        `<filter id="f"><feImage href="DaTa:image/gif;base64,R0lGOD"/></filter><image xlink:href=" DATA:image/png;base64,AAAA"/>${fo('<img src="Data:image/png;base64,BBBB"/>label')}`
+      )
+    );
+    expect(out).toContain('href="data:image/gif;base64,R0lGOD"');
+    expect(out).toContain('href="data:image/png;base64,AAAA"');
+    expect(out).toContain('src="data:image/png;base64,BBBB"');
+  });
+
   it('keeps a data: image and a local #fragment', () => {
     const out = clean(
       wrap(
@@ -234,6 +245,12 @@ describe('sanitizeSvg: external references in SVG attributes', () => {
     expect(out).toContain('stroke="red"');
     expect(out).toContain('filter="none"');
     expect(out).toContain('clip-path="url( \'#grad1\' )"');
+  });
+
+  it('reads only CSS white space before the #: a no-break space makes the URL not local', () => {
+    const out = clean(wrap('<rect filter="url(\u00A0#x)" fill="url( #grad1)" width="1" height="1"/>'));
+    expect(out).not.toContain('filter=');
+    expect(out).toContain('fill="url( #grad1)"');
   });
 
   it('removes an href that is not local on an element that is not a link', () => {
