@@ -14,19 +14,16 @@ import type { StatusState } from '../binding/status';
 import { fieldDisplay, type HistoryModel } from '../query/frames';
 import { noDataColor, schemeColor } from '../binding/color';
 import { combinedTop, yDomain, type LowerBound } from '../visuals/domain';
-import type { BindInput, BindResult } from '../binding/bind';
-import { effectiveClass } from '../binding/classes';
+import { boundUse, type BindResult, type BoundCell, type BoundUse } from '../binding/bind';
+import type { CardContext } from '../binding/context';
 import { diagramTitle } from '../binding/diagramTitle';
 import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
-import { freshnessMs, staleCheck } from '../binding/freshness';
 import { linkFeeds } from '../binding/linkFeeds';
 import { isAllowedUrl, opensApp } from '../binding/url';
 import { directionHistory, shownField } from '../binding/rowData';
 import { defaultReduce } from '../binding/units';
-import type { Use } from '../binding/uses';
 import { reduceAcross, unitFactors } from '../query/reduce';
-import { panelQueries } from '../query/panelQueries';
-import type { QuerySnapshot, Series } from '../query/snapshot';
+import type { Series } from '../query/snapshot';
 import type { ChartConfig, RowConfig } from '../model/v4';
 import type { UsePath } from '../binding/report';
 import type { ChartLine } from '../visuals/SparklineView';
@@ -102,14 +99,12 @@ function halfContext(ctx: CardDisplayContext): HalfContext {
  * True when the card of the cell has rows or links: a URL, a row of its class, a status, or a series with data links
  * in its field config. It reads no series values, so the panel can call it for all cells once per data update.
  */
-export function opensCard(patch: CellPatch, series?: ReadonlyMap<UsePath, Series[]>): boolean {
+export function opensCard(patch: CellPatch, uses: readonly BoundUse[] = []): boolean {
   if (patch.urls.length > 0 || (patch.rows?.length ?? 0) > 0 || patch.status !== undefined) {
     return true;
   }
   // a cheap guess: getLinks can still drop a link, then the card has nothing to show and does not open
-  return [...(series?.values() ?? [])].some(
-    (s) => !!s[0]?.field.getLinks && (s[0].field.config.links?.length ?? 0) > 0
-  );
+  return uses.some(({ series }) => !!series[0]?.field.getLinks && (series[0].field.config.links?.length ?? 0) > 0);
 }
 
 /**
@@ -118,11 +113,10 @@ export function opensCard(patch: CellPatch, series?: ReadonlyMap<UsePath, Series
  * that row. A link whose target is already in `links` is not added again. A link whose URL `isAllowedUrl` refuses is
  * not added: Grafana fills the link templates from series values, the same input as the card row URLs.
  */
-function fieldLinks(cellId: string, bound: BindResult, links: LinkModel[]): void {
-  const byPath = bound.series.get(cellId);
+function fieldLinks(cell: BoundCell, links: LinkModel[]): void {
   const seen = new Set<Field>();
-  for (const use of bound.uses.get(cellId) ?? []) {
-    const field = byPath?.get(use.path)?.[0]?.field;
+  for (const { series } of cell.uses) {
+    const field = series[0]?.field;
     if (!field?.getLinks || seen.has(field)) {
       continue;
     }
@@ -160,12 +154,7 @@ export interface CardModel {
   links: LinkModel[];
 }
 
-/** The bind inputs give the class, frames, range and optional XML for the drawn link title. */
-export type CardContext = CardDisplayContext &
-  Pick<BindInput, 'index' | 'xml' | 'validated' | 'data' | 'settled'> & {
-    /** Panel edit shows setup details in card rows; view mode hides setup internals. */
-    editing?: boolean;
-  };
+export type { CardContext };
 
 /** Eight distinct hues from the Grafana classic palette, in stable line order. */
 function lineColor(theme: GrafanaTheme2, i: number): string {
@@ -179,14 +168,6 @@ const hasValue = (values: ReadonlyArray<number | null>) => values.some((v) => v 
 const tabOf = (newTab: boolean | undefined, href: string): '_blank' | undefined =>
   newTab === false || opensApp(href) ? undefined : '_blank';
 
-/** The data of one use for the cell: the snapshot of its refId, its series, or why the use has none. */
-interface UseData {
-  use: Use;
-  snapshot: QuerySnapshot;
-  series: Series[];
-  problem?: string;
-}
-
 /**
  * The card of a cell (spec 3.7, 3.5 step 6, 3.6): a status row when the status is not normal, then the rows of the
  * effective class in their order. A `history` row draws up to MAX_LINES lines in one `yDomain` range, a `value` row
@@ -195,15 +176,15 @@ interface UseData {
  * link of that row (`href`). A row is stale when one of its series is stale; on a relative range the row gives the
  * deadline (`staleAfter`) and the card reads the clock.
  */
-export function buildCard(cellId: string, bound: BindResult, ctx: CardContext): CardModel {
+export function buildCard(cellId: string, bound: Pick<BindResult, 'cells'>, ctx: CardContext): CardModel {
   const meta = ctx.index.get(cellId)?.meta;
   const title = meta ? diagramTitle(meta, ctx.index, ctx.xml) : cellId;
   const card: CardModel = { title, rows: [], links: [] };
-  const patch = bound.patches.get(cellId);
-  if (!patch) {
+  const cell = bound.cells.get(cellId);
+  const patch = cell?.patch;
+  if (!cell || !patch) {
     return card;
   }
-  const reader = readerOf(cellId, bound, ctx);
   for (const u of patch.urls) {
     card.links.push({
       title: u.title ?? defaultUrlTitle(u.url, title),
@@ -212,7 +193,7 @@ export function buildCard(cellId: string, bound: BindResult, ctx: CardContext): 
       origin: patch,
     });
   }
-  fieldLinks(cellId, bound, card.links);
+  fieldLinks(cell, card.links);
   const slots = patch.rows ?? [];
   const status = patch.status;
   // a state that is not normal and its reason come first; a normal status shows only on a card with no rows
@@ -256,7 +237,7 @@ export function buildCard(cellId: string, bound: BindResult, ctx: CardContext): 
       }
       return;
     }
-    const row = queryRow(key, slot.kind, slot.path, reader, ctx);
+    const row = queryRow(key, slot.kind, slot.path, cell, ctx);
     if (row) {
       card.rows.push({ ...row, ...link });
     }
@@ -271,105 +252,60 @@ export function buildCard(cellId: string, bound: BindResult, ctx: CardContext): 
  */
 export function chartRow(
   use: { cellId: string; chart: ChartConfig; path: UsePath },
-  bound: BindResult,
+  bound: Pick<BindResult, 'cells'>,
   ctx: CardContext
 ): CardRow | undefined {
-  return queryRow('chart', use.chart.kind, use.path, readerOf(use.cellId, bound, ctx), ctx);
+  const cell = bound.cells.get(use.cellId);
+  return cell && queryRow('chart', use.chart.kind, use.path, cell, ctx);
 }
 
-/** The row of a query use: `history`, `value` or `updown` (two uses, `<path>.a2b` and `<path>.b2a`). */
+/**
+ * The row of a query use: `history`, `value` or `updown` (two uses, `<path>.a2b` and `<path>.b2a`). The bind found the
+ * series, the problem and the stale state of each use: the row reads them.
+ */
 function queryRow(
   key: string,
   kind: 'history' | 'value' | 'updown',
   path: UsePath,
-  reader: UseReader,
+  cell: BoundCell,
   ctx: CardContext
 ): CardRow | undefined {
   if (kind === 'updown') {
-    const a2b = reader.dataOf(`${path}.a2b`);
-    const b2a = reader.dataOf(`${path}.b2a`);
-    return a2b && b2a ? updownRow(key, [a2b, b2a], reader, ctx, reader.staleOf([a2b, b2a])) : undefined;
+    const a2b = boundUse(cell, `${path}.a2b`);
+    const b2a = boundUse(cell, `${path}.b2a`);
+    return a2b && b2a ? updownRow(key, [a2b, b2a], cell, ctx, staleOf([a2b, b2a])) : undefined;
   }
-  const d = reader.dataOf(path);
+  const d = boundUse(cell, path);
   if (!d) {
     return undefined;
   }
-  return kind === 'history' ? historyRow(key, d, ctx, reader.staleOf([d])) : valueRow(key, d, ctx, reader.staleOf([d]));
+  return kind === 'history' ? historyRow(key, d, ctx, staleOf([d])) : valueRow(key, d, ctx, staleOf([d]));
 }
 
-/** The data of the uses of one cell, and the stale check of a row (spec 3.5 step 6). */
-interface UseReader {
-  dataOf(path: string): UseData | undefined;
-  capacityOf(direction: 'a2b' | 'b2a'): Parameters<typeof halfState>[2];
-  staleOf(data: UseData[]): { stale: boolean; staleAfter?: number };
-}
-
-function readerOf(cellId: string, bound: BindResult, ctx: CardContext): UseReader {
-  const meta = ctx.index.get(cellId)?.meta;
-  const config = ctx.validated.parsed.config;
-  const bind = meta?.attrs.bind;
-  const cls = bind === undefined ? undefined : ctx.validated.classes.get(bind);
-  const eff = cls && config ? effectiveClass(cls, config.overrides[cellId], cellId) : undefined;
-  const uses = bound.uses.get(cellId) ?? [];
-  const panel = panelQueries(ctx.data, ctx.settled);
-
-  const dataOf = (path: string): UseData | undefined => {
-    const use = uses.find((u) => u.path === path);
-    if (!use) {
-      return undefined;
+/** Spec 3.5 step 6: the row is stale when one of its uses is stale. A relative range gives the first deadline. */
+function staleOf(uses: BoundUse[]): { stale: boolean; staleAfter?: number } {
+  let stale = false;
+  let staleAfter: number | undefined;
+  for (const u of uses) {
+    stale ||= !!u.stale;
+    if (u.staleAfter !== undefined) {
+      staleAfter = Math.min(staleAfter ?? Infinity, u.staleAfter);
     }
-    const snapshot = panel.query(use.refId);
-    const series = bound.series.get(cellId)?.get(path) ?? [];
-    if (panel.hasTargets && !panel.has(use.refId)) {
-      return { use, snapshot, series, problem: 'Unknown query' };
-    }
-    for (const entry of bound.report) {
-      if ((entry.kind === 'missing-attr' || entry.kind === 'matcher-error') && entry.path === path) {
-        if (entry.cellIds.includes(cellId)) {
-          return entry.kind === 'missing-attr'
-            ? { use, snapshot, series, problem: `No attribute "${entry.attr}"` }
-            : { use, snapshot, series, problem: 'Regex is not valid' };
-        }
-      }
-    }
-    return { use, snapshot, series };
-  };
-
-  // I25: the bind computes the capacity once for each link; the card has no end context.
-  const capacity = bound.capacity.get(cellId);
-  const capacityOf: UseReader['capacityOf'] = (direction) => capacity?.[direction] ?? { source: 'none' };
-
-  /** Spec 3.5 step 6: the row is stale when one of its series is stale. A relative range gives a deadline. */
-  const staleOf = (data: UseData[]): { stale: boolean; staleAfter?: number } => {
-    let stale = false;
-    let staleAfter: number | undefined;
-    for (const d of data) {
-      if (!eff || !config || d.problem || d.snapshot.state !== 'ready') {
-        continue;
-      }
-      const query = panel.query(d.use.refId);
-      const check = staleCheck(d.series, {
-        range: () => panel.range,
-        freshnessMs: freshnessMs(eff.freshness ?? config.freshness, query.cadenceMs),
-        instant: query.instant,
-      });
-      stale ||= check.stale;
-      if (check.deadline !== undefined) {
-        staleAfter = Math.min(staleAfter ?? Infinity, check.deadline);
-      }
-    }
-    return staleAfter === undefined ? { stale } : { stale, staleAfter };
-  };
-  return { dataOf, capacityOf, staleOf };
+  }
+  return staleAfter === undefined ? { stale } : { stale, staleAfter };
 }
 
 /** The fields of a row that format and bound a value: the `show` fields, `reduce`, `min` and `max`. */
 type RowFields = { label?: string; unit?: string; decimals?: number; reduce?: 'sum' | 'max' | 'mean' };
 
 /** Why a use has nothing to show, with the state of the row; undefined when it has series. */
-function noSeries(d: UseData, editing = false): { text: string; state: HistoryModel['state'] } | undefined {
+function noSeries(d: BoundUse, editing = false): { text: string; state: HistoryModel['state'] } | undefined {
   if (d.problem) {
-    return editing ? { text: d.problem, state: 'unsupported' } : { text: NO_DATA_LABEL, state: 'empty' };
+    // the texts of a status with the same cause: view mode hides the setup details
+    const { kind, attr: missingAttr, reason } = d.problem;
+    return editing
+      ? { text: statusShortText({ kind, missingAttr, reason }, true), state: 'unsupported' }
+      : { text: NO_DATA_LABEL, state: 'empty' };
   }
   const state = d.snapshot.state;
   if (state === 'error') {
@@ -381,10 +317,7 @@ function noSeries(d: UseData, editing = false): { text: string; state: HistoryMo
   if (!d.series.length) {
     return { text: NO_DATA_LABEL, state: 'empty' };
   }
-  if ('mismatch' in unitFactors(d.series)) {
-    return { text: 'Mixed units', state: 'unsupported' };
-  }
-  return undefined;
+  return d.mixed ? { text: 'Mixed units', state: 'unsupported' } : undefined;
 }
 
 /** The value text of a use: the display processor of the first series, with the row unit and decimals (spec 3.7). */
@@ -397,7 +330,7 @@ function formatOf(shown: Field, ctx: CardDisplayContext): (value: number) => str
  * The title of a query row: the row label, else the display name in the field config, else the refId. It does not
  * read the series labels, so the title stays the same when the count of series changes; the lines carry them.
  */
-function rowTitle(d: UseData, row: RowFields): string {
+function rowTitle(d: BoundUse, row: RowFields): string {
   return row.label ?? d.series[0]?.field.config.displayName ?? d.use.refId;
 }
 
@@ -406,7 +339,7 @@ function rowTitle(d: UseData, row: RowFields): string {
  * value, as the Grafana legend of a single label; more give `{key="value", …}`. No such label gives the display name
  * of the field.
  */
-function lineLabel(d: UseData, s: Series): string {
+function lineLabel(d: BoundUse, s: Series): string {
   const frames = d.snapshot.state === 'ready' ? d.snapshot.frames : [];
   const keys = Object.keys(s.labels)
     .filter((key) => d.series.slice(0, MAX_LINES).some((other) => other.labels[key] !== s.labels[key]))
@@ -421,7 +354,7 @@ function lineLabel(d: UseData, s: Series): string {
 
 function historyRow(
   key: string,
-  d: UseData,
+  d: BoundUse,
   ctx: CardContext,
   stale: { stale: boolean; staleAfter?: number }
 ): HistoryRow {
@@ -483,7 +416,7 @@ function lastValue(values: ReadonlyArray<number | null>): number | undefined {
   return undefined;
 }
 
-function valueRow(key: string, d: UseData, ctx: CardContext, stale: { stale: boolean; staleAfter?: number }): CardRow {
+function valueRow(key: string, d: BoundUse, ctx: CardContext, stale: { stale: boolean; staleAfter?: number }): CardRow {
   const row = (d.use.row ?? {}) as RowFields;
   const base = { key, kind: 'value' as const, title: rowTitle(d, row), ...stale };
   const missing = noSeries(d, !!ctx.editing);
@@ -507,14 +440,14 @@ function valueRow(key: string, d: UseData, ctx: CardContext, stale: { stale: boo
  */
 function updownRow(
   key: string,
-  data: [UseData, UseData],
-  reader: UseReader,
+  data: [BoundUse, BoundUse],
+  cell: BoundCell,
   ctx: CardContext,
   stale: { stale: boolean; staleAfter?: number }
 ): CardRow {
   const row = (data[0].use.row ?? {}) as RowFields & { up?: string; down?: string };
   const feeds = linkFeeds(data[0].use.end, 'up', 'down');
-  const byDirection = { [feeds.a2b]: data[0], [feeds.b2a]: data[1] } as Record<'up' | 'down', UseData>;
+  const byDirection = { [feeds.a2b]: data[0], [feeds.b2a]: data[1] } as Record<'up' | 'down', BoundUse>;
   const allSeries = data.flatMap((d) => d.series);
   const units = unitFactors(allSeries);
   if ('mismatch' in units) {
@@ -559,7 +492,8 @@ function updownRow(
       reduced.state === 'ready'
         ? { ...reduced, field: shownField(reduced.field, row) as typeof reduced.field }
         : reduced;
-    const capacity = reader.capacityOf(feeds.a2b === direction ? 'a2b' : 'b2a');
+    // I25: the bind computes the capacity once for each link; the card has no end context.
+    const capacity = cell.capacity?.[feeds.a2b === direction ? 'a2b' : 'b2a'] ?? { source: 'none' };
     // Keep the source unit for utilization; the row overrides only the display processor.
     const half = halfState(reduced, d.use.refId, capacity, {
       ...halves,

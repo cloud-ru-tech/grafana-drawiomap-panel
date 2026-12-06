@@ -5,7 +5,7 @@ import { formattedValueToString, getValueFormat, type GrafanaTheme2 } from '@gra
 import { Button, IconButton, Input, useStyles2, useTheme2 } from '@grafana/ui';
 import { AttributeList, type EndAttrs } from './AttributeList';
 import { Suggestions } from './Suggestions';
-import type { BindResult } from '../../binding/bind';
+import type { BindResult, BoundUse } from '../../binding/bind';
 import { candidatesFor } from '../../binding/candidates';
 import { effectiveClass } from '../../binding/classes';
 import type { EndContext } from '../../binding/edgeEnds';
@@ -77,21 +77,18 @@ const written = (use: Use) =>
     .join('; ');
 
 /** The matchers of a use with the attributes of the cell put in, or why they fail: the text comes from the bind (I26). */
-function resolvedText(bound: BindResult, cellId: string, use: Use): string {
-  const resolved = bound.resolved.get(cellId)?.get(use.path);
-  if (!resolved) {
-    return '';
+function resolvedText(use: BoundUse): string {
+  // an unknown query whose match fails too keeps the reason of the match
+  const failed = use.matchProblem ?? (use.resolved ? undefined : use.problem);
+  if (failed) {
+    return failed.detail ? `${failed.reason}: ${failed.detail}` : failed.reason;
   }
-  return 'problem' in resolved
-    ? resolved.detail
-      ? `${resolved.problem}: ${resolved.detail}`
-      : resolved.problem
-    : resolved.matchers.map((m) => `${m.label}${m.op}${JSON.stringify(m.value)}`).join(', ');
+  return (use.resolved ?? []).map((m) => `${m.label}${m.op}${JSON.stringify(m.value)}`).join(', ');
 }
 
 /** A use of the cell has no series: the only case that has suggestions. */
 const problemOf = (id: string, bound: BindResult) =>
-  (bound.uses.get(id) ?? []).some((use) => bound.series.get(id)?.get(use.path)?.length === 0);
+  (bound.cells.get(id)?.uses ?? []).some((use) => use.series.length === 0);
 
 /** The name of the target of a suggestion. Two ends of a link with one name get their cell id, as in the end rows. */
 function suggestionName(id: string, meta: CellMeta, ends: EndContext): string {
@@ -243,7 +240,8 @@ function CellDetails(props: InspectorProps & { meta: CellMeta; listId: string })
   const styles = useStyles2(getStyles);
   const { meta, ends, bound, validated, listId, onWrite } = props;
   const { bind } = meta.attrs;
-  const inherited = [...(bound.inherited.get(meta.id) ?? [])]
+  const cell = bound.cells.get(meta.id);
+  const inherited = [...(cell?.inherited ?? [])]
     .filter(([name]) => !Object.hasOwn(meta.attrs, name))
     .map(([name, origin]): [string, typeof origin & { origin: string }] => [
       name,
@@ -251,8 +249,9 @@ function CellDetails(props: InspectorProps & { meta: CellMeta; listId: string })
     ]);
   const cls = bind !== undefined ? validated.classes.get(bind) : undefined;
   const override = validated.parsed.config?.overrides[meta.id];
-  const text = cls && effectiveClass(cls, override, meta.id).text;
-  const uses = bound.uses.get(meta.id) ?? [];
+  // the class of the cell as the bind resolved it: only a cell that binds has uses
+  const text = cell?.cls?.text;
+  const uses = cell?.uses ?? [];
   const { queries, index } = props;
   const problem = problemOf(meta.id, bound);
   // Only the selected cell, and only when a use has no series: the bind never runs the search. The search
@@ -301,13 +300,13 @@ function CellDetails(props: InspectorProps & { meta: CellMeta; listId: string })
         onWrite={(attrs) => onWrite([{ id: meta.id, attrs }])}
         onSelectCell={props.onSelectCell}
       />
-      {uses.map((use) => (
+      {uses.map(({ use, series, ...found }) => (
         <UseDetails
           key={use.path}
           use={use}
-          resolved={resolvedText(bound, meta.id, use)}
+          resolved={resolvedText({ use, series, ...found })}
           feed={feedText(use, meta)}
-          series={bound.series.get(meta.id)?.get(use.path) ?? []}
+          series={series}
           show={showOf(use, text)}
           suggestions={
             problem ? (
@@ -333,7 +332,7 @@ function endCells(meta: CellMeta, ends: EndContext, bound: BindResult): EndAttrs
     return [];
   }
   const link = ends.ends.get(meta.id);
-  const measured = bound.measured.get(meta.id)?.end;
+  const measured = bound.cells.get(meta.id)?.measured?.end;
   const sides = measured === 'source' || measured === 'target' ? [measured] : (['source', 'target'] as const);
   return sides.flatMap((side) => {
     const id = link?.[side];
@@ -415,7 +414,7 @@ export function endName(id: string | undefined, ends: EndContext): string | unde
 /** The capacity of each direction with its source, from the bind (I25), or nothing for a link with none. */
 function CapacityLine({ meta, bound, ends }: { meta: CellMeta; bound: BindResult; ends: EndContext }) {
   const styles = useStyles2(getStyles);
-  const capacity = bound.capacity.get(meta.id);
+  const capacity = bound.cells.get(meta.id)?.capacity;
   if (!capacity) {
     return null;
   }
@@ -432,9 +431,12 @@ function EdgeEnds(props: InspectorProps & { meta: CellMeta }) {
   const { meta, ends, bound, validated, generated, onWrite } = props;
   const hasAt = Object.hasOwn(meta.attrs, 'at');
   const cls = meta.attrs.bind !== undefined ? validated.classes.get(meta.attrs.bind) : undefined;
-  const eff = cls && effectiveClass(cls, validated.parsed.config?.overrides[meta.id], meta.id);
-  const uses = bound.uses.get(meta.id) ?? [];
-  const measured = bound.measured.get(meta.id);
+  const cell = bound.cells.get(meta.id);
+  // The class as the bind resolved it. A cell that does not bind (an abstract class, an override that is not valid)
+  // has none there: it shows the class as the YAML has it.
+  const eff = cell?.cls ?? (cls && effectiveClass(cls, validated.parsed.config?.overrides[meta.id], meta.id));
+  const uses = (cell?.uses ?? []).map((u) => u.use);
+  const measured = cell?.measured;
   // The end of the `up` and `down` uses (Use.end); the measured end, else the own `at`, when the link has none.
   const feedEnd =
     uses.find((use) => use.kind === 'up')?.end ??

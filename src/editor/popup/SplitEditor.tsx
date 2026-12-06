@@ -3,8 +3,6 @@ import { css } from '@emotion/css';
 import type { FieldConfigSource, PanelData, PanelProps } from '@grafana/data';
 import { Alert, Button, CodeEditor, ConfirmModal, useTheme2, type Monaco, type MonacoEditor } from '@grafana/ui';
 import { isMap, isNode, isScalar, type Document } from 'yaml';
-import type { BindResult } from '../../binding/bind';
-import { bindContextFor } from '../../binding/context';
 import { endContextOf, type EndContext } from '../../binding/edgeEnds';
 import { useYamlMarkers, type EditorInstance } from '../../options/useYamlMarkers';
 import { check, rangeOf, toYaml } from '../../options/ConfigYamlEditor';
@@ -16,8 +14,7 @@ import { panelQueries } from '../../query/panelQueries';
 import { fitCells, type ViewBox } from '../../render/zoom';
 import { useBoundDiagram } from '../../stage/useBoundDiagram';
 import { useStage } from '../../stage/useStage';
-import { withDefaults, type Diagram, type Options, type LinkWidthOptions } from '../../types';
-import { chartUses } from '../../visuals/ChartLayer';
+import { withDefaults, type Diagram, type Options } from '../../types';
 import { setCellAttrs } from '../setCellAttrs';
 import { history, pushVersion, redo, undo } from '../history';
 import { baseRevision, hasConflict } from '../revision';
@@ -182,41 +179,23 @@ export function SplitEditor({
   const cursorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const stage = useStage(stageRef, diagram?.svg);
-  // the width options by value: a new options object with the same widths binds nothing again (the tiers array
-  // keeps its identity until the option changes)
-  const linkWidth = useMemo<LinkWidthOptions>(
-    () => ({
-      min: opts.linkWidth.min,
-      max: opts.linkWidth.max,
-      mode: opts.linkWidth.mode,
-      tiers: opts.linkWidth.tiers,
-    }),
-    [opts.linkWidth.min, opts.linkWidth.max, opts.linkWidth.mode, opts.linkWidth.tiers]
-  );
-  const bindContext = useMemo(
-    () =>
-      bindContextFor({
-        theme,
-        fieldThresholds: fieldConfig.defaults.thresholds,
-        replaceVariables,
-        timeZone,
-        linkWidth,
-      }),
-    [theme, fieldConfig.defaults.thresholds, replaceVariables, timeZone, linkWidth]
-  );
-  const { validated, bound, patches, cardContext } = useBoundDiagram({
+  // The diagram binds the draft, as view mode binds the saved config. The result is the result at the clock.
+  const { validated, bound, patches, charts, cardContext } = useBoundDiagram({
     index: stage.index,
     xml: diagram?.xml,
     config: draft,
     data,
-    bindContext,
+    linkWidth: opts.linkWidth,
+    theme,
+    fieldThresholds: fieldConfig.defaults.thresholds,
+    replaceVariables,
+    timeZone,
   });
-  const shown = useMemo((): BindResult => ({ ...bound, patches }), [bound, patches]);
   // The edge ends of the inspector (spec 3.8.1): once per diagram, not per open of the inspector.
   const ends = useMemo((): EndContext => endContextOf(diagram?.xml, stage.index), [diagram?.xml, stage.index]);
   const chartLayer = useMemo(
-    () => ({ charts: chartUses(bound), bound: shown, ctx: cardContext }),
-    [bound, shown, cardContext]
+    () => ({ charts, bound, ctx: cardContext, timeRange: data.timeRange, timeZone: data.request?.timezone }),
+    [charts, bound, cardContext, data.timeRange, data.request?.timezone]
   );
   const entries = useMemo(() => [...yamlEntries, ...bound.report], [yamlEntries, bound.report]);
   const queries = panelQueries(data);

@@ -1,21 +1,22 @@
 import { durationMs, type QueryRange } from '../query/timing';
 import type { Series } from '../query/snapshot';
-import type { PatchMap } from '../types';
+import type { CellPatch } from '../types';
 import { isPast } from './status';
 
 /**
- * The stale pass (spec 3.5): the patches at the moment `now`. A patch whose deadline is past (`staleAfter.at`) shows
- * its stale status; each other patch is the same object. The patches of the bind do not change, and with no deadline
- * past the result is the same map.
+ * The stale pass (spec 3.5): the bound cells at the moment `now`. A cell whose deadline is past (`staleAfter.at`)
+ * shows its stale status: it is a copy with a new patch. Each other cell is the same object. The cells of the bind
+ * do not change, and with no deadline past the result is the same map.
  */
-export function atClock(patches: PatchMap, now: number): PatchMap {
-  let shown = patches;
-  for (const [id, patch] of patches) {
-    if (patch.staleAfter && isPast(patch.staleAfter.at, now)) {
-      if (shown === patches) {
-        shown = new Map(patches);
+export function atClock<C extends { patch?: CellPatch }>(cells: Map<string, C>, now: number): Map<string, C> {
+  let shown = cells;
+  for (const [id, cell] of cells) {
+    const patch = cell.patch;
+    if (patch?.staleAfter && isPast(patch.staleAfter.at, now)) {
+      if (shown === cells) {
+        shown = new Map(cells);
       }
-      shown.set(id, { ...patch, status: patch.staleAfter.status });
+      shown.set(id, { ...cell, patch: { ...patch, status: patch.staleAfter.status } });
     }
   }
   return shown;

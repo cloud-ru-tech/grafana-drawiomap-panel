@@ -25,7 +25,7 @@ export interface CandidateContext {
 /** Find identity repairs for one selected cell. The bind never calls this function. */
 export function candidatesFor(
   cellId: string,
-  result: BindResult,
+  result: Pick<BindResult, 'cells'>,
   seriesFor: (refId: string) => Series[],
   ctx: CandidateContext
 ): Candidate[] {
@@ -34,15 +34,16 @@ export function candidatesFor(
     return [];
   }
   const identity = createIdentity(() => ctx.ends);
-  const measured = result.measured.get(cellId);
+  const cell = result.cells.get(cellId);
+  const measured = cell?.measured;
   if (meta.isEdge && measured) {
     identity.measure(meta, measured.needs);
   }
   const attrs = identity.attr(meta);
   const cache = createRegexCache();
   const selected = new Map<string, Set<string>>();
-  for (const byPath of result.series.values()) {
-    for (const series of byPath.values()) {
+  for (const other of result.cells.values()) {
+    for (const { series } of other.uses) {
       for (const s of series) {
         const keys = selected.get(s.refId) ?? new Set<string>();
         keys.add(labelKey(s.labels));
@@ -52,15 +53,10 @@ export function candidatesFor(
   }
   const found: Candidate[] = [];
   const trialIndex = new Map(ctx.index);
-  for (const use of result.uses.get(cellId) ?? []) {
-    if (result.series.get(cellId)?.get(use.path)?.length !== 0) {
-      continue;
-    }
-    const bound = result.resolved.get(cellId)?.get(use.path);
-    const missing = result.report.some(
-      (entry) => entry.kind === 'missing-attr' && entry.path === use.path && entry.cellIds.includes(cellId)
-    );
-    if (!bound || (!('matchers' in bound) && !missing)) {
+  for (const bound of cell?.uses ?? []) {
+    const use = bound.use;
+    // only a use whose match resolves, or lacks an attribute, and selects no series has a repair
+    if (bound.series.length !== 0 || !(bound.resolved || bound.problem?.kind === 'missing-attr')) {
       continue;
     }
     const parsed = parseMatchBlock(use.match, use.path);

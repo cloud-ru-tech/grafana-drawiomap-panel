@@ -13,6 +13,7 @@ import { buildBenchFixture, buildInferredBenchFixture } from '../fixtures/benchB
 import { validateConfig } from '../model/validate';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { bind } from './bind';
+import { patchIds, seriesOf } from './boundTestKit';
 import { bindContextFor } from './context';
 
 describe('the v4 bind bench', () => {
@@ -34,9 +35,9 @@ describe('the v4 bind bench', () => {
       const result = bind({ index, validated, data, ctx });
       times.push(performance.now() - start);
       expect(result.report.map((entry) => entry.kind)).toEqual(['orphan-series']);
-      expect([...result.patches.keys()]).toEqual(fixture.cellIds);
+      expect(patchIds(result)).toEqual(fixture.cellIds);
       for (const [i, id] of fixture.cellIds.entries()) {
-        expect(result.series.get(id)?.get('classes.device.status')?.[0].field.values[0]).toBe(
+        expect(seriesOf(result, id, 'classes.device.status')?.[0].field.values[0]).toBe(
           fixture.data.series[i].fields[1].values[0]
         );
       }
@@ -69,12 +70,15 @@ describe('the v4 bind bench', () => {
       const result = bind({ index: inferredIndex, validated, data, ctx });
       times.push(performance.now() - start);
       expect(result.report.map((entry) => entry.kind)).toEqual(['orphan-series']);
-      expect([...result.patches.keys()]).toEqual(inferred.cellIds);
+      expect(patchIds(result)).toEqual(inferred.cellIds);
       for (const [i, id] of inferred.cellIds.entries()) {
-        expect(result.series.get(id)?.get('classes.link.status')?.[0].field.values[0]).toBe(
+        expect(seriesOf(result, id, 'classes.link.status')?.[0].field.values[0]).toBe(
           inferred.data.series[i].fields[1].values[0]
         );
-        expect(result.measured.get(id)).toMatchObject({ end: i % 2 === 0 ? 'source' : 'target', reason: 'only' });
+        expect(result.cells.get(id)?.measured).toMatchObject({
+          end: i % 2 === 0 ? 'source' : 'target',
+          reason: 'only',
+        });
       }
     }
     times.sort((a, b) => a - b);
@@ -92,7 +96,7 @@ describe('the v4 bind bench', () => {
       classes: { device: { match: { key: matcher }, status: 'status' } },
     });
     const result = bind({ index, validated, data: { ...fixture.data }, ctx });
-    expect(result.patches.size).toBe(300);
+    expect(patchIds(result)).toHaveLength(300);
     if (matcher.includes('z')) {
       expect(result.report.some((entry) => entry.kind === 'matcher-error')).toBe(true);
     } else {
@@ -150,7 +154,7 @@ describe('the v4 link-half bench', () => {
       const start = performance.now();
       const result = bind({ index, validated, data: { ...data }, ctx });
       times.push(performance.now() - start);
-      expect(result.patches.get('l0')?.link?.a2b).toMatchObject({ status: 'ok', capacity: 1e10 });
+      expect(result.cells.get('l0')?.patch?.link?.a2b).toMatchObject({ status: 'ok', capacity: 1e10 });
     }
     times.sort((a, b) => a - b);
     const median = ((times[9] + times[10]) / 2).toFixed(3);

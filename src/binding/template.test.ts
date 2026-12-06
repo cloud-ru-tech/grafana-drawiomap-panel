@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkTemplate,
   formatBareVariables,
+  resolveLink,
   resolveTemplate,
   scanPlaceholders,
   shield,
@@ -186,5 +187,75 @@ describe('formatBareVariables', () => {
 
   it('does not change a shielded $', () => {
     expect(formatBareVariables(`/d/x?a=${shield('$job')}`)).toBe(`/d/x?a=${shield('$job')}`);
+  });
+});
+
+describe('resolveLink', () => {
+  const same = (s: string) => s;
+
+  it('gives the URL and no diagnostics from one substitution: each attribute is read once', () => {
+    const reads: string[] = [];
+    const scope: TemplateScope = {
+      attr: (n) => {
+        reads.push(n);
+        return n === 'key' ? 'a b&c' : undefined;
+      },
+    };
+    expect(resolveLink('/d/x?host=${key}&job=$job', 'url', scope, same)).toEqual({
+      text: '/d/x?host=a%20b%26c&job=${job:percentencode}',
+      missing: [],
+      unresolved: [],
+    });
+    expect(reads).toEqual(['key']);
+  });
+
+  it('gives a title with no encoding and no format step', () => {
+    expect(resolveLink('Open ${key} on $site', 'title', { attr: attrs({ key: 'a b&c' }) }, same)).toEqual({
+      text: 'Open a b&c on $site',
+      missing: [],
+      unresolved: [],
+    });
+  });
+
+  it('gives no text and names what the cell cannot fill', () => {
+    const scope: TemplateScope = { attr: attrs({ key: 'a' }), from: () => undefined };
+    expect(resolveLink('/d/${key}/${site}/${from.port}/${labels.zone}/${value}', 'url', scope, same)).toEqual({
+      text: null,
+      missing: ['site', 'from.port'],
+      unresolved: ['labels.zone', 'value'],
+    });
+  });
+
+  it('keeps the diagnostics of a text with a schema error, and gives no text', () => {
+    expect(resolveLink('/d/${site}/${', 'url', { attr: attrs({}) }, same)).toEqual({
+      text: null,
+      missing: ['site'],
+      unresolved: [],
+    });
+    expect(resolveLink('/d/${key}/${', 'url', { attr: attrs({ key: 'a' }) }, same).text).toBeNull();
+  });
+
+  it('checks the URL after replaceVariables: a value of a dashboard variable cannot give another scheme', () => {
+    const replace = (s: string) => s.replace('${scheme:percentencode}', 'javascript:alert(1)');
+    expect(resolveLink('$scheme', 'url', { attr: attrs({}) }, replace)).toEqual({
+      text: null,
+      missing: [],
+      unresolved: [],
+    });
+    expect(resolveLink('javascript:${key}', 'url', { attr: attrs({ key: 'x' }) }, same).text).toBeNull();
+    // a title is text: no URL check
+    expect(resolveLink('javascript:${key}', 'title', { attr: attrs({ key: 'x' }) }, same).text).toBe('javascript:x');
+  });
+
+  it('shields a cell value from replaceVariables, in a URL and in a title', () => {
+    const seen: string[] = [];
+    const replace = (s: string) => {
+      seen.push(s);
+      return s.replace(/\$job/g, 'LEAK');
+    };
+    const scope: TemplateScope = { attr: attrs({ key: '$job' }) };
+    expect(resolveLink('/d/x?a=${key}', 'url', scope, replace).text).toBe('/d/x?a=%24job');
+    expect(resolveLink('Open ${key}', 'title', scope, replace).text).toBe('Open $job');
+    expect(seen).toHaveLength(2);
   });
 });

@@ -1,7 +1,7 @@
 import type { Field } from '@grafana/data';
 import type { QuerySnapshot, Series } from '../query/snapshot';
 import type { CapacitySource } from '../types';
-import type { ReportEntry } from './report';
+import type { CellsEntry } from './report';
 import { toBitsPerSecond } from './units';
 
 /** A value in the unit of its field, in bit/s. A unit that is not a data rate keeps the raw value and gives a note. */
@@ -121,12 +121,7 @@ export interface LinkCapacity {
 }
 
 /** The attribute pair `cap` / `capacity` of one cell (stage 1a): the value, and the entries for the cell. */
-function attrPair(
-  cap: string | undefined,
-  alt: string | undefined,
-  cellId: string | undefined,
-  entries: ReportEntry[]
-) {
+function attrPair(cap: string | undefined, alt: string | undefined, cellId: string | undefined, entries: CellsEntry[]) {
   const cellIds = cellId === undefined ? [] : [cellId];
   const parsedCap = cap === undefined ? undefined : parseCap(cap);
   const parsedAlt = alt === undefined ? undefined : parseCap(alt);
@@ -147,7 +142,7 @@ function attrPair(
  * The capacity of a link, per geometric direction (spec 3.8.4, I14): for each direction the first of the
  * `capacity` refId of the class, the cell attribute `cap`, the cell attribute `capacity`, the same two attributes of
  * the measured end cell, else none (the half shows the raw rate and no percent). The one place of this chain: the
- * bind computes it once for each link, the halves and the card read it from `BindResult.capacity`. A speed that
+ * bind computes it once for each link, the halves and the card read it from the bound cell (`BoundCell.capacity`). A speed that
  * falls through gives `capacity-fallback` with the reason; a `cap` (or a `capacity` when `cap` is absent) that does not
  * parse gives `bad-cap` and does not fall through to the end; two attributes with different values give
  * `cap-conflict`. The entries of the link name the link, those of the end cell name the end cell. The capacities
@@ -157,9 +152,9 @@ function attrPair(
 export function capacity(input: CapacityInput): {
   a2b: LinkCapacity;
   b2a: LinkCapacity;
-  report: ReportEntry[];
+  report: CellsEntry[];
 } {
-  const report: ReportEntry[] = [];
+  const report: CellsEntry[] = [];
   const cls = input.cls ?? '';
   const cellIds = input.cellId === undefined ? [] : [input.cellId];
   const refs = typeof input.capacity === 'string' ? { a2b: input.capacity, b2a: input.capacity } : input.capacity;

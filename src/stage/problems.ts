@@ -1,5 +1,5 @@
 import type { GrafanaTheme2, PanelData } from '@grafana/data';
-import type { BindResult } from '../binding/bind';
+import { patchesOf, type BindResult } from '../binding/bind';
 import { DEFAULT_STALE_COLOR } from '../binding/color';
 import type { ReportEntry } from '../binding/report';
 import type { Use } from '../binding/uses';
@@ -25,7 +25,7 @@ import {
   reportUse,
   type ReportGroup,
 } from './reportView';
-import { failureCells, failureKey, groupCells, inIndex } from './problemCells';
+import { failureCells, failureKey, groupCells, inIndex, type CellUses } from './problemCells';
 
 export type ProblemSeverity = 'error' | 'warning' | 'stale';
 export type ProblemGroup = 'data' | 'setup';
@@ -72,8 +72,8 @@ export interface ProblemItem {
 }
 
 export interface BuildProblemsInput {
-  patches: PatchMap;
-  bound: Pick<BindResult, 'report' | 'uses'>;
+  /** The bind result at the current clock: the status of each cell, the uses of each cell and the report. */
+  bound: Pick<BindResult, 'report' | 'cells'>;
   config: BindingConfig | null;
   index: CellIndex;
   data: Pick<PanelData, 'errors' | 'error' | 'request' | 'timeRange'>;
@@ -394,7 +394,7 @@ interface StatusGroupAcc {
 
 /** Builds grouped cell-status problems (Q7) and returns the cell ids covered by `status:no-data-*`. */
 function buildStatusProblems(
-  input: Pick<BuildProblemsInput, 'patches' | 'index' | 'queryInfo' | 'editing' | 'showData' | 'data'>
+  input: Pick<BuildProblemsInput, 'index' | 'queryInfo' | 'editing' | 'showData' | 'data'> & { patches: PatchMap }
 ): { items: Array<{ item: ProblemItem; subrank: number }>; noDataStatusCells: Set<string> } {
   const { patches, index, queryInfo, editing, showData, data } = input;
   const groups = new Map<string, StatusGroupAcc>();
@@ -575,13 +575,9 @@ function unknownParentOf(cls: string, config: BindingConfig | null): string | un
 }
 
 /** Finds the first bound `Use` matching `usePath` among `cellIds`. */
-function findUse(
-  usePath: string,
-  cellIds: readonly string[],
-  uses: ReadonlyMap<string, readonly Use[]>
-): Use | undefined {
+function findUse(usePath: string, cellIds: readonly string[], boundCells: CellUses): Use | undefined {
   for (const id of cellIds) {
-    const found = uses.get(id)?.find((u) => u.path === usePath);
+    const found = boundCells.get(id)?.uses.find((u) => u.use.path === usePath)?.use;
     if (found) {
       return found;
     }
@@ -590,23 +586,17 @@ function findUse(
 }
 
 /** True when a `no-series` entry refers to a `status` use. */
-function isStatusUse(
-  entry: Extract<ReportEntry, { kind: 'no-series' }>,
-  uses: ReadonlyMap<string, readonly Use[]>
-): boolean {
-  const found = findUse(entry.use, entry.cellIds, uses);
+function isStatusUse(entry: Extract<ReportEntry, { kind: 'no-series' }>, boundCells: CellUses): boolean {
+  const found = findUse(entry.use, entry.cellIds, boundCells);
   return found ? found.kind === 'status' : parsePath(entry.use).at(-1) === 'status';
 }
 
 /** True when the use of a `many-series` entry accepts `reduce` (`text`, `value`, `updown`), not link-only uses. */
-function supportsReduce(
-  entry: Extract<ReportEntry, { kind: 'many-series' }>,
-  uses: ReadonlyMap<string, readonly Use[]>
-): boolean {
+function supportsReduce(entry: Extract<ReportEntry, { kind: 'many-series' }>, boundCells: CellUses): boolean {
   const found = findUse(
     entry.use,
     entry.cells.map((c) => c.id),
-    uses
+    boundCells
   );
   if (found) {
     return found.kind !== 'up' && found.kind !== 'down' && found.kind !== 'capacity';
@@ -620,7 +610,7 @@ function formatReportGroup(
   group: ReportGroup,
   cells: readonly string[],
   config: BindingConfig | null,
-  uses: ReadonlyMap<string, readonly Use[]>,
+  boundCells: CellUses,
   queryInfo: (refId: string) => QueryInfo
 ): ProblemItem | undefined {
   const entry = group.entries[0];
@@ -776,7 +766,7 @@ function formatReportGroup(
       );
 
     case 'no-series': {
-      const refId = entry.refId ?? findUse(entry.use, entry.cellIds, uses)?.refId;
+      const refId = entry.refId ?? findUse(entry.use, entry.cellIds, boundCells)?.refId;
       const info = refId ? queryInfo(refId) : undefined;
       const ofQuery = refId && info ? ` of ${queryRef(refId, info)}` : '';
       const pathText = paths ?? `\`${entry.use}\``;
@@ -797,14 +787,14 @@ function formatReportGroup(
         findUse(
           entry.use,
           entry.cells.map((c) => c.id),
-          uses
+          boundCells
         )?.refId;
       const info = refId ? queryInfo(refId) : undefined;
       const shown = entry.cells.slice(0, 3).map((c) => `${c.id}: ${c.count}`);
       const more = entry.cells.length - shown.length;
       const cellCounts = more > 0 ? `${shown.join(', ')}, and ${more} more` : shown.join(', ');
       const pathText = paths ?? `\`${entry.use}\``;
-      const action = supportsReduce(entry, uses)
+      const action = supportsReduce(entry, boundCells)
         ? `Add \`reduce\` (\`sum\`, \`max\`, or \`mean\`) to ${pathText}.`
         : `Add a label to the \`match\` so that each link gets one series.`;
       return make(
@@ -974,7 +964,7 @@ function formatReportGroup(
  * - Order: panel problems first, then cell problems; worst severity first; then most affected cells first.
  */
 export function buildProblems(input: BuildProblemsInput): ProblemItem[] {
-  const { patches, bound, config, index, data, queryInfo, editing, showData } = input;
+  const { bound, config, index, data, queryInfo, editing, showData } = input;
   const collected: Array<{ item: ProblemItem; subrank: number; seq: number }> = [];
   let seq = 0;
   const push = (item: ProblemItem, subrank = 50) => {
@@ -990,7 +980,7 @@ export function buildProblems(input: BuildProblemsInput): ProblemItem[] {
 
   if (showData) {
     for (const f of usedFailures) {
-      const cells = inIndex(failureCells(f, bound.uses), index);
+      const cells = inIndex(failureCells(f, bound.cells), index);
       push(formatQueryFailure(f, cells));
     }
   }
@@ -1002,7 +992,7 @@ export function buildProblems(input: BuildProblemsInput): ProblemItem[] {
 
   // Cell-status problems (data + status:missing-timestamp setup)
   const { items: statusItems, noDataStatusCells } = buildStatusProblems({
-    patches,
+    patches: patchesOf(bound.cells),
     index,
     queryInfo,
     editing,
@@ -1026,7 +1016,7 @@ export function buildProblems(input: BuildProblemsInput): ProblemItem[] {
     // Q3: hide `no-series` for `status` on cells that already show `status:no-data-*`.
     const filtered: ReportEntry[] = [];
     for (const entry of raw) {
-      if (entry.kind === 'no-series' && noDataStatusCells.size > 0 && isStatusUse(entry, bound.uses)) {
+      if (entry.kind === 'no-series' && noDataStatusCells.size > 0 && isStatusUse(entry, bound.cells)) {
         const remaining = entry.cellIds.filter((id) => !noDataStatusCells.has(id));
         if (remaining.length > 0) {
           filtered.push({ ...entry, cellIds: remaining });
@@ -1039,8 +1029,8 @@ export function buildProblems(input: BuildProblemsInput): ProblemItem[] {
     // Keep distinct `no-series`, `many-series`, and `capacity-fallback` uses separate when their query differs.
     const groups = groupReport(filtered, config);
     for (const group of groups) {
-      const cells = inIndex(groupCells(group, bound.uses), index);
-      const item = formatReportGroup(group, cells, config, bound.uses, queryInfo);
+      const cells = inIndex(groupCells(group, bound.cells), index);
+      const item = formatReportGroup(group, cells, config, bound.cells, queryInfo);
       if (item) {
         push(item);
       }

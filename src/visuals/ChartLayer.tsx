@@ -17,10 +17,9 @@ import {
 import { parseViewBox, type ViewBox } from '../render/zoom';
 import type { CellEntry, CellIndex } from '../types';
 import type { BindResult } from '../binding/bind';
-import type { UsePath } from '../binding/report';
+import { chartUses, type ChartUse } from '../binding/chartUses';
 import { isPast } from '../binding/status';
 import { chartRow, staleDeadline, type CardContext, type CardRow } from '../interact/cardModel';
-import type { ChartConfig } from '../model/v4';
 import { ChartHover } from './ChartHover';
 import { lineHistory, SparklineView } from './SparklineView';
 import { BarGaugeView } from './BarGaugeView';
@@ -41,40 +40,23 @@ interface StageProps {
   interactive?: boolean;
 }
 
-/** One chart region of a cell (spec 3.9): the `chart` of its effective class and the YAML path of the chart. */
-export interface ChartUse {
-  cellId: string;
-  chart: ChartConfig;
-  /** `classes.<class>.chart` or `overrides.<id>.chart`; an `updown` chart reads the uses `<path>.a2b` and `.b2a` */
-  path: UsePath;
-}
-
 /**
  * The input: the chart uses of the bind (spec 3.2 step 4 and 11). A region reads the series of its uses from the
  * bind and builds with the rules of a card row; it runs no query of its own.
  */
 export interface ChartLayerProps extends StageProps {
   charts: ChartUse[];
+  /** the bind result at the current clock */
   bound: BindResult;
-  /** the theme, the panel data and the classes of the bind */
+  /** the theme and the diagram of the bind */
   ctx: CardContext;
+  /** the time range of the panel data: the X range of each chart */
+  timeRange: TimeRange;
+  /** the time zone of the request of the panel data */
+  timeZone?: string;
 }
 
-/** The chart regions of the bind: one for each cell whose effective class has a `chart` (spec 3.9). */
-export function chartUses(bound: BindResult): ChartUse[] {
-  const charts: ChartUse[] = [];
-  for (const [cellId, uses] of bound.uses) {
-    // an `updown` chart has two uses, `<path>.a2b` and `<path>.b2a`: the first gives the chart
-    const use = uses.find((u) => u.kind === 'chart');
-    if (!use?.row || use.row.kind === 'metadata' || use.row.kind === 'drilldown') {
-      continue;
-    }
-    const chart = use.row;
-    const path = chart.kind === 'updown' ? use.path.replace(/\.a2b$/, '') : use.path;
-    charts.push({ cellId, chart, path });
-  }
-  return charts;
-}
+export { chartUses, type ChartUse };
 
 const NO_DEADLINES: readonly number[] = [];
 
@@ -860,8 +842,8 @@ function ChartRegion({
         row={row}
         width={width}
         height={height}
-        timeRange={ctx.data.timeRange}
-        timeZone={ctx.data.request?.timezone}
+        timeRange={props.timeRange}
+        timeZone={props.timeZone}
         stale={stale}
       />
     </div>,

@@ -59,3 +59,68 @@ export type ReportEntry =
   | { kind: 'no-edge-ends'; reason: string; cellIds: string[] }
   | { kind: 'unused-field'; cls: string; field: string; cellIds: string[] }
   | { kind: 'class-no-cells'; cls: string };
+
+/** A report entry that lists the cells it applies to. */
+export type CellsEntry = Extract<ReportEntry, { cellIds: string[] }>;
+/** The same entry without its cells: the key that the collector merges the cells under. */
+export type CellsFree = CellsEntry extends infer E ? (E extends CellsEntry ? Omit<E, 'cellIds'> : never) : never;
+
+/**
+ * The report of one bind: each entry once, in the order of its first sight, the cells of an entry merged in the
+ * order of the cells. The order of the entries is part of the interface: the match report shows them in this order.
+ */
+export class Report {
+  readonly entries: ReportEntry[];
+  private readonly byKey = new Map<string, ReportEntry>();
+  /** the cells of each entry that has cells: the check for a repeat is O(1) */
+  private readonly cellsOf = new Map<ReportEntry, Set<string>>();
+
+  /** `first` holds the entries of the validation: they stay first and they are not merged. */
+  constructor(first: readonly ReportEntry[] = []) {
+    this.entries = [...first];
+  }
+
+  /** Adds an entry that has no cells, unless the same entry is in the report already. */
+  once(entry: ReportEntry): void {
+    const key = JSON.stringify(entry);
+    if (!this.byKey.has(key)) {
+      this.byKey.set(key, entry);
+      this.entries.push(entry);
+    }
+  }
+
+  /** Adds the cell to the entry with the same fields; a cell is in an entry once. */
+  cell(entry: CellsFree, cellId: string): void {
+    const key = JSON.stringify(entry);
+    let found = this.byKey.get(key) as CellsEntry | undefined;
+    if (!found) {
+      found = { ...entry, cellIds: [] } as CellsEntry;
+      this.byKey.set(key, found);
+      this.entries.push(found);
+      this.cellsOf.set(found, new Set());
+    }
+    const seen = this.cellsOf.get(found)!;
+    if (!seen.has(cellId)) {
+      seen.add(cellId);
+      found.cellIds.push(cellId);
+    }
+  }
+
+  /** Adds the cells of an entry that another module made (the capacity), one by one. */
+  cells(entry: CellsEntry): void {
+    const { cellIds, ...rest } = entry;
+    cellIds.forEach((id) => this.cell(rest as CellsFree, id));
+  }
+
+  /** Adds the count of one cell to the `many-series` entry of the class and the use. */
+  manySeries(cls: string, use: UsePath, id: string, count: number, refId?: string): void {
+    const key = JSON.stringify(['many-series', cls, use]);
+    let found = this.byKey.get(key) as Extract<ReportEntry, { kind: 'many-series' }> | undefined;
+    if (!found) {
+      found = { kind: 'many-series', cls, use, ...(refId ? { refId } : {}), cells: [] };
+      this.byKey.set(key, found);
+      this.entries.push(found);
+    }
+    found.cells.push({ id, count });
+  }
+}

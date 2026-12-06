@@ -222,9 +222,9 @@ describe('the consumer harness', () => {
     });
 
     it('are the patches of the panel bind, which has only the present names', async () => {
-      const { bind } = await import('./binding/bind');
+      const { bind, patchesOf } = await import('./binding/bind');
       const { input, patches } = await bound();
-      const panel = bind(input).patches;
+      const panel = patchesOf(bind(input).cells);
       expect([...patches.keys()]).toEqual([...panel.keys()]);
       for (const [id, patch] of panel) {
         expect(patches.get(id)).toEqual(patch);
@@ -233,6 +233,177 @@ describe('the consumer harness', () => {
         }
         expect(patch.status === undefined || !('severity' in patch.status)).toBe(true);
       }
+    });
+  });
+
+  describe('the result of bind', () => {
+    /** A link that reads its key from its source end, with a capacity, a failed match and an unknown query. */
+    async function linked() {
+      const harness = await import('./harness');
+      const svg = harness.sanitizeSvg(`<svg xmlns="http://www.w3.org/2000/svg">
+        <g data-cell-id="sw" data-meta-key="sw-a"><rect width="40" height="20"/></g>
+        <g data-cell-id="port" data-meta-port="1"><rect width="4" height="4"/></g>
+        <g data-cell-id="host" data-meta-bind="host" data-meta-key="host-a"><rect width="40" height="20"/></g>
+        <g data-cell-id="lost" data-meta-bind="host"><rect width="40" height="20"/></g>
+        <g data-cell-id="other" data-meta-bind="nope"><rect width="40" height="20"/></g>
+        <g data-cell-id="link" data-meta-bind="lan" data-meta-cap="1G">
+          <path d="M 0 0 L 100 0" fill="none" pointer-events="stroke"/>
+        </g>
+      </svg>`);
+      const xml = `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="sw" parent="1"/><mxCell id="port" parent="sw"/><mxCell id="host" parent="1"/>
+        <mxCell id="link" parent="1" edge="1" source="port" target="host"/>
+      </root></mxGraphModel>`;
+      const frame = (refId: string, labels: Record<string, string>): PanelData['series'][number] => ({
+        refId,
+        length: 1,
+        fields: [
+          { name: 'Time', type: FieldType.time, config: {}, values: [120_000] },
+          { name: 'Value', type: FieldType.number, config: { unit: 'bps' }, labels, values: [1000] },
+        ],
+      });
+      const input = {
+        index: harness.buildCellIndex(harness.mountSvg(document.createElement('div'), svg.svg)),
+        xml,
+        validated: harness.validateConfig({
+          version: 4,
+          classes: {
+            host: { match: { key: 'job' }, status: 'up', rows: [{ kind: 'value', query: 'gone' }] },
+            lan: { match: { key: 'name', port: 'device' }, up: 'tx', down: 'rx' },
+          },
+        }),
+        data: {
+          ...panelData([
+            frame('up', { job: 'host-a' }),
+            frame('tx', { name: 'sw-a', device: '1' }),
+            frame('rx', { name: 'sw-a', device: '1' }),
+          ]),
+          request: { targets: [{ refId: 'up' }, { refId: 'tx' }, { refId: 'rx' }] } as never,
+        },
+        ctx,
+      };
+      return { harness, input, result: harness.bind(input) };
+    }
+
+    it('has the bound cells of the panel bind: the patch, the uses with their series, and the class', async () => {
+      const { bind } = await import('./binding/bind');
+      const { input, result } = await linked();
+      const panel = bind(input);
+      expect([...result.boundCells.keys()]).toEqual([...panel.cells.keys()]);
+      expect(result.byClass).toEqual(panel.byClass);
+      expect(result.report).toEqual(panel.report);
+      expect(result.deadlines).toEqual(panel.deadlines);
+      for (const [id, cell] of panel.cells) {
+        expect(result.boundCells.get(id), id).toEqual(cell);
+      }
+      const link = result.boundCells.get('link')!;
+      expect(link.cls?.name).toBe('lan');
+      expect(link.uses.map((u) => [u.use.path, u.series.length])).toEqual([
+        ['classes.lan.up', 1],
+        ['classes.lan.down', 1],
+      ]);
+      expect(link.measured).toMatchObject({ end: 'source', reason: 'only' });
+      expect(link.capacity?.a2b).toMatchObject({ amount: 1e9, source: 'attr' });
+      expect(link.inherited?.get('key')).toMatchObject({ value: 'sw-a', cellId: 'sw', via: 'end' });
+      expect(link.matchOrigin).toBe('classes.lan.match');
+      // a cell that cannot bind has only the patch that paints it as unavailable
+      expect(result.boundCells.get('other')).toMatchObject({
+        uses: [],
+        patch: { unavailable: { reason: 'Unknown class' } },
+      });
+      expect(result.boundCells.get('other')?.cls).toBeUndefined();
+    });
+
+    it('keeps `cells` as the earlier map of each class to the ids of its cells', async () => {
+      const { result } = await linked();
+      expect(result.cells.get('host')).toEqual(['host', 'lost']);
+      expect(result.cells.get('lan')).toEqual(['link']);
+      expect([...result.cells]).toEqual([
+        ['host', ['host', 'lost']],
+        ['lan', ['link']],
+      ]);
+      // the present name of the same map
+      expect(result.cells).toBe(result.byClass);
+      // a cell id is not a key: the bound cells are in `boundCells`
+      expect(result.cells.get('link')).toBeUndefined();
+      expect(result.boundCells.get('link')?.cls?.name).toBe('lan');
+    });
+
+    it('has each earlier map as a view of the cells', async () => {
+      const { result } = await linked();
+      const { boundCells: cells } = result;
+      const bound = [...cells].filter(([, cell]) => cell.cls);
+      expect([...result.patches.keys()]).toEqual(['other', 'host', 'lost', 'link']);
+      for (const [id, patch] of result.patches) {
+        expect(patch, id).toBe(cells.get(id)!.patch);
+      }
+      expect([...result.uses.keys()]).toEqual(['host', 'lost', 'link']);
+      expect([...result.series.keys()]).toEqual([...result.uses.keys()]);
+      expect([...result.resolved.keys()]).toEqual([...result.uses.keys()]);
+      for (const [id, cell] of bound) {
+        expect(result.uses.get(id), id).toEqual(cell.uses.map((u) => u.use));
+        expect([...result.series.get(id)!], id).toEqual(cell.uses.map((u) => [u.use.path, u.series]));
+        expect(result.matchOrigins.get(id), id).toBe(cell.matchOrigin);
+      }
+      expect([...result.matchOrigins.keys()]).toEqual([...result.uses.keys()]);
+      expect([...result.inherited]).toEqual([['link', cells.get('link')!.inherited]]);
+      expect([...result.capacity]).toEqual([['link', cells.get('link')!.capacity]]);
+      expect([...result.measured]).toEqual([['link', cells.get('link')!.measured]]);
+      expect(result.uses.get('other')).toBeUndefined();
+    });
+
+    it('gives the resolved matchers of a use, or why its match fails, in the earlier shape', async () => {
+      const { result } = await linked();
+      expect(result.resolved.get('host')?.get('classes.host.status')).toEqual({
+        matchers: [{ label: 'job', op: '=', value: 'host-a' }],
+      });
+      // an unknown query keeps its resolved matchers
+      expect(result.resolved.get('host')?.get('classes.host.rows[0]')).toEqual({
+        matchers: [{ label: 'job', op: '=', value: 'host-a' }],
+      });
+      expect(result.resolved.get('lost')?.get('classes.host.status')).toEqual({ problem: 'Missing attribute key' });
+      // an unknown query whose match fails too keeps the reason of the match
+      expect(result.resolved.get('lost')?.get('classes.host.rows[0]')).toEqual({ problem: 'Missing attribute key' });
+      expect(result.boundCells.get('lost')?.uses[1]).toMatchObject({
+        problem: { kind: 'unknown-query', reason: 'Unknown query' },
+        matchProblem: { reason: 'Missing attribute key' },
+      });
+    });
+
+    it('finds the candidates of a cell from the result', async () => {
+      const { harness, input, result } = await linked();
+      const frames = new Map<string, PanelData['series']>();
+      for (const frame of input.data.series) {
+        frames.set(frame.refId!, [...(frames.get(frame.refId!) ?? []), frame]);
+      }
+      const ends = { index: input.index, ...harness.edgeEnds(input.xml, input.index) };
+      // `lost` has no key: the one series of `up` gives the value of the attribute
+      expect(harness.candidatesFor('lost', result, frames, { index: input.index, ends })).toEqual([
+        {
+          use: 'classes.host.status',
+          target: 'lost',
+          attr: 'key',
+          value: 'host-a',
+          labels: { job: 'host-a' },
+          via: 'any',
+        },
+      ]);
+      expect(harness.candidatesFor('host', result, frames, { index: input.index, ends })).toEqual([]);
+    });
+
+    it('builds a card and a history from the result, with the context of earlier scripts', async () => {
+      const { harness, input, result } = await linked();
+      const context = { ...ctx, index: input.index, xml: input.xml, validated: input.validated, data: input.data };
+      const card = harness.buildCard('link', result, context);
+      expect(card.rows).toEqual([]);
+      const use = result.uses.get('link')!.find((u) => u.kind === 'up')!;
+      expect(harness.historyOf('link', use, result, context)).toMatchObject({ kind: 'history', state: 'ready' });
+      // the config and the data of the context are not read: the row is the same without them
+      const plain = harness.historyOf('link', use, result, { ...ctx, index: input.index });
+      expect({ ...plain, format: undefined }).toEqual({
+        ...harness.historyOf('link', use, result, context),
+        format: undefined,
+      });
     });
   });
 

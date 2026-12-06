@@ -1,6 +1,5 @@
-import type { BindResult } from '../../binding/bind';
+import type { BindResult, BoundUse } from '../../binding/bind';
 import type { ResolvedClass } from '../../binding/classes';
-import type { Use } from '../../binding/uses';
 import { parsePath, yamlPath } from '../../model/yamlPath';
 
 /** The count of series of a use on one cell; red for 0 (spec 5.3). */
@@ -27,12 +26,12 @@ const baseOf = (path: string) => path.replace(/\.(?:a2b|b2a)$/, '');
 const under = (path: string, field: string) => path === field || path.startsWith(`${field}.`);
 
 /** The first use of a cell: the status, else the first row, else `up`, else `text`, else `chart`. */
-export function firstUses(uses: Use[]): Use[] {
+export function firstUses(uses: BoundUse[]): BoundUse[] {
   for (const kind of FIRST) {
-    const first = uses.find((u) => u.kind === kind);
+    const first = uses.find((u) => u.use.kind === kind);
     if (first) {
-      const base = baseOf(first.path);
-      return uses.filter((u) => u.kind === kind && baseOf(u.path) === base);
+      const base = baseOf(first.use.path);
+      return uses.filter((u) => u.use.kind === kind && baseOf(u.use.path) === base);
     }
   }
   return [];
@@ -42,12 +41,11 @@ export function firstUses(uses: Use[]): Use[] {
  * The count of a group of uses on one cell. An `updown` use has one use per direction: the count is the count of
  * the direction with the fewest series. Undefined for no use.
  */
-export function badgeOf(cellId: string, uses: Use[], bound: BindResult): Badge | undefined {
+export function badgeOf(uses: BoundUse[]): Badge | undefined {
   if (!uses.length) {
     return undefined;
   }
-  const series = bound.series.get(cellId);
-  const count = Math.min(...uses.map((u) => series?.get(u.path)?.length ?? 0));
+  const count = Math.min(...uses.map((u) => u.series.length));
   return { count, red: count === 0 };
 }
 
@@ -66,8 +64,8 @@ export function badgeOf(cellId: string, uses: Use[], bound: BindResult): Badge |
 export function cellsForPath(path: string, bound: BindResult, classes: Map<string, ResolvedClass>): CellSet {
   const [root, name, field, index] = parsePath(path);
   const badges = new Map<string, Badge>();
-  const badge = (cellId: string, uses: (all: Use[]) => Use[]) => {
-    const found = badgeOf(cellId, uses(bound.uses.get(cellId) ?? []), bound);
+  const badge = (cellId: string, uses: (all: BoundUse[]) => BoundUse[]) => {
+    const found = badgeOf(uses(bound.cells.get(cellId)?.uses ?? []));
     if (found) {
       badges.set(cellId, found);
     }
@@ -79,26 +77,28 @@ export function cellsForPath(path: string, bound: BindResult, classes: Map<strin
   if (root !== 'classes' || typeof name !== 'string') {
     return { cells: [], lighter: [], badges };
   }
-  const cellsOf = (names: string[]) => names.flatMap((n) => bound.cells.get(n) ?? []);
+  const cellsOf = (names: string[]) => names.flatMap((n) => bound.byClass.get(n) ?? []);
 
   if (field === 'rows' && typeof index === 'number') {
     const origin = yamlPath(['classes', name, 'rows', index]);
     const holders = [...classes.values()].filter((c) => c.rows.some((row) => row.origin === origin));
     const cells = cellsOf(holders.map((c) => c.name));
-    cells.forEach((id) => badge(id, (uses) => uses.filter((u) => u.kind === 'row' && under(u.path, origin))));
+    cells.forEach((id) => badge(id, (uses) => uses.filter((u) => u.use.kind === 'row' && under(u.use.path, origin))));
     return { cells, lighter: [], badges };
   }
 
-  const cells = bound.cells.get(name) ?? [];
+  const cells = bound.byClass.get(name) ?? [];
   const children = [...classes.values()].filter((c) => c.name !== name && c.chain.includes(name));
   const lighter = cellsOf(children.map((c) => c.name));
   if (field === 'match') {
     const own = yamlPath(['classes', name, 'match']);
     // a cell with an override match has the origin of the override: its match is not this block
-    [...cells, ...lighter].filter((id) => bound.matchOrigins.get(id) === own).forEach((id) => badge(id, firstUses));
+    [...cells, ...lighter]
+      .filter((id) => bound.cells.get(id)?.matchOrigin === own)
+      .forEach((id) => badge(id, firstUses));
   } else if (typeof field === 'string' && USE_FIELDS.has(field)) {
     const own = yamlPath(['classes', name, field]);
-    [...cells, ...lighter].forEach((id) => badge(id, (uses) => uses.filter((u) => under(u.path, own))));
+    [...cells, ...lighter].forEach((id) => badge(id, (uses) => uses.filter((u) => under(u.use.path, own))));
   }
   return { cells, lighter, badges };
 }

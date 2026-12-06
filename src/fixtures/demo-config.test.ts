@@ -358,9 +358,9 @@ describe('v4 demo configs', () => {
           .map((entry) => [
             entry.meta.id,
             Object.fromEntries(
-              [...(result.series.get(entry.meta.id) ?? [])].map(([path, list]) => [
-                path,
-                list.map((s) => JSON.stringify(Object.entries(s.labels).sort())).sort(),
+              (result.cells.get(entry.meta.id)?.uses ?? []).map(({ use, series }) => [
+                use.path,
+                series.map((s) => JSON.stringify(Object.entries(s.labels).sort())).sort(),
               ])
             ),
           ])

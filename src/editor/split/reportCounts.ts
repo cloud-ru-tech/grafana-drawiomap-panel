@@ -41,27 +41,27 @@ export function reportCounts(
     [...classes.keys()].map((name) => [name, { cells: 0, zero: 0, one: 0, many: 0, unmeasured: 0, inherited: 0 }])
   );
   const perUse = new Map<UsePath, SeriesCounts>();
-  for (const [name, cells] of bound.cells) {
+  for (const [name, cells] of bound.byClass) {
     const counts = perClass.get(name);
     if (!counts) {
       continue;
     }
     for (const cellId of cells) {
+      const cell = bound.cells.get(cellId);
       counts.cells++;
-      if (bound.measured.get(cellId)?.end === 'none') {
+      if (cell?.measured?.end === 'none') {
         counts.unmeasured++;
       }
-      if (bound.inherited.get(cellId)?.size) {
+      if (cell?.inherited?.size) {
         counts.inherited++;
       }
-      const uses = bound.uses.get(cellId) ?? [];
-      const series = bound.series.get(cellId);
-      for (const use of uses) {
+      const uses = cell?.uses ?? [];
+      for (const { use, series } of uses) {
         const of = perUse.get(use.path) ?? { zero: 0, one: 0, many: 0 };
-        add(of, series?.get(use.path)?.length ?? 0);
+        add(of, series.length);
         perUse.set(use.path, of);
       }
-      const first = badgeOf(cellId, firstUses(uses), bound);
+      const first = badgeOf(firstUses(uses));
       if (first) {
         add(counts, first.count);
       }

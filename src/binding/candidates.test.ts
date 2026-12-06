@@ -4,7 +4,8 @@ import { cellMetaFromAttrs } from '../adapter/portograph';
 import { panelQueries } from '../query/panelQueries';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex } from '../types';
-import { bind } from './bind';
+import { bind, boundUse } from './bind';
+import { seriesOf } from './boundTestKit';
 import { candidatesFor, type Candidate } from './candidates';
 import { bindContextFor } from './context';
 import { endContextOf } from './edgeEnds';
@@ -161,12 +162,7 @@ describe('candidatesFor', () => {
       { target: 'pb', attr: 'key', value: 'new' },
     ]);
     for (const candidate of found) {
-      expect(
-        after(candidate)
-          .series.get('a')
-          ?.get(candidate.use)
-          ?.map((s) => s.labels)
-      ).toEqual([labels]);
+      expect(seriesOf(after(candidate), 'a', candidate.use)?.map((s) => s.labels)).toEqual([labels]);
     }
   });
 
@@ -242,7 +238,11 @@ describe('candidatesFor', () => {
       [['a', { bind: 'host', key: 'node-rtr-a' }]],
       [frame({ job: 'node-rtr-a', device: 'eth1' }), frame({ job: 'node-rtr-b', device: 'eth2' })]
     );
-    expect(result.resolved.get('a')?.get('classes.host.status')).toEqual({ problem: 'Missing attribute port' });
+    expect(boundUse(result.cells.get('a'), 'classes.host.status')?.problem).toEqual({
+      kind: 'missing-attr',
+      reason: 'Missing attribute port',
+      attr: 'port',
+    });
     expect(candidates().map(({ attr, value }) => ({ attr, value }))).toEqual([{ attr: 'port', value: 'eth1' }]);
   });
 
@@ -270,7 +270,7 @@ describe('candidatesFor', () => {
       [frame({ job: 'node-rtr-a', device: 'eth1' })],
       xml
     );
-    expect(result.measured.get('a')?.end).toBe('target');
+    expect(result.cells.get('a')?.measured?.end).toBe('target');
     expect(candidates().map(({ target, attr, value }) => ({ target, attr, value }))).toEqual([
       { target: 'pb', attr: 'port', value: 'eth1' },
     ]);

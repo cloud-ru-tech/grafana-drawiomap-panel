@@ -16,9 +16,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { assignTitles } from '../adapter/cellTitle';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bindContextFor } from '../binding/context';
-import { bind } from '../binding/bind';
+import { bind, type BoundUse } from '../binding/bind';
+import { usesOf } from '../binding/boundTestKit';
 import { withValue } from '../binding/halfTestKit';
 import { validateConfig } from '../model/validate';
+import type { Series } from '../query/snapshot';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { tooltipRows } from '../visuals/hoverSample';
 import { buildCard, chartRow, MAX_LINES, type CardContext, type HistoryRow } from './cardModel';
@@ -84,7 +86,7 @@ function card(classes: Record<string, unknown>, frames: DataFrame[], timeRange?:
   const validated = validateConfig({ version: 4, classes });
   const data = panelData(frames, timeRange);
   const bound = bind({ index, validated, data, ctx: bindCtx });
-  const ctx: CardContext = { theme, replaceVariables: (s) => s, index, validated, data };
+  const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
   return buildCard('ap', bound, ctx);
 }
 
@@ -133,7 +135,7 @@ describe('buildCard: drawn link titles', () => {
     const { index, validated, data } = fixture();
     expect(index.get('l')?.meta.title).toBe('A ↔ B');
     const xml = reconnected;
-    const ctx = { theme, replaceVariables: (s: string) => s, index, xml, validated, data };
+    const ctx = { theme, replaceVariables: (s: string) => s, index, xml };
     const parse = vi.spyOn(DOMParser.prototype, 'parseFromString');
     try {
       const bound = bind({ index, xml, validated, data, ctx: bindCtx });
@@ -157,18 +159,14 @@ describe('buildCard: drawn link titles', () => {
     const { index, validated, data } = fixture();
     const xml = `<mxGraphModel><root><mxCell id="l" edge="1" ${ends}/></root></mxGraphModel>`;
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
-    expect(buildCard('l', bound, { theme, replaceVariables: (s) => s, index, xml, validated, data }).title).toBe(
-      expected
-    );
+    expect(buildCard('l', bound, { theme, replaceVariables: (s) => s, index, xml }).title).toBe(expected);
   });
 
   it('keeps the pg title for a compressed page', () => {
     const { index, validated, data } = fixture();
     const xml = '<mxfile><diagram id="p1">7VnRbtowFP0a</diagram></mxfile>';
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
-    expect(buildCard('l', bound, { theme, replaceVariables: (s) => s, index, xml, validated, data }).title).toBe(
-      'A ↔ B'
-    );
+    expect(buildCard('l', bound, { theme, replaceVariables: (s) => s, index, xml }).title).toBe('A ↔ B');
   });
 
   it.each([
@@ -178,9 +176,7 @@ describe('buildCard: drawn link titles', () => {
     const { index, validated, data } = fixture({ label: 'A' }, { label });
     const xml = reconnected;
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
-    expect(buildCard('l', bound, { theme, replaceVariables: (s) => s, index, xml, validated, data }).title).toBe(
-      expected
-    );
+    expect(buildCard('l', bound, { theme, replaceVariables: (s) => s, index, xml }).title).toBe(expected);
   });
 
   it('names the drawn port with its node and port labels', () => {
@@ -193,9 +189,7 @@ describe('buildCard: drawn link titles', () => {
     });
     const xml = reconnected;
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
-    expect(buildCard('l', bound, { theme, replaceVariables: (s) => s, index, xml, validated, data }).title).toBe(
-      'A ↔ Switch C Port C'
-    );
+    expect(buildCard('l', bound, { theme, replaceVariables: (s) => s, index, xml }).title).toBe('A ↔ Switch C Port C');
   });
 });
 
@@ -218,7 +212,7 @@ describe('buildCard: link row capacity (spec 3.8, A4)', () => {
     const data = panelData(frames);
     const xml = '<mxGraphModel><root><mxCell id="ap" edge="1" source="a" target="b"/></root></mxGraphModel>';
     const bound = bind({ index, validated, data, xml, ctx: bindCtx });
-    return buildCard('ap', bound, { theme, replaceVariables: (s) => s, index, validated, data }).rows[0];
+    return buildCard('ap', bound, { theme, replaceVariables: (s) => s, index }).rows[0];
   };
   const texts = (row: ReturnType<typeof linkRow>) => row.directions!.map((d) => d.text);
 
@@ -255,10 +249,10 @@ describe('buildCard: link row capacity (spec 3.8, A4)', () => {
       }))
     );
     const bound = bind({ index, validated, data, ctx: bindCtx });
-    const link = bound.patches.get('ap')!.link!;
+    const link = bound.cells.get('ap')!.patch!.link!;
     expect(link.a2b).toMatchObject({ percent: 80, color: theme.visualization.getColorByName('green') });
     expect(link.b2a).toMatchObject({ percent: 20, color: theme.visualization.getColorByName('green') });
-    const row = buildCard('ap', bound, { theme, replaceVariables: (s) => s, index, validated, data }).rows[0];
+    const row = buildCard('ap', bound, { theme, replaceVariables: (s) => s, index }).rows[0];
     expect(row.directions!.map((d) => d.color)).toEqual([link.a2b!.color, link.b2a!.color]);
     expect(texts(row)).toEqual(['8.00 Tb/s · 80% of 10 Tb/s', '2.00 Tb/s · 20% of 10 Tb/s']);
     expect(data.series[0].fields[1].config.unit).toBe('bps');
@@ -551,7 +545,7 @@ describe('card and chart feeds from Use.end (S4c)', () => {
       '<mxCell id="a" parent="1"/><mxCell id="b" parent="1"/><mxCell id="p" parent="b"/>' +
       '<mxCell id="l" parent="1" edge="1" source="a" target="p"/></root></mxGraphModel>';
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
-    const ctx: CardContext = { theme, replaceVariables: (s) => s, index, validated, data };
+    const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
     const row = buildCard('l', bound, ctx).rows[0];
     const chart = chartRow(
       { cellId: 'l', path: 'classes.lan.chart', chart: { kind: 'updown', up: 'tx', down: 'rx' } },
@@ -587,7 +581,7 @@ describe('card and chart feeds from Use.end (S4c)', () => {
     [true, true],
   ])('AC22: row own=%s and chart own=%s keep their own feeds', (rowOwn, chartOwn) => {
     const { row, chart, bound } = build(undefined, rowOwn, chartOwn);
-    expect(withValue(bound.patches.get('l')?.link?.a2b).value).toBe(2e6);
+    expect(withValue(bound.cells.get('l')?.patch?.link?.a2b).value).toBe(2e6);
     for (const [model, own] of [
       [row, rowOwn],
       [chart, chartOwn],
@@ -605,7 +599,7 @@ describe('card and chart feeds from Use.end (S4c)', () => {
     const after = build(undefined, true, true, true);
     expect(directionValues(after.row)).toEqual(directionValues(before.row));
     expect(directionValues(after.chart)).toEqual(directionValues(before.chart));
-    expect(after.bound.measured.get('l')).toMatchObject({ end: 'target', reason: 'only' });
+    expect(after.bound.cells.get('l')?.measured).toMatchObject({ end: 'target', reason: 'only' });
   });
 
   it.each([false, true])('AC13: preserves at=target on a vertex, port=%s', (port) => {
@@ -636,11 +630,11 @@ describe('card and chart feeds from Use.end (S4c)', () => {
       frame('rx', { job: 'node-a' }, [2e6], { unit: 'bps' }),
     ]);
     const bound = bind({ index, validated, data, ctx: bindCtx });
-    const ctx: CardContext = { theme, replaceVariables: (s) => s, index, validated, data };
+    const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
     const row = buildCard('v', bound, ctx).rows[0];
     const region = chartRow({ cellId: 'v', path: 'classes.lan.chart', chart }, bound, ctx)!;
-    expect(bound.measured.has('v')).toBe(false);
-    expect(bound.uses.get('v')!.every((u) => u.end === 'target')).toBe(true);
+    expect(bound.cells.get('v')?.measured).toBeUndefined();
+    expect(usesOf(bound, 'v')!.every((u) => u.end === 'target')).toBe(true);
     for (const model of [row, region]) {
       expect(model.directions!.map((d) => [d.direction, d.text, d.mirrored])).toEqual([
         ['up', '7 Mb/s', false],
@@ -650,7 +644,7 @@ describe('card and chart feeds from Use.end (S4c)', () => {
   });
 });
 
-describe('card capacity from BindResult.capacity (S5)', () => {
+describe('card capacity from the bound cell (S5)', () => {
   const build = () => {
     const index = indexOf([
       ['a', {}],
@@ -679,7 +673,7 @@ describe('card capacity from BindResult.capacity (S5)', () => {
       '<mxCell id="a" parent="1"/><mxCell id="b" parent="1"/><mxCell id="pa" parent="a"/><mxCell id="pb" parent="b"/>' +
       '<mxCell id="l" parent="1" edge="1" source="pa" target="pb"/></root></mxGraphModel>';
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
-    const ctx: CardContext = { theme, replaceVariables: (s) => s, index, validated, data };
+    const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
     return { row: buildCard('l', bound, ctx).rows[0], bound };
   };
 
@@ -704,8 +698,8 @@ describe('card capacity from BindResult.capacity (S5)', () => {
       '<mxCell id="a" parent="1"/><mxCell id="pa" parent="a"/><mxCell id="b" parent="1"/>' +
       '<mxCell id="l" parent="1" edge="1" source="pa" target="b"/></root></mxGraphModel>';
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
-    const ctx: CardContext = { theme, replaceVariables: (s) => s, index, validated, data };
-    expect(bound.capacity.get('l')?.a2b).toEqual({ amount: 50e6, source: 'attr', cellId: 'pa' });
+    const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
+    expect(bound.cells.get('l')?.capacity?.a2b).toEqual({ amount: 50e6, source: 'attr', cellId: 'pa' });
     expect(buildCard('l', bound, ctx).rows[0].directions!.map((d) => d.text)).toEqual([
       '7 Mb/s · 14% of 50 Mb/s',
       '2 Mb/s · 20% of 10 Mb/s',
@@ -714,7 +708,7 @@ describe('card capacity from BindResult.capacity (S5)', () => {
 
   it('AC27: an unmeasured link with a dependent capacity query: the card shows 14% of the own cap', () => {
     const { row, bound } = build();
-    expect(bound.measured.get('l')).toMatchObject({ end: 'none' });
+    expect(bound.cells.get('l')?.measured).toMatchObject({ end: 'none' });
     expect(bound.report.map((e) => e.kind)).toEqual(['unmeasured-link']);
     expect(row.directions!.map((d) => d.text)).toEqual(['7 Mb/s · 14% of 50 Mb/s', '2 Mb/s · 20% of 10 Mb/s']);
   });
@@ -748,8 +742,6 @@ describe('buildCard: the placeholder data of scenes before the first query resul
       theme,
       replaceVariables: (s) => s,
       index,
-      validated,
-      data: emptyPanelData,
     });
     expect(preCard.rows).toMatchObject([
       { kind: 'status', status: 'missing', text: 'Loading data' },
@@ -769,8 +761,6 @@ describe('buildCard: the placeholder data of scenes before the first query resul
       theme,
       replaceVariables: (s) => s,
       index,
-      validated,
-      data: realDone,
     });
     expect(doneCard.rows).toMatchObject([
       { kind: 'status', status: 'down', text: 'No data' },
@@ -801,7 +791,7 @@ describe('buildCard: the placeholder data of scenes before the first query resul
       },
     };
     const bound = bind({ index, validated, data, ctx: bindCtx });
-    const ctx = (editing: boolean) => ({ theme, replaceVariables: (s: string) => s, index, validated, data, editing });
+    const ctx = (editing: boolean) => ({ theme, replaceVariables: (s: string) => s, index, editing });
 
     // View mode hides setup internals as "No data"
     expect(buildCard('c-missing-attr', bound, ctx(false)).rows[0].text).toBe('No data');
@@ -819,6 +809,112 @@ describe('buildCard: the placeholder data of scenes before the first query resul
     expect(buildCard('c-partial', bound, ctx(true)).rows).toMatchObject([
       { kind: 'status', text: 'Incomplete data (1 of 2 empty)' },
       { kind: 'value', text: 'Unknown query' },
+    ]);
+  });
+});
+
+describe('buildCard: a bound cell made by hand', () => {
+  const index = indexOf([['c', { label: 'Cell' }]]);
+  const ctx = (editing: boolean): CardContext => ({ theme, replaceVariables: (s) => s, index, editing });
+  const use = (path: string, over: Partial<BoundUse> = {}): BoundUse => ({
+    use: { kind: 'row', refId: 'q', match: {}, path, row: { kind: 'value', query: 'q' } },
+    snapshot: { state: 'empty' },
+    series: [],
+    ...over,
+  });
+  /** One cell with one row slot for each use: the card reads only the bound cell. */
+  const boundOf = (uses: BoundUse[], kind: 'value' | 'updown' = 'value') => ({
+    cells: new Map([
+      [
+        'c',
+        {
+          uses,
+          patch: {
+            cellId: 'c',
+            urls: [],
+            rows:
+              kind === 'updown'
+                ? [{ path: 'rows[0]', kind }]
+                : uses.map((u) => ({ path: u.use.path, kind: 'value' as const })),
+          },
+        },
+      ],
+    ]),
+  });
+
+  it('shows the problem of a use in panel edit and "No data" in view mode, from the bound use alone', () => {
+    const bound = boundOf([
+      use('rows[0]', { problem: { kind: 'unknown-query', reason: 'Unknown query' } }),
+      use('rows[1]', { problem: { kind: 'missing-attr', reason: 'Missing attribute key', attr: 'key' } }),
+      use('rows[2]', { problem: { kind: 'matcher-error', reason: 'Matcher error', detail: 'bad' } }),
+      use('rows[3]', { snapshot: { state: 'error', message: 'boom' } }),
+      use('rows[4]', { snapshot: { state: 'loading' } }),
+      use('rows[5]'),
+    ]);
+    expect(buildCard('c', bound, ctx(true)).rows.map((r) => [r.text, r.state])).toEqual([
+      ['Unknown query', 'unsupported'],
+      ['No attribute "key"', 'unsupported'],
+      ['Regex is not valid', 'unsupported'],
+      ['Query failed', 'error'],
+      ['Loading data', 'loading'],
+      ['No data', 'empty'],
+    ]);
+    expect(buildCard('c', bound, ctx(false)).rows.map((r) => [r.text, r.state])).toEqual([
+      ['No data', 'empty'],
+      ['No data', 'empty'],
+      ['No data', 'empty'],
+      ['Query failed', 'error'],
+      ['Loading data', 'loading'],
+      ['No data', 'empty'],
+    ]);
+  });
+
+  it('reads the stale state of a row from its uses: stale when one use is, with the first deadline', () => {
+    const rows = buildCard(
+      'c',
+      boundOf([use('rows[0]', { stale: true }), use('rows[1]', { staleAfter: 9000 }), use('rows[2]')]),
+      ctx(false)
+    ).rows;
+    expect(rows.map((r) => [r.stale, r.staleAfter])).toEqual([
+      [true, undefined],
+      [false, 9000],
+      [false, undefined],
+    ]);
+    const updown = { kind: 'updown' as const, up: 'tx', down: 'rx' };
+    const pair = boundOf(
+      [
+        use('rows[0].a2b', {
+          use: { kind: 'row', refId: 'tx', match: {}, path: 'rows[0].a2b', row: updown },
+          staleAfter: 5000,
+        }),
+        use('rows[0].b2a', {
+          use: { kind: 'row', refId: 'rx', match: {}, path: 'rows[0].b2a', row: updown },
+          stale: true,
+          staleAfter: 3000,
+        }),
+      ],
+      'updown'
+    );
+    expect(buildCard('c', pair, ctx(false)).rows).toMatchObject([{ kind: 'updown', stale: true, staleAfter: 3000 }]);
+  });
+
+  it('shows "Mixed units" for a use that the bind marked as mixed', () => {
+    const series = (unit: string): Series => ({
+      refId: 'q',
+      labels: { unit },
+      field: { name: 'Value', type: FieldType.number, config: { unit }, values: [1] },
+      frameIndex: 0,
+      fieldIndex: 1,
+      times: [0],
+      values: [1],
+    });
+    const mixed = use('rows[0]', {
+      snapshot: { state: 'ready', frames: [] },
+      series: [series('bps'), series('percent')],
+      mixed: true,
+    });
+    expect(buildCard('c', boundOf([mixed]), ctx(false)).rows).toMatchObject([
+      { text: 'Mixed units', state: 'unsupported' },
     ]);
   });
 });

@@ -1,9 +1,9 @@
 import { formattedValueToString, type Field, type PanelData } from '@grafana/data';
-import type { MatchBlock } from '../model/v4';
+import type { BindingConfig, MatchBlock } from '../model/v4';
 import type { validateConfig } from '../model/validate';
 import { reduceAcross } from '../query/reduce';
 import { equalityKey } from '../query/seriesIndex';
-import { panelQueries } from '../query/panelQueries';
+import { panelQueries, type PanelQueries, type PanelQuery } from '../query/panelQueries';
 import type { QuerySnapshot, Series } from '../query/snapshot';
 import type {
   BindContext,
@@ -11,6 +11,7 @@ import type {
   CellMeta,
   CellPatch,
   HalfState,
+  LinkTarget,
   PatchMap,
   RowSlot,
   SeriesInfo,
@@ -29,19 +30,18 @@ import {
   type AttrOrigin,
   type MeasuredEnd,
 } from './identity';
-import { scaleSpeedWidths } from './linkWidth';
+import { autoSpeed, scaleSpeedWidths } from './linkWidth';
 import { halfState } from './engine';
 import { freshnessMs, staleCheck } from './freshness';
 import { linkFeeds } from './linkFeeds';
 import { createRegexCache, parseMatchBlock, resolveBlock, type ParseResult, type ResolvedMatcher } from './matcher';
-import type { ReportEntry, UsePath } from './report';
+import { Report, type CellsFree, type ReportEntry, type UsePath } from './report';
 import type { StaleAge, Status, StatusProblemKind } from './status';
 import { NO_DATA_TEXT, statusOfUse } from './statusEval';
 import { directionHistory, shownField } from './rowData';
-import { resolveTemplate, type TemplateScope } from './template';
+import { resolveLink, resolveTemplate, type TemplateScope } from './template';
 import { defaultReduce } from './units';
 import { fieldPath, LINK_FIELDS, listUses, type Use } from './uses';
-import { resolveTitle, resolveUrl } from '../interact/links';
 
 export interface BindInput {
   index: CellIndex;
@@ -54,27 +54,88 @@ export interface BindInput {
   settled?: ReadonlySet<string>;
 }
 
+/**
+ * One binding use of one cell with what the bind found for it: the snapshot of its query, the series that its match
+ * selects, or why it is not usable. The card, the chart regions and the inspector read it and derive nothing again.
+ */
+export interface BoundUse {
+  use: Use;
+  /** the snapshot of the query, the same object that the bind read: a refresh keeps the last good result */
+  snapshot: QuerySnapshot;
+  /** the series that the use selects for the cell, in the order of spec 3.7 */
+  series: Series[];
+  /** set when the use is not usable for the cell: an unknown refId, a missing attribute, a bad regex */
+  problem?: { kind: StatusProblemKind; reason: string; attr?: string; detail?: string };
+  /** set when the series have units that do not convert (spec 3.7) */
+  mixed?: boolean;
+  /** the matchers of the use with the attributes of the cell put in (I26); absent when the match fails */
+  resolved?: ResolvedMatcher[];
+  /** why the match fails, when the refId is unknown too: `problem` then names the unknown query */
+  matchProblem?: { reason: string; detail?: string };
+  /** the freshness limit of a status, row or chart use whose query is ready; absent with no limit */
+  freshnessMs?: number;
+  /** the cadence of the query that the freshness limit read */
+  cadenceMs?: number;
+  /**
+   * a row or chart use: its series are stale at the time of the bind (spec 3.5 step 6). This is the freshness at
+   * the bind only: a reader combines it with `staleAfter` and a clock, as the card and the chart layer do.
+   */
+  stale?: boolean;
+  /** a row or chart use on a relative range: its series turn stale after this time (ms) */
+  staleAfter?: number;
+}
+
+/**
+ * What the bind found for one cell. A cell that binds has its effective class (`cls`) and its uses. A configured
+ * cell that cannot bind has only the patch that paints it as unavailable.
+ */
+export interface BoundCell {
+  /**
+   * what the painter, the card, the legend and the problem list read; absent for an unmeasured link with nothing
+   * to show
+   */
+  patch?: CellPatch;
+  /** the uses of the cell (spec 3.2 step 4), each with its series */
+  uses: BoundUse[];
+  /** the class of the cell after its override */
+  cls?: ResolvedClass;
+  /** a bound edge: the capacity of each geometric direction, with the cell that gave an attribute (I25) */
+  capacity?: { a2b: LinkCapacity; b2a: LinkCapacity };
+  /** a bound edge: its measured end, also for an unmeasured link (I26) */
+  measured?: MeasuredEnd;
+  /** each name that the bind read from another cell, with the cell that gave it (I26); absent with no such name */
+  inherited?: Map<string, AttrOrigin>;
+  /** the YAML path of the `match` of the cell after its override */
+  matchOrigin?: string;
+}
+
 export interface BindResult {
-  patches: PatchMap;
-  /** cell id → the uses of the cell (spec 3.2 step 4) */
-  uses: Map<string, Use[]>;
-  /** cell id → use path → the series that the use selects for the cell, in the order of spec 3.7 */
-  series: Map<string, Map<UsePath, Series[]>>;
-  /** class name → the ids of the cells whose `bind` names it, in the order of the index (spec 3.2 step 3), also a cell with an invalid override */
-  cells: Map<string, string[]>;
-  /** cell id → the YAML path of the `match` of the cell after its override; no entry for a cell that does not bind */
-  matchOrigins: Map<string, string>;
-  /** cell id → each name that the bind read from another cell, with the cell that gave it (spec I26) */
-  inherited: Map<string, Map<string, AttrOrigin>>;
-  /** Bound edge id to the capacity of each geometric direction, with the cell that gave an attribute (I25). */
-  capacity: Map<string, { a2b: LinkCapacity; b2a: LinkCapacity }>;
-  /** Bound edge id to its measured end, including unmeasured links (I26). */
-  measured: Map<string, MeasuredEnd>;
-  /** Cell id to each use path and its resolved matchers or problem (I26). */
-  resolved: Map<string, Map<UsePath, { matchers: ResolvedMatcher[] } | { problem: string; detail?: string }>>;
+  /** cell id → what the bind found for the cell, in the order of the patches */
+  cells: Map<string, BoundCell>;
+  /**
+   * class name → the ids of the cells whose `bind` names it, in the order of the index (spec 3.2 step 3), also a
+   * cell with an invalid override
+   */
+  byClass: Map<string, string[]>;
   report: ReportEntry[];
   /** the sorted unique moments after which a status turns stale; the clock reads again after each */
   deadlines: number[];
+}
+
+/** The patches of the bound cells, in the order of the cells: the input of the painter, the legend and the problems. */
+export function patchesOf(cells: ReadonlyMap<string, Pick<BoundCell, 'patch'>>): PatchMap {
+  const patches: PatchMap = new Map();
+  for (const [id, cell] of cells) {
+    if (cell.patch) {
+      patches.set(id, cell.patch);
+    }
+  }
+  return patches;
+}
+
+/** The use of a cell at a use path (`classes.lan.rows[0].a2b`), with what the bind found for it. */
+export function boundUse(cell: Pick<BoundCell, 'uses'> | undefined, path: UsePath): BoundUse | undefined {
+  return cell?.uses.find((u) => u.use.path === path);
 }
 
 /** The reason of the cells that cannot bind (spec 2.5 step 4). */
@@ -83,6 +144,7 @@ export const INVALID_BINDING = 'Binding is not valid';
 const ORPHAN_CAP = 50;
 
 const NO_TARGET: QuerySnapshot = { state: 'empty' };
+const NO_SERIES: Series[] = [];
 
 const missingStatus = (reason: string, refId = '', kind?: StatusProblemKind, missingAttr?: string): Status => ({
   state: 'missing',
@@ -103,62 +165,15 @@ const staleOf = (status: Status, stale: StaleAge): Status => ({
   stale,
 });
 
-type CellsEntry = Extract<ReportEntry, { cellIds: string[] }>;
-type CellsFree = CellsEntry extends infer E ? (E extends CellsEntry ? Omit<E, 'cellIds'> : never) : never;
-
-/** The report of one bind: each entry once, the cells of an entry merged in the order of the cells. */
-class Report {
-  readonly entries: ReportEntry[];
-  private readonly byKey = new Map<string, ReportEntry>();
-  /** the cells of each entry that has cells: the check for a repeat is O(1) */
-  private readonly cellsOf = new Map<ReportEntry, Set<string>>();
-
-  constructor(first: ReportEntry[]) {
-    this.entries = [...first];
-  }
-
-  once(entry: ReportEntry): void {
-    const key = JSON.stringify(entry);
-    if (!this.byKey.has(key)) {
-      this.byKey.set(key, entry);
-      this.entries.push(entry);
-    }
-  }
-
-  cell(entry: CellsFree, cellId: string): void {
-    const key = JSON.stringify(entry);
-    let found = this.byKey.get(key) as CellsEntry | undefined;
-    if (!found) {
-      found = { ...entry, cellIds: [] } as CellsEntry;
-      this.byKey.set(key, found);
-      this.entries.push(found);
-      this.cellsOf.set(found, new Set());
-    }
-    const seen = this.cellsOf.get(found)!;
-    if (!seen.has(cellId)) {
-      seen.add(cellId);
-      found.cellIds.push(cellId);
-    }
-  }
-
-  manySeries(cls: string, use: UsePath, id: string, count: number, refId?: string): void {
-    const key = JSON.stringify(['many-series', cls, use]);
-    let found = this.byKey.get(key) as Extract<ReportEntry, { kind: 'many-series' }> | undefined;
-    if (!found) {
-      found = { kind: 'many-series', cls, use, ...(refId ? { refId } : {}), cells: [] };
-      this.byKey.set(key, found);
-      this.entries.push(found);
-    }
-    found.cells.push({ id, count });
-  }
-}
-
 /** The series of one refId, read once per bind. */
 interface Query {
-  snapshot: QuerySnapshot;
+  /** the query of the panel data: its snapshot, its cadence and whether it is an instant query */
+  snapshot: PanelQuery;
   series: Series[];
   /** the series that at least one cell selects */
   selected: Set<Series>;
+  /** the freshness limit of the last policy that a use of this query asked for (the cadence memo) */
+  limit?: { policy: string; ms: number | undefined };
 }
 
 /** A match block of one refId, parsed once per bind, with its label-tuple map built on first use. */
@@ -170,31 +185,55 @@ interface Block {
 }
 
 /**
+ * Why a use is not usable for a cell: an unknown refId, a missing attribute, a bad regex, a block that does not
+ * parse.
+ */
+type UseProblem = NonNullable<BoundUse['problem']>;
+
+/**
  * What one use selects for one cell: the series, or why it selects none (`problem`) with the report entry of each
  * use that shares the selection. A block that does not parse has its `schema` entry from validateConfig already.
  */
 interface Selection {
   series: Series[];
   resolved?: ResolvedMatcher[];
-  problem?: {
-    reason: string;
-    detail?: string;
-    statusKind: StatusProblemKind;
-    missingAttr?: string;
-    entry?: (cls: string, path: UsePath) => CellsFree;
-  };
+  problem?: UseProblem;
+  entry?: (cls: string, path: UsePath) => CellsFree;
 }
 
-/** The result of one use for one cell. */
-interface UseResult {
-  snapshot: QuerySnapshot;
-  series: Series[];
-  /** set when the binding of the use is not usable for the cell: an unknown refId, a missing attribute, a bad regex */
-  problem?: string;
-  statusKind?: StatusProblemKind;
-  missingAttr?: string;
-  /** set when the series have units that do not convert (spec 3.7) */
-  mixed?: boolean;
+/**
+ * The shared memo of one bind: the queries and the match blocks that it read, its report, the identity of the cells
+ * and the deadlines. Each section function reads and fills it; no section holds state of its own.
+ */
+interface BindRun {
+  index: CellIndex;
+  ctx: BindContext;
+  config: BindingConfig;
+  panel: PanelQueries;
+  report: Report;
+  queries: Map<string, Query>;
+  blocks: Map<string, Block>;
+  regexCache: ReturnType<typeof createRegexCache>;
+  identity: ReturnType<typeof createIdentity>;
+  /**
+   * The ends and owners, read on the first cell that lacks an own attribute or reads `${from.…}`/`${to.…}`
+   * (spec 7.2).
+   */
+  ends: () => EndContext;
+  deadlines: Set<number>;
+}
+
+/** One bound cell while the sections of its patch run. */
+interface CellRun {
+  meta: CellMeta;
+  eff: ResolvedClass;
+  uses: BoundUse[];
+  /** the attributes of the cell: own, from an owner or from the measured end */
+  attr: (name: string) => string | undefined;
+  /** the measured end of an edge */
+  end?: MeasuredEnd;
+  /** the names that each match block of an edge needs */
+  required?: Map<MatchBlock, readonly string[]>;
 }
 
 function seriesInfo(series: Series, field: Field = series.field): SeriesInfo {
@@ -229,42 +268,592 @@ function expectsOne(use: Use, eff: ResolvedClass): { reduce?: string } | undefin
   }
 }
 
+/** True when the query of the use gave an answer: its series, or none. */
+const answered = (u: BoundUse) => u.snapshot.state === 'ready' || u.snapshot.state === 'empty';
+
+function queryOf(run: BindRun, refId: string): Query {
+  let found = run.queries.get(refId);
+  if (found) {
+    return found;
+  }
+  const snapshot = run.panel.query(refId);
+  found = { snapshot, series: snapshot.series, selected: new Set() };
+  if (snapshot.state === 'error') {
+    run.report.once({ kind: 'query-unavailable', refId, state: 'error', message: snapshot.message });
+  } else if (snapshot.state === 'loading') {
+    run.report.once({ kind: 'query-unavailable', refId, state: 'loading', message: 'Loading data' });
+  }
+  snapshot.report.forEach((entry) => run.report.once(entry));
+  run.queries.set(refId, found);
+  return found;
+}
+
+function blockOf(run: BindRun, use: Use): Block {
+  const key = JSON.stringify([use.refId, use.match]);
+  let block = run.blocks.get(key);
+  if (!block) {
+    const parsedBlock = parseMatchBlock(use.match, use.path);
+    const names = parsedBlock.ok
+      ? [...new Set(parsedBlock.block.matchers.filter((m) => m.op === '=').map((m) => m.label))].sort()
+      : [];
+    block = { parsed: parsedBlock, names };
+    run.blocks.set(key, block);
+  }
+  return block;
+}
+
+/** Spec 2.4 steps 4–8 for one cell: the label-tuple map first when the block has `=` matchers, then the test. */
+function select(run: BindRun, use: Use, attr: CellRun['attr'], series: Series[], selected: Set<Series>): Selection {
+  const block = blockOf(run, use);
+  if (!block.parsed.ok) {
+    return { series: [], problem: { kind: 'invalid-binding', reason: INVALID_BINDING } };
+  }
+  const resolved = resolveBlock(block.parsed.block, attr, run.regexCache);
+  if (!resolved.ok) {
+    if (resolved.kind === 'missing-attr') {
+      const name = resolved.attr;
+      return {
+        series: [],
+        problem: { kind: 'missing-attr', reason: `Missing attribute ${name}`, attr: name },
+        entry: (cls, path) => ({ kind: 'missing-attr', cls, path, attr: name }),
+      };
+    }
+    const { text, message } = resolved;
+    return {
+      series: [],
+      problem: { kind: 'matcher-error', reason: 'Matcher error', detail: message },
+      entry: (cls, path) => ({ kind: 'matcher-error', cls, path, text, message }),
+    };
+  }
+  let candidates = series;
+  if (block.names.length && resolved.equality) {
+    if (!block.tuples) {
+      block.tuples = new Map();
+      for (const s of series) {
+        const key = equalityKey(s.labels, block.names);
+        const same = block.tuples.get(key);
+        if (same) {
+          same.push(s);
+        } else {
+          block.tuples.set(key, [s]);
+        }
+      }
+    }
+    candidates = block.tuples.get(JSON.stringify(block.names.map((n) => resolved.equality!.get(n) ?? ''))) ?? [];
+  }
+  const found = candidates.filter((s) => resolved.test(s.labels));
+  found.forEach((s) => selected.add(s));
+  return { series: found, resolved: resolved.resolved };
+}
+
+/**
+ * The uses of one cell (spec 3.2 step 4). An edge first finds its measured end from the names that its match blocks
+ * need (I7): the end plans the feed of each use, and an unmeasured link drops the uses that depend on an end.
+ */
+function listCellUses(
+  run: BindRun,
+  meta: CellMeta,
+  eff: ResolvedClass
+): Pick<CellRun, 'end' | 'required'> & { uses: Use[] } {
+  const uses = listUses(meta, eff);
+  if (!meta.isEdge) {
+    return { uses };
+  }
+  const required = new Map<MatchBlock, readonly string[]>();
+  for (const use of uses) {
+    const parsed = blockOf(run, use).parsed;
+    required.set(use.match, parsed.ok ? parsed.block.requiredAttrs : []);
+  }
+  const needs = identityNames(meta, [...required.values()]);
+  const end = run.identity.measure(meta, needs);
+  if (end.end === 'none') {
+    run.report.cell({ kind: 'unmeasured-link', cls: eff.name, attrs: needs }, meta.id);
+  }
+  return { uses: listUses(meta, eff, planUses(meta, required, end)), end, required };
+}
+
+/** `no-series`, `many-series` and `unit-mismatch` of one use of a ready query (spec 3.7, 4). */
+function checkCount(run: BindRun, eff: ResolvedClass, cellId: string, bound: BoundUse): void {
+  const cls = eff.name;
+  const use = bound.use;
+  const count = bound.series.length;
+  if (count === 0) {
+    run.report.cell({ kind: 'no-series', cls, use: use.path, refId: use.refId }, cellId);
+    return;
+  }
+  if (count > 1 && use.kind !== 'status' && use.kind !== 'capacity') {
+    const units = reduceAcross(bound.series, 'sum');
+    if ('mismatch' in units) {
+      bound.mixed = true;
+      run.report.cell({ kind: 'unit-mismatch', cls, use: use.path, units: units.mismatch }, cellId);
+    }
+  }
+  const one = expectsOne(use, eff);
+  if (count > 1 && one && one.reduce === undefined) {
+    run.report.manySeries(cls, use.path, cellId, count, use.refId);
+  }
+}
+
+/**
+ * An edge with an identity at both ends whose dependent uses all select nothing: the other end may be the right
+ * one.
+ */
+function checkAmbiguous(run: BindRun, cell: CellRun): void {
+  if (cell.end?.reason !== 'both') {
+    return;
+  }
+  const dependent = cell.uses.filter((u) => !isEndFree(cell.meta, cell.required!.get(u.use.match)!));
+  if (dependent.length && dependent.every((u) => !u.problem && answered(u) && !u.series.length)) {
+    run.report.cell({ kind: 'end-ambiguous', cls: cell.eff.name }, cell.meta.id);
+  }
+}
+
+/** An updown row or chart shares one numeric scale across both uses: their units must convert (spec 3.7). */
+function checkUpdownUnits(run: BindRun, cell: CellRun): void {
+  for (const first of cell.uses) {
+    if (first.use.row?.kind !== 'updown' || !first.use.path.endsWith('.a2b')) {
+      continue;
+    }
+    const base = first.use.path.replace(/\.a2b$/, '');
+    const partner = cell.uses.find((u) => u.use.path === `${base}.b2a`);
+    if (!partner || first.problem || partner.problem || !first.series.length || !partner.series.length) {
+      continue;
+    }
+    const units = reduceAcross([...first.series, ...partner.series], 'sum');
+    if ('mismatch' in units) {
+      run.report.cell({ kind: 'unit-mismatch', cls: cell.eff.name, use: base, units: units.mismatch }, cell.meta.id);
+    }
+  }
+}
+
+/**
+ * The uses of one cell with the series that each selects (spec 3.2 steps 4–8), and the report entries of the
+ * selection: `unmeasured-link`, `unknown-ref`, `missing-attr`, `matcher-error`, `no-series`, `many-series`,
+ * `unit-mismatch` and `end-ambiguous`. The other sections read the result and select nothing.
+ */
+function selectUses(run: BindRun, meta: CellMeta, eff: ResolvedClass): CellRun {
+  const cls = eff.name;
+  const listed = listCellUses(run, meta, eff);
+  const attr = run.identity.attr(meta);
+  const { panel } = run;
+  // One use needs no memo of its selection.
+  const selections = listed.uses.length > 1 ? new Map<string, Selection>() : undefined;
+  const uses = listed.uses.map((use): BoundUse => {
+    const unknown = panel.hasTargets && !panel.has(use.refId);
+    const q = unknown ? undefined : queryOf(run, use.refId);
+    const key = selections && JSON.stringify([use.refId, use.match]);
+    let selection = key === undefined ? undefined : selections!.get(key);
+    if (!selection) {
+      selection = q ? select(run, use, attr, q.series, q.selected) : select(run, use, attr, NO_SERIES, new Set());
+      if (key !== undefined) {
+        selections!.set(key, selection);
+      }
+    }
+    if (!q) {
+      run.report.once({ kind: 'unknown-ref', cls, path: use.path, refId: use.refId });
+      const failed = selection.problem;
+      return {
+        use,
+        snapshot: NO_TARGET,
+        series: [],
+        problem: { kind: 'unknown-query', reason: 'Unknown query' },
+        ...(selection.resolved ? { resolved: selection.resolved } : {}),
+        ...(failed
+          ? { matchProblem: { reason: failed.reason, ...(failed.detail ? { detail: failed.detail } : {}) } }
+          : {}),
+      };
+    }
+    const bound: BoundUse = { use, snapshot: q.snapshot, series: selection.series };
+    if (selection.problem) {
+      bound.problem = selection.problem;
+    } else {
+      bound.resolved = selection.resolved;
+    }
+    if (selection.entry) {
+      run.report.cell(selection.entry(cls, use.path), meta.id);
+    } else if (!selection.problem && answered(bound)) {
+      checkCount(run, eff, meta.id, bound);
+    }
+    if (use.kind === 'row' || use.kind === 'chart') {
+      rowStale(run, eff, q, bound);
+    }
+    return bound;
+  });
+  const cell: CellRun = { meta, eff, uses, attr, end: listed.end, required: listed.required };
+  checkAmbiguous(run, cell);
+  checkUpdownUnits(run, cell);
+  return cell;
+}
+
+/** The freshness limit of a use of the query: the policy of the class, else of the config, at the query cadence. */
+function limitOf(run: BindRun, q: Query, eff: ResolvedClass): number | undefined {
+  const policy = eff.freshness ?? run.config.freshness;
+  if (q.limit?.policy !== policy) {
+    q.limit = { policy, ms: freshnessMs(policy, q.snapshot.cadenceMs) };
+  }
+  return q.limit.ms;
+}
+
+/**
+ * The stale check of a use whose query is ready (spec 3.5). The use keeps the limit and the cadence that the check
+ * read, so no reader finds them a second time.
+ */
+function staleCheckOf(run: BindRun, eff: ResolvedClass, q: Query, bound: BoundUse): ReturnType<typeof staleCheck> {
+  const limitMs = limitOf(run, q, eff);
+  if (limitMs !== undefined) {
+    bound.freshnessMs = limitMs;
+    bound.cadenceMs = q.snapshot.cadenceMs;
+  }
+  return staleCheck(bound.series, {
+    range: () => run.panel.range,
+    freshnessMs: limitMs,
+    instant: q.snapshot.instant,
+  });
+}
+
+/**
+ * Spec 3.5 step 6: a row or a chart is stale when one of its series is stale. A relative range gives the time after
+ * which it turns stale: the card and the chart region read the clock, the bind gets no deadline.
+ */
+function rowStale(run: BindRun, eff: ResolvedClass, q: Query, bound: BoundUse): void {
+  if (bound.problem || bound.snapshot.state !== 'ready') {
+    return;
+  }
+  const check = staleCheckOf(run, eff, q, bound);
+  if (check.stale) {
+    bound.stale = true;
+  }
+  if (check.deadline !== undefined) {
+    bound.staleAfter = check.deadline;
+  }
+}
+
+/**
+ * The status of a cell from its status use (spec 3.4), and its stale state (spec 3.5). `value` is the status of the
+ * value, before the stale check: a template reads its text. `status` is what the cell shows; a relative range gives
+ * `staleAfter` and a deadline to the clock. A ready selection with partial coverage still checks its finite samples:
+ * stale ranks above missing (3.4). Series with no finite value give no age, so an all-null selection stays missing.
+ */
+function statusOf(
+  run: BindRun,
+  cell: CellRun,
+  bound: BoundUse
+): { value: Status; status: Status; staleAfter?: CellPatch['staleAfter'] } {
+  const { refId } = bound.use;
+  if (bound.problem) {
+    const value = missingStatus(bound.problem.reason, refId, bound.problem.kind, bound.problem.attr);
+    return { value, status: value };
+  }
+  const value = statusOfUse(bound.snapshot, bound.series, {
+    refId,
+    missing: cell.eff.missing ?? 'nodata',
+    theme: run.ctx.theme,
+  });
+  if (bound.snapshot.state !== 'ready') {
+    return { value, status: value };
+  }
+  const check = staleCheckOf(run, cell.eff, queryOf(run, refId), bound);
+  if (check.reason !== undefined) {
+    return { value, status: missingStatus(check.reason, refId, 'missing-timestamp') };
+  }
+  const limitMs = bound.freshnessMs;
+  // no sample with a time, or no limit: nothing is stale and the clock gets no deadline
+  if (check.oldest === undefined || limitMs === undefined) {
+    return { value, status: value };
+  }
+  const age: StaleAge = {
+    sampleAt: check.oldest,
+    freshnessMs: limitMs,
+    relativeRange: check.relative ?? true,
+    ...(check.lag === undefined ? {} : { lagMs: check.lag }),
+  };
+  if (check.stale) {
+    return { value, status: staleOf(value, age) };
+  }
+  if (check.deadline !== undefined) {
+    run.deadlines.add(check.deadline);
+    return { value, status: value, staleAfter: { at: check.deadline, status: staleOf(value, age) } };
+  }
+  return { value, status: value };
+}
+
+/** The value on the cell (D10): the reduce across the series, formatted with the display of the first series. */
+function textOf(run: BindRun, bound: BoundUse, text: NonNullable<ResolvedClass['text']>): TextState {
+  const nodata: TextState = { status: 'nodata', text: NO_DATA_TEXT };
+  if (bound.problem || bound.mixed || bound.snapshot.state !== 'ready' || !bound.series.length) {
+    return nodata;
+  }
+  const first = bound.series[0];
+  const reduced = reduceAcross(bound.series, text.reduce ?? defaultReduce(first.field.config.unit));
+  if ('mismatch' in reduced || reduced.value === null) {
+    return nodata;
+  }
+  const display = run.ctx.display(seriesInfo(first, shownField(first.field, text)), reduced.value);
+  return { status: 'ok', text: formattedValueToString(display), value: reduced.value, display };
+}
+
+/** A use that reads the capacity of a link: a half, a `capacity` query, an `updown` row or chart. */
+function needsCapacity(u: BoundUse): boolean {
+  const { kind, row } = u.use;
+  return kind === 'up' || kind === 'down' || kind === 'capacity' || row?.kind === 'updown';
+}
+
+/**
+ * I25: the capacity of each geometric direction of one link, once for each bound edge. The `capacity` refIds come
+ * from the `capacity` uses in the list of the edge: a dropped use is "no query". The end cell is read lazily.
+ */
+function capacityOf(run: BindRun, cell: CellRun): { a2b: LinkCapacity; b2a: LinkCapacity } {
+  const { meta, eff, end } = cell;
+  const capacityUses = cell.uses.filter((u) => u.use.kind === 'capacity');
+  const refIdOf = (suffix: string) => capacityUses.find((u) => u.use.path.endsWith(suffix))?.use.refId;
+  const capacityQuery = !capacityUses.length
+    ? undefined
+    : typeof eff.capacity === 'string'
+      ? capacityUses[0].use.refId
+      : { a2b: refIdOf('.a2b')!, b2a: refIdOf('.b2a')! };
+  const speedSeries = (refId: string) => {
+    const u = capacityUses.find((c) => c.use.refId === refId);
+    return u && !u.problem ? { snapshot: u.snapshot, series: u.series } : { snapshot: NO_TARGET, series: [] };
+  };
+  const measuredAt = end?.end === 'source' || end?.end === 'target' ? end.end : undefined;
+  const linkCapacity = capacity({
+    capacity: capacityQuery,
+    cap: meta.attrs.cap,
+    capacityAttr: meta.attrs.capacity,
+    series: speedSeries,
+    cls: eff.name,
+    cellId: meta.id,
+    end:
+      end && measuredAt
+        ? () => {
+            const found = endCap(meta, end, run.ends());
+            return found && { ...found, at: measuredAt };
+          }
+        : undefined,
+  });
+  linkCapacity.report.forEach((entry) => run.report.cells(entry));
+  return { a2b: linkCapacity.a2b, b2a: linkCapacity.b2a };
+}
+
+function halfOf(run: BindRun, bound: BoundUse, cap: LinkCapacity): HalfState {
+  if (bound.problem || bound.mixed) {
+    return {
+      status: 'unbound',
+      color: noDataColor(run.ctx.theme),
+      width: run.ctx.linkWidth.min,
+      label: 'unavailable',
+      stepIndex: -1,
+    };
+  }
+  return halfState(directionHistory(bound), bound.use.refId, cap, run.ctx).state;
+}
+
+/** Spec 3.8: the feed of each half (`linkFeeds`), its capacity (`capacityOf`) and its state (`halfState`). */
+function linkOf(
+  run: BindRun,
+  cell: CellRun,
+  capacity: { a2b: LinkCapacity; b2a: LinkCapacity }
+): NonNullable<CellPatch['link']> {
+  const { eff } = cell;
+  const link: NonNullable<CellPatch['link']> = { labelMode: eff.linkLabel ?? 'none', arrow: eff.arrow ?? 'point' };
+  for (const dir of ['a2b', 'b2a'] as const) {
+    const bound = cell.uses.find(
+      ({ use }) => (use.kind === 'up' || use.kind === 'down') && linkFeeds(use.end, 'up', 'down')[dir] === use.kind
+    );
+    if (bound) {
+      link[dir] = halfOf(run, bound, capacity[dir]);
+    }
+  }
+  return link;
+}
+
+/**
+ * The scope of the templates of a cell (spec 3.3): its attributes and those of the edge ends. `labels` and `value`
+ * are set only when the status use selects exactly one series; `value` needs a status with a value.
+ */
+function scopeOf(cell: CellRun, statusUse: BoundUse | undefined, value: Status | undefined): TemplateScope {
+  const { attr } = cell;
+  const scope: TemplateScope = { attr, from: (n) => attr(`from.${n}`), to: (n) => attr(`to.${n}`) };
+  if (statusUse?.series.length === 1) {
+    scope.labels = statusUse.series[0].labels;
+    if (value && value.reason === undefined) {
+      scope.value = value.text;
+    }
+  }
+  return scope;
+}
+
+/**
+ * The templates of a cell (spec 3.3): the URL and its title, the `metadata` and `drilldown` rows, the `url` of a
+ * row. A template that reads an attribute the cell lacks gives `missing-attr`; `${labels.x}` or `${value}` with no
+ * single status series gives `template-unresolved`. Such an item is not shown. `quiet` names the attributes that an
+ * unmeasured link reported already; `suppressUnresolved` holds back `template-unresolved` while the status query has
+ * no data.
+ */
+function templatesOf(
+  run: BindRun,
+  cell: CellRun,
+  scope: TemplateScope,
+  quiet: readonly string[],
+  suppressUnresolved: boolean
+): { urls: LinkTarget[]; rows: RowSlot[] } {
+  const { meta, eff } = cell;
+  const cls = eff.name;
+  const { replaceVariables } = run.ctx;
+  /** The report entries of one resolved template; true when the cell fills each placeholder. */
+  const reports = (r: { missing: string[]; unresolved: string[] }, path: string): boolean => {
+    r.missing
+      .filter((name) => !quiet.includes(name))
+      .forEach((name) => run.report.cell({ kind: 'missing-attr', cls, path, attr: name }, meta.id));
+    if (r.unresolved.length && !suppressUnresolved) {
+      run.report.cell({ kind: 'template-unresolved', cls, path }, meta.id);
+    }
+    return !r.missing.length && !r.unresolved.length;
+  };
+  // one substitution gives the text and the diagnostics of a URL or a title
+  const link = (text: string, place: 'url' | 'title', path: string): string | null => {
+    const r = resolveLink(text, place, scope, replaceVariables);
+    reports(r, path);
+    return r.text;
+  };
+  const title = (text: string | undefined, path: string): string | null | undefined =>
+    text === undefined ? undefined : link(text, 'title', path);
+  const url = (text: string, path: string): string | null => link(text, 'url', path);
+  const urls: LinkTarget[] = [];
+  if (eff.url !== undefined) {
+    const href = url(eff.url, fieldPath(eff, 'url'));
+    const label = title(eff.urlTitle, fieldPath(eff, 'urlTitle'));
+    if (href !== null) {
+      urls.push({
+        url: href,
+        ...(typeof label === 'string' ? { title: label } : {}),
+        ...(eff.urlNewTab === false ? { newTab: false } : {}),
+      });
+    }
+  }
+  // the link of a row that is not a drilldown: a URL that does not resolve drops the link, the row stays
+  const rowLink = (row: { url?: string; newTab?: boolean }, path: string): Pick<RowSlot, 'url' | 'newTab'> => {
+    const href = row.url === undefined ? null : url(row.url, `${path}.url`);
+    return href === null ? {} : { url: href, ...(row.newTab === false ? { newTab: false } : {}) };
+  };
+  const rows = eff.rows.flatMap((row): RowSlot[] => {
+    const path = row.origin;
+    if (row.kind === 'metadata') {
+      const r = resolveTemplate(row.text, scope);
+      return reports(r, `${path}.text`)
+        ? [{ path, kind: row.kind, label: row.label, text: r.text, ...rowLink(row, path) }]
+        : [];
+    }
+    if (row.kind === 'drilldown') {
+      const label = title(row.label, `${path}.label`);
+      const href = url(row.url, `${path}.url`);
+      if (href === null || label === null) {
+        return [];
+      }
+      return [
+        {
+          path,
+          kind: row.kind,
+          url: href,
+          ...(label === undefined ? {} : { label }),
+          ...(row.newTab === false ? { newTab: false } : {}),
+        },
+      ];
+    }
+    return cell.uses.some(({ use }) => use.path === path || use.path === `${path}.a2b`)
+      ? [{ path, kind: row.kind, ...rowLink(row, path) }]
+      : [];
+  });
+  return { urls, rows };
+}
+
+/** One cell of a class with a match: its uses, then each section of its patch, in the order of the report. */
+function bindCell(run: BindRun, meta: CellMeta, eff: ResolvedClass): BoundCell {
+  const cell = selectUses(run, meta, eff);
+  const { uses, end } = cell;
+  const patch: CellPatch = { cellId: meta.id, urls: [] };
+  const statusUse = uses.find((u) => u.use.kind === 'status');
+  const status = statusUse && statusOf(run, cell, statusUse);
+  const scope = scopeOf(cell, statusUse, status?.value);
+  if (status) {
+    if (status.staleAfter) {
+      patch.staleAfter = status.staleAfter;
+    }
+    patch.status = status.status;
+  }
+  const textUse = uses.find((u) => u.use.kind === 'text');
+  if (textUse && eff.text) {
+    patch.text = textOf(run, textUse, eff.text);
+  }
+  const capacity = meta.isEdge && uses.some(needsCapacity) ? capacityOf(run, cell) : undefined;
+  if (meta.isEdge && uses.some(({ use }) => use.kind === 'up' || use.kind === 'down')) {
+    patch.link = linkOf(run, cell, capacity!);
+  }
+  // Do not emit template-unresolved when the status query failed, is loading, or returned no data.
+  const statusUnavailable =
+    !!statusUse &&
+    (statusUse.snapshot.state === 'error' ||
+      statusUse.snapshot.state === 'loading' ||
+      (!statusUse.problem && statusUse.series.length === 0));
+  const unmeasured = end?.end === 'none';
+  const { urls, rows } = templatesOf(run, cell, scope, unmeasured ? end.needs : [], statusUnavailable);
+  patch.urls = urls;
+  patch.rows = rows;
+  return {
+    // an unmeasured link with no use, no link and no row shows nothing
+    patch: unmeasured && !uses.length && !urls.length && !rows.length ? undefined : patch,
+    uses,
+    cls: eff,
+    capacity,
+    measured: end,
+    // the editor reads these; the bind found them already, so they cost a reference each
+    inherited: run.identity.inherited.get(meta.id),
+    matchOrigin: eff.origins.match,
+  };
+}
+
+/** The patch of a configured cell that cannot bind: the no-data colour and a `missing` status with the reason. */
+function unavailablePatch(run: BindRun, meta: CellMeta, reason: string, kind: StatusProblemKind): CellPatch {
+  return {
+    cellId: meta.id,
+    urls: [],
+    unavailable: { reason, color: noDataColor(run.ctx.theme) },
+    status: missingStatus(reason, '', kind),
+  };
+}
+
+/** `orphan-series` (spec 4): the series of each query of the bind that no cell selects. */
+function reportOrphans(run: BindRun): void {
+  for (const [refId, q] of run.queries) {
+    const orphans = q.series.filter((s) => !q.selected.has(s));
+    if (orphans.length) {
+      run.report.once({
+        kind: 'orphan-series',
+        refId,
+        labels: orphans.slice(0, ORPHAN_CAP).map((s) => s.labels),
+        more: Math.max(0, orphans.length - ORPHAN_CAP),
+      });
+    }
+  }
+}
+
 /**
  * The bind (spec 3.2 steps 3–12, 3.6–3.8, 4). It groups the cells by `bind`, lists the uses of each cell from its
- * effective class, selects the series of each use, and gives the patches, the series of each use, the match report
- * and the stale deadlines. The clock is not an input: `atClock` applies the deadlines. The cells of an
- * invalid class, of an unknown class, of an abstract class and the cell of an invalid override are unavailable.
+ * effective class, selects the series of each use, and gives one record for each cell (its patch and its bound uses),
+ * the match report and the stale deadlines. The clock is not an input: `atClock` applies the deadlines. The cells of
+ * an invalid class, of an unknown class, of an abstract class and the cell of an invalid override are unavailable.
  */
 export function bind(input: BindInput): BindResult {
-  const { index, data, ctx } = input;
+  const { index, ctx } = input;
   const { parsed, classes } = input.validated;
   const report = new Report(input.validated.report);
-  const out: BindResult = {
-    patches: new Map(),
-    uses: new Map(),
-    series: new Map(),
-    cells: new Map(),
-    matchOrigins: new Map(),
-    inherited: new Map(),
-    measured: new Map(),
-    capacity: new Map(),
-    resolved: new Map(),
-    report: [],
-    deadlines: [],
-  };
+  const cells = new Map<string, BoundCell>();
+  const byClass = new Map<string, string[]>();
   const config = parsed.config;
   if (!config) {
-    out.report = report.entries;
-    return out;
+    return { cells, byClass, report: report.entries, deadlines: [] };
   }
-  const deadlines = new Set<number>();
-  const regexCache = createRegexCache();
-  const panel = panelQueries(data, input.settled);
-  const queries = new Map<string, Query>();
-  const blocks = new Map<string, Block>();
   let endContext: EndContext | undefined;
-
-  /** The ends and owners, read on the first cell that lacks an own attribute or reads `${from.…}`/`${to.…}` (spec 7.2). */
   const ends = (): EndContext => {
     if (!endContext) {
       const found = endContextOf(input.xml, index);
@@ -273,101 +862,21 @@ export function bind(input: BindInput): BindResult {
     }
     return endContext;
   };
-  const identity = createIdentity(ends);
-  out.inherited = identity.inherited;
-  const attrOf = identity.attr;
-
-  const query = (refId: string): Query => {
-    let found = queries.get(refId);
-    if (found) {
-      return found;
-    }
-    const snapshot = panel.query(refId);
-    found = { snapshot, series: snapshot.series, selected: new Set() };
-    if (snapshot.state === 'error') {
-      report.once({ kind: 'query-unavailable', refId, state: 'error', message: snapshot.message });
-    } else if (snapshot.state === 'loading') {
-      report.once({ kind: 'query-unavailable', refId, state: 'loading', message: 'Loading data' });
-    }
-    snapshot.report.forEach((entry) => report.once(entry));
-    queries.set(refId, found);
-    return found;
+  const run: BindRun = {
+    index,
+    ctx,
+    config,
+    panel: panelQueries(input.data, input.settled),
+    report,
+    queries: new Map(),
+    blocks: new Map(),
+    regexCache: createRegexCache(),
+    identity: createIdentity(ends),
+    ends,
+    deadlines: new Set(),
   };
-
-  const blockOf = (use: Use): Block => {
-    const key = JSON.stringify([use.refId, use.match]);
-    let block = blocks.get(key);
-    if (!block) {
-      const parsedBlock = parseMatchBlock(use.match, use.path);
-      const names = parsedBlock.ok
-        ? [...new Set(parsedBlock.block.matchers.filter((m) => m.op === '=').map((m) => m.label))].sort()
-        : [];
-      block = { parsed: parsedBlock, names };
-      blocks.set(key, block);
-    }
-    return block;
-  };
-
-  /** Spec 2.4 steps 4–8 for one cell: the label-tuple map first when the block has `=` matchers, then the test. */
-  const select = (use: Use, meta: CellMeta, q: Query): Selection => {
-    const block = blockOf(use);
-    if (!block.parsed.ok) {
-      return { series: [], problem: { reason: INVALID_BINDING, statusKind: 'invalid-binding' } };
-    }
-    const resolved = resolveBlock(block.parsed.block, attrOf(meta), regexCache);
-    if (!resolved.ok) {
-      if (resolved.kind === 'missing-attr') {
-        const attr = resolved.attr;
-        return {
-          series: [],
-          problem: {
-            reason: `Missing attribute ${attr}`,
-            statusKind: 'missing-attr',
-            missingAttr: attr,
-            entry: (cls, path) => ({ kind: 'missing-attr', cls, path, attr }),
-          },
-        };
-      }
-      const { text, message } = resolved;
-      return {
-        series: [],
-        problem: {
-          reason: 'Matcher error',
-          detail: message,
-          statusKind: 'matcher-error',
-          entry: (cls, path) => ({ kind: 'matcher-error', cls, path, text, message }),
-        },
-      };
-    }
-    let candidates = q.series;
-    if (block.names.length && resolved.equality) {
-      if (!block.tuples) {
-        block.tuples = new Map();
-        for (const s of q.series) {
-          const key = equalityKey(s.labels, block.names);
-          const same = block.tuples.get(key);
-          if (same) {
-            same.push(s);
-          } else {
-            block.tuples.set(key, [s]);
-          }
-        }
-      }
-      candidates = block.tuples.get(JSON.stringify(block.names.map((n) => resolved.equality!.get(n) ?? ''))) ?? [];
-    }
-    const series = candidates.filter((s) => resolved.test(s.labels));
-    series.forEach((s) => q.selected.add(s));
-    return { series, resolved: resolved.resolved };
-  };
-
-  const unavailable = (meta: CellMeta, reason: string, statusKind: StatusProblemKind) => {
-    out.patches.set(meta.id, {
-      cellId: meta.id,
-      urls: [],
-      unavailable: { reason, color: noDataColor(ctx.theme) },
-      status: missingStatus(reason, '', statusKind),
-    });
-  };
+  const unavailable = (meta: CellMeta, reason: string, kind: StatusProblemKind) =>
+    cells.set(meta.id, { patch: unavailablePatch(run, meta, reason, kind), uses: [] });
 
   // 3.2 step 3: group the cells by `bind`. A cell with an invalid override does not bind, but its class has a cell.
   const cellsOf = new Map<string, CellMeta[]>();
@@ -380,11 +889,11 @@ export function bind(input: BindInput): BindResult {
         withCells.add(name);
       }
       if (classes.has(bind)) {
-        const ids = out.cells.get(bind);
+        const ids = byClass.get(bind);
         if (ids) {
           ids.push(meta.id);
         } else {
-          out.cells.set(bind, [meta.id]);
+          byClass.set(bind, [meta.id]);
         }
       }
     }
@@ -417,8 +926,8 @@ export function bind(input: BindInput): BindResult {
     }
   }
 
-  for (const [name, cells] of cellsOf) {
-    for (const meta of cells) {
+  for (const [name, metas] of cellsOf) {
+    for (const meta of metas) {
       const eff = effectiveClass(classes.get(name)!, config.overrides[meta.id], meta.id);
       if (eff.abstract) {
         report.cell({ kind: 'class-no-match', cls: name }, meta.id);
@@ -432,422 +941,16 @@ export function bind(input: BindInput): BindResult {
           }
         }
       }
-      out.matchOrigins.set(meta.id, eff.origins.match);
-      bindCell(meta, eff);
+      cells.set(meta.id, bindCell(run, meta, eff));
     }
   }
 
-  function bindCell(meta: CellMeta, eff: ResolvedClass): void {
-    const cls = eff.name;
-    let uses = listUses(meta, eff);
-    let required: Map<MatchBlock, readonly string[]> | undefined;
-    let end: MeasuredEnd | undefined;
-    if (meta.isEdge) {
-      required = new Map();
-      for (const use of uses) {
-        const parsed = blockOf(use).parsed;
-        required.set(use.match, parsed.ok ? parsed.block.requiredAttrs : []);
-      }
-      const needs = identityNames(meta, [...required.values()]);
-      end = identity.measure(meta, needs);
-      out.measured.set(meta.id, end);
-      uses = listUses(meta, eff, planUses(meta, required, end));
-      if (end.end === 'none') {
-        report.cell({ kind: 'unmeasured-link', cls, attrs: needs }, meta.id);
-      }
-    }
-    const byPath = new Map<UsePath, Series[]>();
-    const results = new Map<UsePath, UseResult>();
-    // One use needs no memo of its selection.
-    const selections = uses.length > 1 ? new Map<string, Selection>() : undefined;
-    out.uses.set(meta.id, uses);
-    out.series.set(meta.id, byPath);
-    const resolved: NonNullable<ReturnType<typeof out.resolved.get>> = new Map();
-    out.resolved.set(meta.id, resolved);
-
-    for (const use of uses) {
-      const unknown = panel.hasTargets && !panel.has(use.refId);
-      const q = unknown ? { snapshot: NO_TARGET, series: [], selected: new Set<Series>() } : query(use.refId);
-      const key = selections && JSON.stringify([use.refId, use.match]);
-      let selection = key === undefined ? undefined : selections!.get(key);
-      if (!selection) {
-        selection = select(use, meta, q);
-        if (key !== undefined) {
-          selections!.set(key, selection);
-        }
-      }
-      resolved.set(
-        use.path,
-        selection.problem
-          ? {
-              problem: selection.problem.reason,
-              ...(selection.problem.detail ? { detail: selection.problem.detail } : {}),
-            }
-          : { matchers: selection.resolved! }
-      );
-      let result: UseResult;
-      if (unknown) {
-        report.once({ kind: 'unknown-ref', cls, path: use.path, refId: use.refId });
-        result = { snapshot: NO_TARGET, series: [], problem: 'Unknown query', statusKind: 'unknown-query' };
-      } else {
-        const problem = selection.problem;
-        result = {
-          snapshot: q.snapshot,
-          series: selection.series,
-          problem: problem?.reason,
-          statusKind: problem?.statusKind,
-          missingAttr: problem?.missingAttr,
-        };
-        if (problem?.entry) {
-          report.cell(problem.entry(cls, use.path), meta.id);
-        } else if (!problem && (q.snapshot.state === 'ready' || q.snapshot.state === 'empty')) {
-          checkCount(use, eff, meta.id, result);
-        }
-      }
-      byPath.set(use.path, result.series);
-      results.set(use.path, result);
-    }
-
-    if (end?.reason === 'both') {
-      const dependent = uses.filter((use) => !isEndFree(meta, required!.get(use.match)!));
-      if (
-        dependent.length &&
-        dependent.every((use) => {
-          const result = results.get(use.path)!;
-          return (
-            !result.problem &&
-            (result.snapshot.state === 'ready' || result.snapshot.state === 'empty') &&
-            !result.series.length
-          );
-        })
-      ) {
-        report.cell({ kind: 'end-ambiguous', cls }, meta.id);
-      }
-    }
-
-    // An updown chart shares one numeric scale across both uses.
-    for (const use of uses.filter((u) => u.row?.kind === 'updown' && u.path.endsWith('.a2b'))) {
-      const partner = results.get(use.path.replace(/\.a2b$/, '.b2a'));
-      const first = results.get(use.path)!;
-      if (!partner || first.problem || partner.problem || !first.series.length || !partner.series.length) {
-        continue;
-      }
-      const units = reduceAcross([...first.series, ...partner.series], 'sum');
-      if ('mismatch' in units) {
-        report.cell(
-          { kind: 'unit-mismatch', cls, use: use.path.replace(/\.a2b$/, ''), units: units.mismatch },
-          meta.id
-        );
-      }
-    }
-
-    const patch: CellPatch = { cellId: meta.id, urls: [] };
-    const statusUse = uses.find((u) => u.kind === 'status');
-    const statusResult = statusUse ? results.get(statusUse.path) : undefined;
-    let status: Status | undefined;
-    if (statusUse && statusResult) {
-      status = statusResult.problem
-        ? missingStatus(statusResult.problem, statusUse.refId, statusResult.statusKind, statusResult.missingAttr)
-        : statusOfUse(statusResult.snapshot, statusResult.series, {
-            refId: statusUse.refId,
-            missing: eff.missing ?? 'nodata',
-            theme: ctx.theme,
-          });
-    }
-    const scope: TemplateScope = {
-      attr: attrOf(meta),
-      from: (n) => attrOf(meta)(`from.${n}`),
-      to: (n) => attrOf(meta)(`to.${n}`),
-    };
-    const statusSeries = statusUse ? results.get(statusUse.path)!.series : [];
-    if (statusSeries.length === 1) {
-      scope.labels = statusSeries[0].labels;
-      if (status && status.reason === undefined) {
-        scope.value = status.text;
-      }
-    }
-    if (statusUse && status) {
-      patch.status = freshness(status, statusUse, results.get(statusUse.path)!, eff, patch);
-    }
-    const textUse = uses.find((u) => u.kind === 'text');
-    if (textUse && eff.text) {
-      patch.text = textState(results.get(textUse.path)!, eff.text);
-    }
-    if (meta.isEdge && uses.some(needsCapacity)) {
-      capacityOfEdge(meta, eff, uses, results, end);
-    }
-    if (meta.isEdge && uses.some((use) => use.kind === 'up' || use.kind === 'down')) {
-      patch.link = linkHalves(meta, eff, uses, results);
-    }
-    // Do not emit template-unresolved when the status query failed, is loading, or returned no data.
-    const statusUnavailable =
-      !!statusResult &&
-      (statusResult.snapshot.state === 'error' ||
-        statusResult.snapshot.state === 'loading' ||
-        (!statusResult.problem && statusResult.series.length === 0));
-    templates(meta, eff, scope, patch, uses, end?.end === 'none' ? end.needs : [], statusUnavailable);
-    if (end?.end === 'none' && !uses.length && !patch.urls.length && !patch.rows?.length) {
-      return;
-    }
-    out.patches.set(meta.id, patch);
-  }
-
-  /** `no-series`, `many-series` and `unit-mismatch` of one use of a ready query (spec 3.7, 4). */
-  function checkCount(use: Use, eff: ResolvedClass, cellId: string, result: UseResult): void {
-    const cls = eff.name;
-    const count = result.series.length;
-    if (count === 0) {
-      report.cell({ kind: 'no-series', cls, use: use.path, refId: use.refId }, cellId);
-      return;
-    }
-    if (count > 1 && use.kind !== 'status' && use.kind !== 'capacity') {
-      const units = reduceAcross(result.series, 'sum');
-      if ('mismatch' in units) {
-        result.mixed = true;
-        report.cell({ kind: 'unit-mismatch', cls, use: use.path, units: units.mismatch }, cellId);
-      }
-    }
-    const one = expectsOne(use, eff);
-    if (count > 1 && one && one.reduce === undefined) {
-      report.manySeries(cls, use.path, cellId, count, use.refId);
-    }
-  }
-
-  /**
-   * Spec 3.5: the stale state of the status use; a relative range gives a deadline to the clock. A ready selection
-   * with partial coverage still checks its finite samples: stale ranks above missing (3.4). Series with no finite
-   * value give no age, so an all-null selection stays missing.
-   */
-  function freshness(status: Status, use: Use, r: UseResult, eff: ResolvedClass, patch: CellPatch): Status {
-    if (r.problem || r.snapshot.state !== 'ready') {
-      return status;
-    }
-    const q = panel.query(use.refId);
-    const limitMs = freshnessMs(eff.freshness ?? config!.freshness, q.cadenceMs);
-    const check = staleCheck(r.series, {
-      range: () => panel.range,
-      freshnessMs: limitMs,
-      instant: q.instant,
-    });
-    if (check.reason !== undefined) {
-      return missingStatus(check.reason, use.refId, 'missing-timestamp');
-    }
-    // no sample with a time, or no limit: nothing is stale and the clock gets no deadline
-    if (check.oldest === undefined || limitMs === undefined) {
-      return status;
-    }
-    const age: StaleAge = {
-      sampleAt: check.oldest,
-      freshnessMs: limitMs,
-      relativeRange: check.relative ?? true,
-      ...(check.lag === undefined ? {} : { lagMs: check.lag }),
-    };
-    if (check.stale) {
-      return staleOf(status, age);
-    }
-    if (check.deadline !== undefined) {
-      patch.staleAfter = { at: check.deadline, status: staleOf(status, age) };
-      deadlines.add(check.deadline);
-    }
-    return status;
-  }
-
-  /** The value on the cell (D10): the reduce across the series, formatted with the display of the first series. */
-  function textState(r: UseResult, text: NonNullable<ResolvedClass['text']>): TextState {
-    const nodata: TextState = { status: 'nodata', text: NO_DATA_TEXT };
-    if (r.problem || r.mixed || r.snapshot.state !== 'ready' || !r.series.length) {
-      return nodata;
-    }
-    const first = r.series[0];
-    const reduced = reduceAcross(r.series, text.reduce ?? defaultReduce(first.field.config.unit));
-    if ('mismatch' in reduced || reduced.value === null) {
-      return nodata;
-    }
-    const display = ctx.display(seriesInfo(first, shownField(first.field, text)), reduced.value);
-    return { status: 'ok', text: formattedValueToString(display), value: reduced.value, display };
-  }
-
-  /** A use that reads the capacity of a link: a half, a `capacity` query, an `updown` row or chart. */
-  function needsCapacity(use: Use): boolean {
-    return use.kind === 'up' || use.kind === 'down' || use.kind === 'capacity' || use.row?.kind === 'updown';
-  }
-
-  /**
-   * I25: the capacity of each geometric direction of one link, once for each bound edge. The `capacity` refIds come
-   * from the `capacity` uses in the list of the edge: a dropped use is "no query". The end cell is read lazily.
-   */
-  function capacityOfEdge(
-    meta: CellMeta,
-    eff: ResolvedClass,
-    uses: Use[],
-    results: Map<UsePath, UseResult>,
-    end: MeasuredEnd | undefined
-  ): void {
-    const capacityUses = uses.filter((u) => u.kind === 'capacity');
-    const refIdOf = (suffix: string) => capacityUses.find((u) => u.path.endsWith(suffix))?.refId;
-    const capacityQuery = !capacityUses.length
-      ? undefined
-      : typeof eff.capacity === 'string'
-        ? capacityUses[0].refId
-        : { a2b: refIdOf('.a2b')!, b2a: refIdOf('.b2a')! };
-    const speedSeries = (refId: string) => {
-      const use = capacityUses.find((u) => u.refId === refId);
-      const r = use ? results.get(use.path)! : undefined;
-      return r && !r.problem ? { snapshot: r.snapshot, series: r.series } : { snapshot: NO_TARGET, series: [] };
-    };
-    const measuredAt = end?.end === 'source' || end?.end === 'target' ? end.end : undefined;
-    const linkCapacity = capacity({
-      capacity: capacityQuery,
-      cap: meta.attrs.cap,
-      capacityAttr: meta.attrs.capacity,
-      series: speedSeries,
-      cls: eff.name,
-      cellId: meta.id,
-      end:
-        end && measuredAt
-          ? () => {
-              const found = endCap(meta, end, ends());
-              return found && { ...found, at: measuredAt };
-            }
-          : undefined,
-    });
-    for (const entry of linkCapacity.report) {
-      const { cellIds, ...rest } = entry as CellsEntry;
-      cellIds.forEach((id) => report.cell(rest as CellsFree, id));
-    }
-    out.capacity.set(meta.id, { a2b: linkCapacity.a2b, b2a: linkCapacity.b2a });
-  }
-
-  /** Spec 3.8: the feed of each half (`linkFeeds`), its capacity (`BindResult.capacity`) and its state (`halfState`). */
-  function linkHalves(
-    meta: CellMeta,
-    eff: ResolvedClass,
-    uses: Use[],
-    results: Map<UsePath, UseResult>
-  ): CellPatch['link'] {
-    const capacity = out.capacity.get(meta.id)!;
-    const link: NonNullable<CellPatch['link']> = { labelMode: eff.linkLabel ?? 'none', arrow: eff.arrow ?? 'point' };
-    for (const dir of ['a2b', 'b2a'] as const) {
-      const use = uses.find(
-        (u) => (u.kind === 'up' || u.kind === 'down') && linkFeeds(u.end, 'up', 'down')[dir] === u.kind
-      );
-      if (!use) {
-        continue;
-      }
-      link[dir] = half(results.get(use.path)!, use.refId, capacity[dir]);
-    }
-    return link;
-  }
-
-  function half(r: UseResult, refId: string, cap: LinkCapacity): HalfState {
-    if (r.problem || r.mixed) {
-      return {
-        status: 'unbound',
-        color: noDataColor(ctx.theme),
-        width: ctx.linkWidth.min,
-        label: 'unavailable',
-        stepIndex: -1,
-      };
-    }
-    return halfState(directionHistory(r), refId, cap, ctx).state;
-  }
-
-  /**
-   * The templates of a cell (spec 3.3): the URL and its title, the `metadata` and `drilldown` rows, the `url` of a row. A template that
-   * reads an attribute the cell lacks gives `missing-attr`; `${labels.x}` or `${value}` with no single status series
-   * gives `template-unresolved`. Such an item is not shown.
-   */
-  function templates(
-    meta: CellMeta,
-    eff: ResolvedClass,
-    scope: TemplateScope,
-    patch: CellPatch,
-    uses: Use[],
-    quiet: string[],
-    suppressUnresolved: boolean
-  ): void {
-    const cls = eff.name;
-    const resolves = (text: string, path: string): boolean => {
-      const r = resolveTemplate(text, scope);
-      r.missing
-        .filter((attr) => !quiet.includes(attr))
-        .forEach((attr) => report.cell({ kind: 'missing-attr', cls, path, attr }, meta.id));
-      if (r.unresolved.length && !suppressUnresolved) {
-        report.cell({ kind: 'template-unresolved', cls, path }, meta.id);
-      }
-      return !r.missing.length && !r.unresolved.length;
-    };
-    const title = (text: string | undefined, path: string): string | null | undefined =>
-      text === undefined ? undefined : resolves(text, path) ? resolveTitle(text, scope, ctx.replaceVariables) : null;
-    const url = (text: string, path: string): string | null =>
-      resolves(text, path) ? resolveUrl(text, scope, ctx.replaceVariables) : null;
-    if (eff.url !== undefined) {
-      const href = url(eff.url, fieldPath(eff, 'url'));
-      const label = title(eff.urlTitle, fieldPath(eff, 'urlTitle'));
-      if (href !== null) {
-        patch.urls.push({
-          url: href,
-          ...(typeof label === 'string' ? { title: label } : {}),
-          ...(eff.urlNewTab === false ? { newTab: false } : {}),
-        });
-      }
-    }
-    // the link of a row that is not a drilldown: a URL that does not resolve drops the link, the row stays
-    const rowLink = (row: { url?: string; newTab?: boolean }, path: string): Pick<RowSlot, 'url' | 'newTab'> => {
-      const href = row.url === undefined ? null : url(row.url, `${path}.url`);
-      return href === null ? {} : { url: href, ...(row.newTab === false ? { newTab: false } : {}) };
-    };
-    patch.rows = eff.rows.flatMap((row): RowSlot[] => {
-      const path = row.origin;
-      if (row.kind === 'metadata') {
-        return resolves(row.text, `${path}.text`)
-          ? [
-              {
-                path,
-                kind: row.kind,
-                label: row.label,
-                text: resolveTemplate(row.text, scope).text,
-                ...rowLink(row, path),
-              },
-            ]
-          : [];
-      }
-      if (row.kind === 'drilldown') {
-        const label = title(row.label, `${path}.label`);
-        const href = url(row.url, `${path}.url`);
-        if (href === null || label === null) {
-          return [];
-        }
-        return [
-          {
-            path,
-            kind: row.kind,
-            url: href,
-            ...(label === undefined ? {} : { label }),
-            ...(row.newTab === false ? { newTab: false } : {}),
-          },
-        ];
-      }
-      return uses.some((use) => use.path === path || use.path === `${path}.a2b`)
-        ? [{ path, kind: row.kind, ...rowLink(row, path) }]
-        : [];
-    });
-  }
-
-  for (const [refId, q] of queries) {
-    const orphans = q.series.filter((s) => !q.selected.has(s));
-    if (orphans.length) {
-      report.once({
-        kind: 'orphan-series',
-        refId,
-        labels: orphans.slice(0, ORPHAN_CAP).map((s) => s.labels),
-        more: Math.max(0, orphans.length - ORPHAN_CAP),
-      });
-    }
-  }
-  out.report = report.entries;
-  out.deadlines = [...deadlines].sort((a, b) => a - b);
+  reportOrphans(run);
   // the automatic Link speed widths need all the capacities of the panel
-  scaleSpeedWidths(out.patches, ctx.linkWidth);
-  return out;
+  if (autoSpeed(ctx.linkWidth)) {
+    for (const [id, patch] of scaleSpeedWidths(patchesOf(cells), ctx.linkWidth)) {
+      cells.get(id)!.patch = patch;
+    }
+  }
+  return { cells, byClass, report: report.entries, deadlines: [...run.deadlines].sort((x, y) => x - y) };
 }

@@ -20,6 +20,7 @@ import { tooltipRows } from './hoverSample';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { bindContextFor } from '../binding/context';
 import { bind } from '../binding/bind';
+import { usesOf } from '../binding/boundTestKit';
 import { validateConfig } from '../model/validate';
 import { chartRow, type CardContext, type HistoryRow } from '../interact/cardModel';
 
@@ -139,8 +140,8 @@ function setup(
   const refIds = opts.refIds ?? [...new Set(frames.map((f) => f.refId!))];
   const data = panelData(frames, refIds, opts.state);
   const bound = bind({ index: s.cells, validated, data, ctx: bindCtx });
-  const ctx: CardContext = { theme, replaceVariables: (v) => v, index: s.cells, validated, data };
-  return { ...s, bound, ctx, charts: chartUses(bound) };
+  const ctx: CardContext = { theme, replaceVariables: (v) => v, index: s.cells };
+  return { ...s, bound, ctx, charts: chartUses(bound), timeRange: data.timeRange };
 }
 
 const cpuFrames = (n: number) =>
@@ -170,7 +171,15 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
     sparkline.mockClear();
     const s = setup({ chart: { kind: 'history', query: 'cpu', label: 'CPU' } }, cpuFrames(3));
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     const region = s.host.querySelector<HTMLElement>('[data-dmap-chart="cpu"]')!;
     expect(region).toBeTruthy();
@@ -200,7 +209,15 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
       cpuFrames(3)
     );
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     const calls = sparkline.mock.calls.map((c) => c[0] as any);
     // the theme of the test is dark: the dark part; the list starts again for the third line
@@ -213,7 +230,15 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
     sparkline.mockClear();
     const s = setup({ chart: { kind: 'history', query: 'cpu' } }, cpuFrames(9));
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     expect(sparkline).toHaveBeenCalledTimes(8);
     expect(screen.getByText('+1 more')).toBeTruthy();
@@ -224,7 +249,15 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
       frame('cpu', { job: 'ap-1' }, [10, 42], { min: 0, max: 100, unit: 'percent' }),
     ]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     expect(screen.getByText('CPU')).toBeTruthy();
     expect(screen.getByTestId('bar-props').textContent).toBe('0..100: 42');
@@ -239,12 +272,20 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
       attrs: { at: 'target' },
     });
     // with at=target the a→b use reads the down refId (spec 3.8.2)
-    expect(s.bound.uses.get('cpu')!.map((u) => [u.path, u.refId])).toEqual([
+    expect(usesOf(s.bound, 'cpu')!.map((u) => [u.path, u.refId])).toEqual([
       ['classes.host.chart.a2b', 'rx'],
       ['classes.host.chart.b2a', 'tx'],
     ]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     expect(screen.getByTestId('dmap-chart-value').textContent).toBe('↑ 10 b/s  ↓ 20 b/s');
     const lines = Array.from(document.querySelectorAll('polyline'));
@@ -264,6 +305,7 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
         charts={empty.charts}
         bound={empty.bound}
         ctx={empty.ctx}
+        timeRange={empty.timeRange}
       />
     );
     expect(screen.getByRole('status').textContent).toBe('CPU: No data');
@@ -280,6 +322,7 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
         charts={loading.charts}
         bound={loading.bound}
         ctx={loading.ctx}
+        timeRange={loading.timeRange}
       />
     );
     expect(screen.getByRole('status').textContent).toBe('CPU: Loading data');
@@ -293,6 +336,7 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
         charts={unknown.charts}
         bound={unknown.bound}
         ctx={unknown.ctx}
+        timeRange={unknown.timeRange}
       />
     );
     expect(screen.getByRole('status').textContent).toBe('Memory: No data');
@@ -305,6 +349,7 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
         charts={unknown.charts}
         bound={unknown.bound}
         ctx={{ ...unknown.ctx, editing: true }}
+        timeRange={unknown.timeRange}
       />
     );
     expect(screen.getByRole('status').textContent).toBe('Memory: Unknown query');
@@ -316,7 +361,15 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
       frame('cpu', { job: 'ap-1' }, [1], { min: 0, max: 10 }, [0]),
     ]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     expect(screen.getByText('Old data')).toBeTruthy();
   });
@@ -327,7 +380,15 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
       frame('cpu', { job: 'ap-1' }, [1, 2, 3], { min: 0, max: 100 }, [0, 1000, 2000]),
     ]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     const hints = screen.getAllByText('Old data');
     expect(hints).toHaveLength(1);
@@ -343,7 +404,15 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
       frame('rx', { job: 'ap-1' }, [1, 1], {}, [0, 1000]),
     ]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     const title = document.querySelector<HTMLElement>(`[title^="${long}"]`)!;
     expect(title.style.whiteSpace).toBe('nowrap');
@@ -355,7 +424,15 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
       frame('cpu', { job: 'ap-1' }, [1], { min: 0, max: 10 }, [0]),
     ]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     const hints = screen.getAllByText('Old data');
     expect(hints).toHaveLength(1);
@@ -369,7 +446,15 @@ describe('ChartLayer: v4 chart regions (spec 3.9)', () => {
       frame('rx', { job: 'ap-1' }, [1, 1], {}, [0, 1000]),
     ]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     const hints = screen.getAllByText('Old data');
     expect(hints).toHaveLength(1);
@@ -405,7 +490,15 @@ describe('review regressions', () => {
     frames[1] = frame('cpu', { job: 'ap-1', core: 'c1' }, [null, null, null]);
     const s = setup({ chart: { kind: 'history', query: 'cpu' } }, frames);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     const hover = screen.getByTestId('dmap-chart-hover');
     expect((hover.closest('[data-testid="dmap-chart"]') as HTMLElement).style.pointerEvents).toBe('auto');
@@ -436,7 +529,15 @@ describe('review regressions', () => {
     ]);
     expect(row.domain).toEqual([-1.1, 1.1]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     fireEvent.keyDown(screen.getByTestId('dmap-chart-hover'), { key: 'ArrowRight' });
     expect(
@@ -452,7 +553,15 @@ describe('review regressions', () => {
       frame('rx', { job: 'ap-1' }, [2, 2], { unit: 'bps' }),
     ]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     expect(screen.getByRole('status').textContent).toContain('Mixed units');
     expect(s.bound.report.some((e) => e.kind === 'unit-mismatch')).toBe(true);
@@ -461,7 +570,15 @@ describe('review regressions', () => {
   it('shows all-null history value and status in the secondary text colour', () => {
     const s = setup({ chart: { kind: 'history', query: 'cpu' } }, [frame('cpu', { job: 'ap-1' }, [null, null])]);
     render(
-      <ChartLayer root={s.root} cells={s.cells} viewport={s.host} charts={s.charts} bound={s.bound} ctx={s.ctx} />
+      <ChartLayer
+        root={s.root}
+        cells={s.cells}
+        viewport={s.host}
+        charts={s.charts}
+        bound={s.bound}
+        ctx={s.ctx}
+        timeRange={s.timeRange}
+      />
     );
     const expected = document.createElement('span');
     expected.style.color = theme.colors.text.secondary;

@@ -4,6 +4,7 @@ import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { validateConfig } from '../model/validate';
 import type { CellEntry } from '../types';
 import { bind } from './bind';
+import { seriesOf } from './boundTestKit';
 import { bindContextFor } from './context';
 import * as seriesIndex from '../query/seriesIndex';
 import * as timing from '../query/timing';
@@ -51,8 +52,8 @@ it('finds the cadence of a query once per bind, not once per cell', () => {
   const r = binderWithoutRequest(frames)();
   expect(spy).toHaveBeenCalledTimes(1);
   // the median step is 60 s, so one factor of the cadence is 60 s: only the cell with the sample at 0 is stale
-  expect(r.patches.get('h0')?.status).toMatchObject({ state: 'normal' });
-  expect(r.patches.get('old')?.status).toMatchObject({ state: 'stale' });
+  expect(r.cells.get('h0')?.patch?.status).toMatchObject({ state: 'normal' });
+  expect(r.cells.get('old')?.patch?.status).toMatchObject({ state: 'stale' });
 });
 
 it('indexes the series and finds the cadence once for each data object, not once for each bind', () => {
@@ -64,6 +65,6 @@ it('indexes the series and finds the cadence once for each data object, not once
   const second = bind();
   expect(index).toHaveBeenCalledTimes(1);
   expect(cadence).toHaveBeenCalledTimes(1);
-  expect(second.patches.get('old')?.status).toEqual(first.patches.get('old')?.status);
-  expect(second.series.get('h0')?.get('status')).toEqual(first.series.get('h0')?.get('status'));
+  expect(second.cells.get('old')?.patch?.status).toEqual(first.cells.get('old')?.patch?.status);
+  expect(seriesOf(second, 'h0', 'status')).toEqual(seriesOf(first, 'h0', 'status'));
 });

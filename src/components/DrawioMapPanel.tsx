@@ -4,7 +4,6 @@ import type { Field, PanelProps } from '@grafana/data';
 import { getDataSourceSrv, locationService } from '@grafana/runtime';
 import type { DataSourceRef } from '@grafana/schema';
 import { useTheme2 } from '@grafana/ui';
-import { bindContextFor } from '../binding/context';
 import type { BindResult } from '../binding/bind';
 import { buildCard, opensCard } from '../interact/cardModel';
 import { CardHost, hasContent } from '../interact/CardHost';
@@ -24,14 +23,7 @@ import {
 import { endContextOf } from '../binding/edgeEnds';
 import { INTERACTIVE_ATTR, type Marked, markInteractive } from '../render/applier';
 import type { ViewBox } from '../render/zoom';
-import {
-  DEFAULT_OPTIONS,
-  Options,
-  withDefaults,
-  type CellPatch,
-  type LegendCorner,
-  type LinkWidthOptions,
-} from '../types';
+import { DEFAULT_OPTIONS, Options, withDefaults, type CellPatch, type LegendCorner } from '../types';
 import { usePanZoom } from '../stage/usePanZoom';
 import { CellFocusRing, FOCUSABLE_CELL } from '../stage/CellFocusRing';
 import { DEFER_ABOVE, useStage } from '../stage/useStage';
@@ -40,7 +32,7 @@ import { useStagePaint } from '../stage/useStagePaint';
 import { useBoundDiagram } from '../stage/useBoundDiagram';
 import { describeQueries } from '../stage/queryFailures';
 import { buildProblems } from '../stage/problems';
-import { ChartLayer, chartUses } from '../visuals/ChartLayer';
+import { ChartLayer } from '../visuals/ChartLayer';
 import { inPortalControl } from '../visuals/ChartHover';
 import { FOLLOWING_ATTR, useFollowViewport } from '../util/followViewport';
 import { legendCorners } from './legendCorners';
@@ -190,13 +182,10 @@ function datasourceName(ref: DataSourceRef | string): string | undefined {
  */
 function statusFields(bound: BindResult): Map<string, Field> {
   const fields = new Map<string, Field>();
-  for (const [cellId, uses] of bound.uses) {
-    for (const use of uses) {
-      if (use.kind === 'status' && !fields.has(use.refId)) {
-        const first = bound.series.get(cellId)?.get(use.path)?.[0];
-        if (first) {
-          fields.set(use.refId, first.field);
-        }
+  for (const cell of bound.cells.values()) {
+    for (const { use, series } of cell.uses) {
+      if (use.kind === 'status' && !fields.has(use.refId) && series.length) {
+        fields.set(use.refId, series[0].field);
       }
     }
   }
@@ -307,55 +296,36 @@ function DrawioMapPanelView(props: ViewProps) {
     setView(null);
   }
 
-  // the width options by value: a new options object with the same widths binds nothing again (the tiers array
-  // keeps its identity until the option changes)
-  const linkWidth = useMemo<LinkWidthOptions>(
-    () => ({
-      min: opts.linkWidth.min,
-      max: opts.linkWidth.max,
-      mode: opts.linkWidth.mode,
-      tiers: opts.linkWidth.tiers,
-    }),
-    [opts.linkWidth.min, opts.linkWidth.max, opts.linkWidth.mode, opts.linkWidth.tiers]
-  );
-  const bindingContext = useMemo(
-    () =>
-      bindContextFor({
-        theme,
-        fieldThresholds: fieldConfig.defaults.thresholds,
-        replaceVariables,
-        timeZone,
-        linkWidth,
-      }),
-    [theme, fieldConfig.defaults.thresholds, replaceVariables, timeZone, linkWidth]
-  );
   // The bind runs on new data, a new diagram or a new config; the clock runs only the stale pass (spec 3.5).
   // While the deferred build of a large diagram runs, the stage is empty: nothing of another diagram binds or shows.
-  const { validated, bound, patches, cardContext } = useBoundDiagram({
+  // `bound` is the bind result at the clock: the cards, the chart regions and the problems read it. `patches` are its
+  // patches for the painter and the legend; `charts` are its chart regions (spec 3.9).
+  const { validated, bound, patches, charts, cardContext, linkWidth } = useBoundDiagram({
     index: stage.index,
     xml: opts.diagram?.xml,
     config: options.config,
     data,
-    bindContext: bindingContext,
+    linkWidth: opts.linkWidth,
+    theme,
+    fieldThresholds: fieldConfig.defaults.thresholds,
+    replaceVariables,
+    timeZone,
     editing,
   });
-  // The bind result at the current clock: the cards and the chart regions read the stale status.
-  const shown = useMemo((): BindResult => ({ ...bound, patches }), [bound, patches]);
   const showProblems = opts.problems.show;
-  const result = useMemo(() => {
-    const queryInfo = describeQueries(data.request, datasourceName, replaceVariables);
-    const problems = buildProblems({
-      patches,
-      bound,
-      config: validated.parsed.config,
-      index: stage.index,
-      data,
-      queryInfo,
-      editing,
-      showData: showProblems,
-    });
-    return { patches, problems };
-  }, [bound, patches, validated.parsed.config, data, replaceVariables, stage.index, editing, showProblems]);
+  const problems = useMemo(
+    () =>
+      buildProblems({
+        bound,
+        config: validated.parsed.config,
+        index: stage.index,
+        data,
+        queryInfo: describeQueries(data.request, datasourceName, replaceVariables),
+        editing,
+        showData: showProblems,
+      }),
+    [bound, validated.parsed.config, data, replaceVariables, stage.index, editing, showProblems]
+  );
 
   // The corner row, the legend and the timestamp stay in the part of the panel that the page shows. The offsets go
   // on the box of the controls, not on the wrapper: the wrapper holds the svg.
@@ -366,7 +336,7 @@ function DrawioMapPanelView(props: ViewProps) {
   // pass too (its bind result is new) and reads the dropped state. The same limit as the diagram change above: a
   // render that React throws away still drops the state.
   const openCard = cardStore.get();
-  if (openCard && !result.patches.has(openCard.cellId)) {
+  if (openCard && !patches.has(openCard.cellId)) {
     cardStore.adjust({ type: 'stale-cell' });
   }
   // The view reads only the cell of a pinned card: a hover from cell to cell renders the card host, not the view.
@@ -374,19 +344,19 @@ function DrawioMapPanelView(props: ViewProps) {
   // The pinned card resolves its rows here: the pin, the focus and Shift depend on its content. A data refresh
   // updates it in place.
   const pinnedModel = useMemo(
-    () => (pinnedCell === undefined ? undefined : buildCard(pinnedCell, shown, cardContext)),
-    [pinnedCell, shown, cardContext]
+    () => (pinnedCell === undefined ? undefined : buildCard(pinnedCell, bound, cardContext)),
+    [pinnedCell, bound, cardContext]
   );
   // Only the cell kinds of the Hover kinds option open a card (the canvas, groups and the legend do not by default),
   // and only when the card has rows or links. Computed once per data update: these cells get the hand cursor.
   const hoverKinds = opts.hover.kinds;
   const interactive = useMemo(
     () =>
-      interactiveCells(result.patches, stage.index, (p) => {
+      interactiveCells(patches, stage.index, (p) => {
         const entry = stage.index.get(p.cellId);
-        return !!entry && hoverKinds.includes(hoverKind(entry)) && opensCard(p, bound.series.get(p.cellId));
+        return !!entry && hoverKinds.includes(hoverKind(entry)) && opensCard(p, bound.cells.get(p.cellId)?.uses);
       }),
-    [result.patches, bound, stage.index, hoverKinds]
+    [patches, bound, stage.index, hoverKinds]
   );
   const cardable = (p: CellPatch) => interactive.has(p.cellId);
 
@@ -396,15 +366,13 @@ function DrawioMapPanelView(props: ViewProps) {
     if (!legendOptions.show) {
       return [];
     }
-    return buildLegend(result.patches, statusFields(bound), {
+    return buildLegend(patches, statusFields(bound), {
       theme,
       fieldThresholds: fieldConfig.defaults.thresholds,
       staleColor,
       linkWidth,
     });
-  }, [legendOptions.show, result.patches, bound, theme, fieldConfig.defaults.thresholds, staleColor, linkWidth]);
-  // The chart regions: one for each cell whose effective class has a `chart` (spec 3.9).
-  const charts = useMemo(() => chartUses(bound), [bound]);
+  }, [legendOptions.show, patches, bound, theme, fieldConfig.defaults.thresholds, staleColor, linkWidth]);
   const legendMembers = useMemo(() => [...new Set(legendBlocks.flatMap((b) => b.cellIds))], [legendBlocks]);
   // The active entry of the panel legend and the marks of a legend row inside the diagram (portograph rows with a
   // symbol). They are not state: a hover writes the store, and only the highlight effect below reads it, so a hover
@@ -437,9 +405,9 @@ function DrawioMapPanelView(props: ViewProps) {
   const openPinned = hasContent(pinnedModel) ? pinnedCell : undefined;
 
   // Apply patches, redraw the overlay and the value labels once per frame.
-  useStagePaint(stage, result.patches, {
+  useStagePaint(stage, patches, {
     theme,
-    linkWidth: linkWidthRange(opts.linkWidth),
+    linkWidth: linkWidthRange(linkWidth),
     interactive,
     xml: opts.diagram?.xml,
     staleColor,
@@ -492,7 +460,7 @@ function DrawioMapPanelView(props: ViewProps) {
         cancelAnimationFrame(frame);
       }
     };
-  }, [stage.root, stage.index, legendMembers, hasBlocks, result, highlight]);
+  }, [stage.root, stage.index, legendMembers, hasBlocks, patches, problems, highlight]);
 
   // The legend rows of the diagram: a row with a symbol marks the nodes of that symbol.
   useEffect(
@@ -564,7 +532,7 @@ function DrawioMapPanelView(props: ViewProps) {
     wrapperEl,
     stageRef: containerRef,
     root: stage.root,
-    patches: result.patches,
+    patches,
     index: stage.index,
     cardable,
     onControl,
@@ -598,7 +566,6 @@ function DrawioMapPanelView(props: ViewProps) {
     );
   }
 
-  const problems = result.problems;
   const rowHeight = Math.max(cornerRowHeight(panZoom.zoomed || editing || canFit, problems.length), cornerRow);
   const corners = legendCorners(rowHeight, width);
   // a saved corner that this version does not know
@@ -626,7 +593,7 @@ function DrawioMapPanelView(props: ViewProps) {
       {...{ [FOCUS_HIDDEN_ATTR]: focusHidden ? '' : undefined }}
       data-testid="dmap-panel"
       data-dmap-cells={stage.index.size}
-      data-dmap-patched={result.patches.size}
+      data-dmap-patched={patches.size}
       data-dmap-problems={problems.length}
       data-dmap-hash={opts.diagram.hash}
       data-dmap-pending={stage.pending ? 'true' : undefined}
@@ -658,8 +625,10 @@ function DrawioMapPanelView(props: ViewProps) {
           // a new size of the panel, a new zoom option or a new view moves the cells: the regions read again
           revision={`${width}x${height}|${zoomOptionKey}|${stageHeight}${JSON.stringify(view)}`}
           charts={charts}
-          bound={shown}
+          bound={bound}
           ctx={cardContext}
+          timeRange={data.timeRange}
+          timeZone={data.request?.timezone}
         />
       ) : null}
       {stage.error ? <div className={styles.empty}>{stage.error}</div> : null}
@@ -700,7 +669,7 @@ function DrawioMapPanelView(props: ViewProps) {
         cardRef={cards.cardRef}
         pinnedCell={pinnedCell}
         pinnedModel={pinnedModel}
-        bound={shown}
+        bound={bound}
         ctx={cardContext}
         hidden={cardHidden}
         width={width}

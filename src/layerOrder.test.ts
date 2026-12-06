@@ -21,7 +21,6 @@ const LAYERS = [
 
 // Existing violations only. Delete each exception when its import is removed or moved down.
 const KNOWN_UPWARD_EDGES = [
-  'binding/bind.ts -> interact/links.ts',
   'components/DrawioMapPanel.tsx -> editor/popup/popupBus.ts',
   'components/LazyBindingsPopup.tsx -> editor/dialogSize.ts',
   'components/LazyBindingsPopup.tsx -> editor/lazyChunk.tsx',
@@ -53,7 +52,6 @@ const KNOWN_UPWARD_EDGES = [
   'options/lazyEditors.tsx -> editor/lazyChunk.tsx',
   'query/reduce.ts -> binding/units.ts',
   'query/seriesIndex.ts -> binding/report.ts',
-  'stage/useBoundDiagram.ts -> interact/cardModel.ts',
   'stage/useBoundDiagram.ts -> visuals/useSampleStale.ts',
   'stage/useStagePaint.ts -> visuals/useOsDark.ts',
   'types.ts -> binding/status.ts',

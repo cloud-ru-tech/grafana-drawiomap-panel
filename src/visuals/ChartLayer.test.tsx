@@ -107,8 +107,8 @@ function setup(cls: Record<string, unknown>, frames: DataFrame[]) {
   const bindFrames = (series: DataFrame[]) => {
     const data = panelData(series);
     const bound = bind({ index: s.cells, validated, data, ctx: bindCtx });
-    const ctx: CardContext = { theme, replaceVariables: (v) => v, index: s.cells, validated, data };
-    return { bound, ctx, charts: chartUses(bound) };
+    const ctx: CardContext = { theme, replaceVariables: (v) => v, index: s.cells };
+    return { bound, ctx, charts: chartUses(bound), timeRange: data.timeRange };
   };
   return { ...s, ...bindFrames(frames), rebind: bindFrames };
 }
@@ -122,6 +122,7 @@ const layer = (s: Setup, extra: { revision?: unknown } = {}) => (
     charts={s.charts}
     bound={s.bound}
     ctx={s.ctx}
+    timeRange={s.timeRange}
     {...extra}
   />
 );
@@ -282,7 +283,7 @@ describe('ChartLayer', () => {
       frame('cpu', { job: 'node-rtr-b' }, [1, 2, 3]),
     ]);
     const bound = bind({ index: cells, validated, data, ctx: bindCtx });
-    const ctx: CardContext = { theme, replaceVariables: (v) => v, index: cells, validated, data };
+    const ctx: CardContext = { theme, replaceVariables: (v) => v, index: cells };
     const Original = MutationObserver;
     let observers = 0;
     let callbacks = 0;
@@ -306,7 +307,15 @@ describe('ChartLayer', () => {
     });
     try {
       const { unmount } = render(
-        <ChartLayer root={root} cells={cells} viewport={host} charts={chartUses(bound)} bound={bound} ctx={ctx} />
+        <ChartLayer
+          root={root}
+          cells={cells}
+          viewport={host}
+          charts={chartUses(bound)}
+          bound={bound}
+          ctx={ctx}
+          timeRange={data.timeRange}
+        />
       );
       expect(host.querySelectorAll('[data-testid="dmap-chart"]')).toHaveLength(2);
       // one for the regions, one on the root attributes that move the plane (a pan, a zoom)
