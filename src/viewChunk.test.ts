@@ -1,42 +1,21 @@
-import { existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { localImports, SRC } from './importGraph';
 
 // View mode must not load editor code. Webpack puts every static import of module.ts in the main chunk;
 // an import() starts a lazy chunk. This walk follows the static value imports the same way.
-const EDITOR_ONLY = [
-  // the bindings popup and its dialog
-  'editor/popup/PopupLayout.tsx',
-  'editor/popup/DiagramStage.tsx',
-  'editor/popup/SplitEditor.tsx',
-  'editor/popup/PluginDialog.tsx',
-  'editor/popup/usePopupKeys.ts',
-  'editor/popup/overlayStack.ts',
-  'editor/popup/formatLabels.ts',
-  'editor/split/yamlPath.ts',
-  // the draw.io modal behind the Diagram option
-  'editor/DrawioModal.tsx',
-  'editor/protocol.ts',
-  'editor/target.ts',
-  'editor/availability.ts',
-  'editor/files.ts',
-  'editor/decode.ts',
-  // the option editors
-  'options/DiagramEditor.tsx',
-  'options/importDiagram.ts',
-  'options/IconRadioEditor.tsx',
-  'options/LazyConfigYamlEditor.tsx',
-  'options/EditBindingsButton.tsx',
-  'options/ConfigYamlEditor.tsx',
-  'options/yamlConfig.ts',
-  'options/storedConfig.ts',
-  'options/useYamlMarkers.ts',
-];
+const VIEW_SAFE_SHIMS = new Set([
+  'editor/dialogSize.ts',
+  'editor/lazyChunk.tsx',
+  'editor/popup/popupBus.ts',
+  'options/lazyEditors.tsx',
+]);
 
 /** Each file of the main chunk, with the import chain from module.ts that reaches it. */
-function mainChunk(): Map<string, string[]> {
-  const entry = join(SRC, 'module.ts');
+function mainChunk(dir = SRC): Map<string, string[]> {
+  const entry = join(dir, 'module.ts');
   const chains = new Map<string, string[]>([[entry, [entry]]]);
   const queue = [entry];
   for (let file = queue.shift(); file; file = queue.shift()) {
@@ -47,19 +26,48 @@ function mainChunk(): Map<string, string[]> {
       }
     }
   }
-  return new Map([...chains].map(([file, chain]) => [relative(SRC, file), chain.map((f) => relative(SRC, f))]));
+  const path = (file: string) => relative(dir, file).split(sep).join('/');
+  return new Map([...chains].map(([file, chain]) => [path(file), chain.map(path)]));
+}
+
+function editorImportChains(chunk: Map<string, string[]>): string[] {
+  return [...chunk]
+    .filter(([file]) => /^(editor|options)\//.test(file) && !VIEW_SAFE_SHIMS.has(file))
+    .map(([, chain]) => chain.join(' > '));
 }
 
 describe('view chunk', () => {
+  const chunk = mainChunk();
   it('reaches the components from module.ts', () => {
-    expect(mainChunk().has('components/DrawioMapPanel.tsx')).toBe(true);
+    expect(chunk.has('components/DrawioMapPanel.tsx')).toBe(true);
   });
-  it('names editor-only modules that exist', () => {
-    // a renamed module would make the next check pass for no reason
-    expect(EDITOR_ONLY.filter((file) => !existsSync(join(SRC, file)))).toEqual([]);
+  it('keeps only shims that exist and are reached', () => {
+    // The import walker only adds existing files, so a deleted or unreachable shim is absent.
+    expect([...VIEW_SAFE_SHIMS].filter((file) => !chunk.has(file))).toEqual([]);
   });
-  it('holds no editor-only module', () => {
-    const chunk = mainChunk();
-    expect(EDITOR_ONLY.filter((file) => chunk.has(file)).map((file) => chunk.get(file)!.join(' > '))).toEqual([]);
+  it('holds no editor or option module outside the shims', () => {
+    expect(editorImportChains(chunk)).toEqual([]);
+  });
+  it('rejects new editor and option modules reached by static value imports', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'view-chunk-'));
+    try {
+      mkdirSync(join(dir, 'editor'));
+      mkdirSync(join(dir, 'options'));
+      writeFileSync(
+        join(dir, 'module.ts'),
+        "import './editor/foo';\nimport './view';\nimport type { Foo } from './editor/types';\nexport const load = () => import('./options/lazy');\n"
+      );
+      writeFileSync(join(dir, 'editor', 'foo.ts'), 'export const foo = 1;\n');
+      writeFileSync(join(dir, 'editor', 'types.ts'), 'export type Foo = number;\n');
+      writeFileSync(join(dir, 'view.ts'), "export { bar } from './options/bar';\n");
+      writeFileSync(join(dir, 'options', 'bar.ts'), 'export const bar = 1;\n');
+      writeFileSync(join(dir, 'options', 'lazy.ts'), 'export const lazy = 1;\n');
+      expect(editorImportChains(mainChunk(dir))).toEqual([
+        'module.ts > editor/foo.ts',
+        'module.ts > view.ts > options/bar.ts',
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

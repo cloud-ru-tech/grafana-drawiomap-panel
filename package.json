@@ -11,7 +11,7 @@
     "lint": "eslint --cache . && npm run format:check && npm run check:imports",
     "format:check": "prettier --check --cache --log-level warn .",
     "lint:fix": "eslint --cache --fix . && prettier --write --list-different .",
-    "check:imports": "vitest run src/importCycles.test.ts src/viewChunk.test.ts --maxWorkers=2",
+    "check:imports": "vitest run src/importCycles.test.ts src/layerOrder.test.ts src/viewChunk.test.ts --maxWorkers=2",
     "check:privacy": "sh .githooks/check-denylist.sh --all",
     "test:hooks": "sh .githooks/test-denylist.sh",
     "hooks:install": "git config core.hooksPath .githooks && git config blame.ignoreRevsFile .git-blame-ignore-revs",
