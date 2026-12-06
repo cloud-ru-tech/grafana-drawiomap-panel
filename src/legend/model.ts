@@ -418,7 +418,7 @@ export function buildLegendV4(patches: PatchMap, fields: Map<string, Field>, ctx
   for (const patch of patches.values()) {
     addItem(links, states.missing, patch.cellId, patch.link?.a2b);
     addItem(links, states.missing, patch.cellId, patch.link?.b2a);
-    const view = patch.statusView;
+    const view = patch.status;
     if (!view?.refId) {
       continue;
     }

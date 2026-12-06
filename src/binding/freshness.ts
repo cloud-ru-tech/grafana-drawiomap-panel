@@ -1,15 +1,14 @@
 import { rangeUtil, type DataQueryRequest, type TimeRange } from '@grafana/data';
 import type { Series } from '../query/snapshot';
 import type { CellPatch } from '../types';
-import { isPast } from './status';
+import { isPast, type Status } from './status';
 
 /** The status that applies after a relative range deadline. The bind does not read the clock. */
-export type StaleMark<S> = { after: number; status: S };
-export interface FreshnessPatch<S> extends CellPatch {
-  statusV4?: S;
-  staleStatusV4?: StaleMark<S>;
+export type StaleMark = { after: number; status: Status };
+export interface FreshnessPatch extends CellPatch {
+  staleStatusV4?: StaleMark;
 }
-export type FreshnessPatchMap<S> = Map<string, FreshnessPatch<S>>;
+export type FreshnessPatchMap = Map<string, FreshnessPatch>;
 
 function durationMs(value: unknown): number | undefined {
   if (typeof value !== 'string') {

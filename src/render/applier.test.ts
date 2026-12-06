@@ -11,11 +11,7 @@ import { clearOwnedAttrs, setOwnedAttrs } from './cellAttrs';
 import { sanitizeSvg } from './sanitize';
 import { buildCellIndex, mountSvg } from './svgStage';
 import { renderOverlay } from './overlay';
-import type { StatusView } from '../binding/status';
-import type { StatusV4 } from '../binding/statusV4';
-
-/** The status of a patch, as `statusViewOf` gives it. */
-type PatchStatus = NonNullable<CellPatch['statusView']>;
+import type { Status, StatusState } from '../binding/status';
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
   <g data-cell-id="n1"><g><rect x="10" y="10" width="50" height="30" fill="#fff" style="fill: light-dark(#fff, #111); stroke: #000;"/></g><g><text><tspan>rtr-a</tspan></text></g></g>
@@ -133,22 +129,19 @@ describe('applyPatches', () => {
   });
   it('marks explicit health accessibly, leaves a normal shape alone and resets its reason', () => {
     const index = build();
-    const statusView: PatchStatus = {
+    const status: Status = {
       state: 'down',
-      severity: 'down',
+      text: '–',
       refId: 'up',
       reason: 'Device down',
-      conditionKey: 'health',
-      queryIds: ['up'],
-      coverage: { available: 1, expected: 1 },
     };
-    const p: CellPatch = { ...patch('n1', {}), statusView };
+    const p: CellPatch = { ...patch('n1', {}), status };
     const drawn = (index.get('n1')!.shape as SVGElement).style.fill;
     const prev = applyPatches(index, new Map([['n1', p]]));
     expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('down');
     expect(index.get('n1')!.group.getAttribute('data-dmap-reason')).toBe('Device down');
     expect(index.get('n1')!.group.getAttribute('aria-label')).toBe('rtr-a: down. Device down');
-    const normal: CellPatch = { ...p, statusView: { ...statusView, state: 'normal', reason: 'Healthy' } };
+    const normal: CellPatch = { ...p, status: { ...status, state: 'normal', reason: 'Healthy' } };
     applyPatches(index, new Map([['n1', normal]]), prev);
     expect(sameColour((index.get('n1')!.shape as SVGElement).style.fill)).toBe(sameColour(drawn));
     applyPatches(index, new Map(), prev);
@@ -575,21 +568,18 @@ describe('end markers: unusable geometry and cost', () => {
 });
 
 describe('applyPatches diff', () => {
-  const statusView: PatchStatus = {
+  const status: Status = {
     state: 'down',
-    severity: 'down',
+    text: '–',
     refId: 'up',
     reason: 'Device down',
-    conditionKey: 'health',
-    queryIds: ['up'],
-    coverage: { available: 1, expected: 1 },
   };
   /** The patches of one refresh: a coloured node, a two-way link and a status cell. New objects on every call. */
   const round = (color = '#ff0000'): Map<string, CellPatch> =>
     new Map<string, CellPatch>([
-      ['n1', patch('n1', { text: valueText('up'), statusView: { ...statusView, color } })],
+      ['n1', patch('n1', { text: valueText('up'), status: { ...status, color } })],
       ['e1', patch('e1', { link: { a2b: ok(), b2a: ok({ color: '#0000ff' }) } })],
-      ['n2', { ...patch('n2', {}), statusView }],
+      ['n2', { ...patch('n2', {}), status }],
     ]);
   const observe = (index: CellIndex) => {
     const root = index.get('n1')!.group.closest('svg')!;
@@ -706,18 +696,15 @@ describe('applyPatches diff', () => {
 describe('applyPatches status paint', () => {
   const light = createTheme({ colors: { mode: 'light' } });
   const dark = createTheme({ colors: { mode: 'dark' } });
-  const view = (state: StatusView['state'], reason = 'Health check failed'): PatchStatus => ({
+  const view = (state: StatusState, reason = 'Health check failed'): Status => ({
     state,
-    severity: state,
+    text: '–',
     refId: 'up',
     reason,
-    conditionKey: 'health',
-    queryIds: ['up'],
-    coverage: { available: 1, expected: 1 },
   });
-  const withStatus = (cellId: string, state: StatusView['state'], p: Partial<CellPatch> = {}): CellPatch => ({
+  const withStatus = (cellId: string, state: StatusState, p: Partial<CellPatch> = {}): CellPatch => ({
     ...patch(cellId, p),
-    statusView: view(state),
+    status: view(state),
   });
   /** jsdom keeps a hex colour as written or reads it back as rgb(). */
   const expectColour = (actual: string, expected: string) =>
@@ -882,15 +869,10 @@ describe('applyKey and the v4 status (Astra R1)', () => {
   const ctx = { theme, osDark: false };
   const GREEN = '#73bf69';
   const BLUE = '#0000ff';
-  /** a status as `statusViewOf` gives it */
-  const v4 = (over: Partial<StatusV4> = {}): CellPatch => ({
+  const v4 = (over: Partial<Status> = {}): CellPatch => ({
     ...patch('n3', {}),
-    statusView: {
-      queryIds: ['up'],
-      conditionKey: '',
-      coverage: { available: 1, expected: 1 },
+    status: {
       state: 'normal',
-      severity: 'normal',
       color: GREEN,
       text: 'Up',
       refId: 'up',
@@ -903,11 +885,13 @@ describe('applyKey and the v4 status (Astra R1)', () => {
 
   it.each([
     ['state', { state: 'critical' }],
-    ['severity', { severity: 'critical' }],
     ['color', { color: BLUE }],
     ['text', { text: 'Online' }],
     ['refId', { refId: 'scrape_up' }],
     ['reason', { reason: '1 of 2 series have no value' }],
+    ['kind', { kind: 'partial-no-value' }],
+    ['partial', { partial: { empty: 1, total: 2 } }],
+    ['missingAttr', { missingAttr: 'host' }],
   ] as const)('a change of %s alone gives a new key', (_, over) => {
     expect(applyKey(v4(over), true)).not.toBe(applyKey(v4(), true));
   });
@@ -916,37 +900,34 @@ describe('applyKey and the v4 status (Astra R1)', () => {
     expect(applyKey(link(ok({ width: 2.37 })), true)).toBe(applyKey(link(ok({ width: 4.91 })), true));
     expect(applyKey(link(ok({ color: '#ff0000' })), true)).not.toBe(applyKey(link(ok()), true));
   });
-  it('a change of conditionKey alone keeps the key; a new reason gives a new key', () => {
-    const view: PatchStatus = {
+  it('a change of the sample age alone keeps the key; a new reason gives a new key', () => {
+    const view: Status = {
       state: 'down',
-      severity: 'down',
+      text: '–',
       refId: 'up',
       reason: 'Device down',
-      conditionKey: 'health',
-      queryIds: ['up'],
-      coverage: { available: 1, expected: 1 },
     };
-    const p: CellPatch = { ...patch('n3', {}), statusView: view };
-    expect(applyKey(p, true)).toBe(applyKey({ ...p, statusView: { ...view, conditionKey: 'other' } }, true));
-    expect(applyKey(p, true)).not.toBe(applyKey({ ...p, statusView: { ...view, reason: 'Other' } }, true));
+    const p: CellPatch = { ...patch('n3', {}), status: view };
+    // no write reads the age of the sample: the problem list shows it
+    const age = { sampleAt: 1000, freshnessMs: 60_000, relativeRange: true };
+    expect(applyKey(p, true)).toBe(applyKey({ ...p, status: { ...view, stale: age } }, true));
+    expect(applyKey(p, true)).not.toBe(applyKey({ ...p, status: { ...view, reason: 'Other' } }, true));
     expect(applyKey(p, true, 'n3', false)).not.toBe(applyKey(p, true, 'n3', true));
   });
   it('hides setup reasons in aria-label and data-dmap-reason in view mode and uses the new status texts', () => {
     const index = build();
     const setupPatch = v4({
       state: 'missing',
-      severity: 'missing',
       text: '–',
       reason: 'Missing attribute host',
-      statusKind: 'missing-attr',
+      kind: 'missing-attr',
       missingAttr: 'host',
     });
     const stalePatch = v4({
       state: 'stale',
-      severity: 'stale',
       text: '–',
       reason: 'Sample is stale',
-      statusKind: 'stale',
+      kind: 'stale',
     });
     const prev = applyPatches(
       index,
@@ -1000,12 +981,12 @@ describe('applyKey and the v4 status (Astra R1)', () => {
       const magenta = theme.visualization.getColorByName('magenta');
       const halfColors = ['#ff8800', '#0000ff'];
       const link = { a2b: ok({ color: halfColors[0] }), b2a: ok({ color: halfColors[1] }) };
-      const rounds: Array<{ status: Partial<StatusV4>; colors: string[] }> = [
+      const rounds: Array<{ status: Partial<Status>; colors: string[] }> = [
         { status: { color: magenta, text: 'Offline' }, colors: [magenta, magenta] },
         { status: { color: GREEN }, colors: [GREEN, GREEN] },
         { status: { color: 'transparent' }, colors: halfColors },
         { status: { color: magenta, text: 'Offline' }, colors: [magenta, magenta] },
-        { status: { state: 'missing', severity: 'missing', text: '–' }, colors: halfColors },
+        { status: { state: 'missing', text: '–' }, colors: halfColors },
       ];
       let prev: ReturnType<typeof applyPatches> | undefined;
       for (const { status, colors } of rounds) {

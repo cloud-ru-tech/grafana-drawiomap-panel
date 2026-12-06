@@ -54,7 +54,6 @@ describe('statusOfUse: the value of a series', () => {
   it('carries the exact colour and text of a mapping: magenta / Offline', () => {
     expect(statusOfUse(READY, [series([0])], opts)).toEqual({
       state: 'normal',
-      severity: 'normal',
       color: theme.visualization.getColorByName('magenta'),
       text: 'Offline',
       refId: 'up',
@@ -64,15 +63,13 @@ describe('statusOfUse: the value of a series', () => {
   it('gives down for the mapping text Down, whatever its colour', () => {
     expect(statusOfUse(READY, [series([2])], opts)).toMatchObject({
       state: 'down',
-      severity: 'down',
       color: theme.visualization.getColorByName('blue'),
       text: 'Down',
     });
   });
-  it('carries transparent as a value colour with the severity normal', () => {
+  it('carries transparent as a value colour with the state normal', () => {
     expect(statusOfUse(READY, [series([1])], opts)).toMatchObject({
       state: 'normal',
-      severity: 'normal',
       color: theme.visualization.getColorByName('transparent'),
       text: 'Up',
     });
@@ -109,11 +106,10 @@ describe('statusOfUse: worst of N', () => {
   it('gives the coverage when a series with no value is the worst: 1 of 2 series have no value', () => {
     expect(statusOfUse(READY, [series([1]), series([null])], opts)).toEqual({
       state: 'missing',
-      severity: 'missing',
       text: '–',
       refId: 'up',
       reason: '1 of 2 series have no value',
-      statusKind: 'partial-no-value',
+      kind: 'partial-no-value',
       partial: { empty: 1, total: 2 },
     });
   });
@@ -132,11 +128,10 @@ describe('statusOfUse: no data, failed and loading (3.6)', () => {
   ] as const)('zero series of a %s query is grey no data with the text –', (_, snapshot) => {
     expect(statusOfUse(snapshot, [], opts)).toEqual({
       state: 'missing',
-      severity: 'missing',
       text: '–',
       refId: 'up',
       reason: 'No data',
-      statusKind: 'no-data-nodata',
+      kind: 'no-data-nodata',
     });
   });
   it.each([
@@ -145,11 +140,10 @@ describe('statusOfUse: no data, failed and loading (3.6)', () => {
   ] as const)('missing: down gives down for zero series of a %s query', (_, snapshot) => {
     expect(statusOfUse(snapshot, [], down)).toEqual({
       state: 'down',
-      severity: 'down',
       text: '–',
       refId: 'up',
       reason: 'No data',
-      statusKind: 'no-data-down',
+      kind: 'no-data-down',
     });
   });
   it.each([
@@ -157,15 +151,14 @@ describe('statusOfUse: no data, failed and loading (3.6)', () => {
     ['an unsupported result', { state: 'unsupported', message: 'no frames' }, 'Unsupported data', 'unsupported-data'],
     ['a first load', { state: 'loading' }, 'Loading data', 'loading'],
     ['a query that did not start', { state: 'idle' }, 'Loading data', 'loading'],
-  ] as const)('%s is missing and never down', (_, snapshot, reason, statusKind) => {
+  ] as const)('%s is missing and never down', (_, snapshot, reason, kind) => {
     for (const o of [opts, down]) {
       expect(statusOfUse(snapshot as QuerySnapshot, [], o)).toEqual({
         state: 'missing',
-        severity: 'missing',
         text: '–',
         refId: 'up',
         reason,
-        statusKind,
+        kind,
       });
     }
   });
@@ -185,11 +178,10 @@ describe('statusOfUse: no data, failed and loading (3.6)', () => {
     for (const o of [opts, down]) {
       expect(statusOfUse(READY, [series([...values])], o)).toEqual({
         state: 'missing',
-        severity: 'missing',
         text: '–',
         refId: 'up',
         reason: 'No value',
-        statusKind: 'no-value',
+        kind: 'no-value',
       });
     }
   });

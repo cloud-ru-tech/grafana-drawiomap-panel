@@ -599,7 +599,7 @@ export function renderOverlay(root: SVGSVGElement, index: CellIndex, patches: Pa
   const liveBorders = new Set<string>();
   for (const [id, patch] of patches) {
     const image = index.get(id)?.shape;
-    const paint = image?.localName === 'image' ? statusPaint(patch.statusView, opts.theme, opts.staleColor) : undefined;
+    const paint = image?.localName === 'image' ? statusPaint(patch.status, opts.theme, opts.staleColor) : undefined;
     if (!image || !paint) {
       continue;
     }

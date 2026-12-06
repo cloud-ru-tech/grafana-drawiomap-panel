@@ -10,7 +10,7 @@ import {
 import type { CardContext, CellPatch } from '../types';
 import { defaultUrlTitle } from './links';
 import { halfState, type HalfContext } from '../binding/engine';
-import type { StatusView } from '../binding/status';
+import type { StatusState } from '../binding/status';
 import { cachedFieldDisplay, fieldDisplay, type HistoryModel } from '../query/frames';
 import { noDataColor, schemeColor } from '../binding/color';
 import { combinedTop, yDomain, type LowerBound } from '../visuals/domain';
@@ -34,7 +34,7 @@ export interface ConfiguredCardRow {
   key: string;
   kind: RowV4['kind'] | 'status';
   /** the state of a status row: its word takes the status colour */
-  status?: StatusView['state'];
+  status?: StatusState;
   title: string;
   text: string;
   state: HistoryModel['state'];
@@ -105,7 +105,7 @@ export function opensCard(
   patch: CellPatch & Pick<PatchV4, 'rowsV4'>,
   series?: ReadonlyMap<UsePath, Series[]>
 ): boolean {
-  if (patch.urls.length > 0 || (patch.rowsV4?.length ?? 0) > 0 || patch.statusView !== undefined) {
+  if (patch.urls.length > 0 || (patch.rowsV4?.length ?? 0) > 0 || patch.status !== undefined) {
     return true;
   }
   // a cheap guess: getLinks can still drop a link, then the card has nothing to show and does not open
@@ -216,7 +216,7 @@ export function buildCardV4(cellId: string, bound: BindResultV4, ctx: CardContex
   }
   fieldLinksV4(cellId, bound, card.links);
   const slots = patch.rowsV4 ?? [];
-  const status = patch.statusView;
+  const status = patch.status;
   // a state that is not normal and its reason come first; a normal status shows only on a card with no rows
   if (status && (status.state !== 'normal' || !slots.length)) {
     card.rows.push({
@@ -224,7 +224,7 @@ export function buildCardV4(cellId: string, bound: BindResultV4, ctx: CardContex
       kind: 'status',
       status: status.state,
       title: status.state,
-      text: statusShortText(status, !!ctx.editing, patch.statusV4?.text ?? ''),
+      text: statusShortText(status, !!ctx.editing, status.text),
       state: 'ready',
       stale: false,
     });

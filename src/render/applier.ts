@@ -195,7 +195,7 @@ function statusBorder(entry: CellEntry, patch: CellPatch, ctx: ApplyContext): st
   const shape = entry.shape as SVGElement | undefined;
   return !shape || entry.line || shape.localName === 'image'
     ? undefined
-    : statusPaint(patch.statusView, ctx.theme, ctx.staleColor);
+    : statusPaint(patch.status, ctx.theme, ctx.staleColor);
 }
 
 /** Draw the status border and tint the underlying fill. */
@@ -230,14 +230,14 @@ function tag(entry: CellEntry, patch: CellPatch, interactive: boolean, label: st
   const view = patch.unavailable
     ? {
         state: 'unavailable',
-        reason: patch.statusView
-          ? statusShortText(patch.statusView, editing)
+        reason: patch.status
+          ? statusShortText(patch.status, editing)
           : editing
             ? patch.unavailable.reason
             : NO_DATA_LABEL,
       }
-    : patch.statusView
-      ? { state: patch.statusView.state, reason: statusShortText(patch.statusView, editing) }
+    : patch.status
+      ? { state: patch.status.state, reason: statusShortText(patch.status, editing) }
       : undefined;
   setOwnedAttrs(entry.group, 'applier', {
     ...(interactive ? { tabindex: '0', role: 'button' } : {}),
@@ -358,7 +358,7 @@ export function applyKey(patch: CellPatch, interactive: boolean, title?: string,
   const t = patch.text;
   const u = patch.unavailable;
   const l = patch.link;
-  const v = patch.statusView;
+  const v = patch.status;
   return JSON.stringify([
     t ? [t.status, t.text] : null,
     u ? [u.color, u.reason] : null,
@@ -366,12 +366,11 @@ export function applyKey(patch: CellPatch, interactive: boolean, title?: string,
     v
       ? [
           v.state,
-          v.severity,
           v.color ?? null,
-          v.text ?? null,
+          v.text,
           v.refId,
-          v.reason,
-          v.statusKind ?? null,
+          v.reason ?? null,
+          v.kind ?? null,
           v.missingAttr ?? null,
           v.partial ? [v.partial.empty, v.partial.total] : null,
         ]

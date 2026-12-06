@@ -50,6 +50,6 @@ it('finds the cadence of a query once per bind, not once per cell', () => {
   const r = bindWithoutRequest(frames);
   expect(spy).toHaveBeenCalledTimes(1);
   // the median step is 60 s, so one factor of the cadence is 60 s: only the cell with the sample at 0 is stale
-  expect((r.patches.get('h0') as PatchV4).statusView).toMatchObject({ state: 'normal' });
-  expect((r.patches.get('old') as PatchV4).statusView).toMatchObject({ state: 'stale' });
+  expect((r.patches.get('h0') as PatchV4).status).toMatchObject({ state: 'normal' });
+  expect((r.patches.get('old') as PatchV4).status).toMatchObject({ state: 'stale' });
 });

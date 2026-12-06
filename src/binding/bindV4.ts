@@ -4,16 +4,7 @@ import type { validateConfig } from '../model/validate';
 import { reduceAcross } from '../query/reduce';
 import { equalityKey, indexSeries } from '../query/seriesIndex';
 import type { QuerySnapshot, Series } from '../query/snapshot';
-import type {
-  BindContext,
-  CellIndex,
-  CellMeta,
-  HalfState,
-  SeriesInfo,
-  StatusProblemKind,
-  StatusV4Fields,
-  TextState,
-} from '../types';
+import type { BindContext, CellIndex, CellMeta, HalfState, SeriesInfo, TextState } from '../types';
 import { capacityV4, type LinkCapacity } from './capacity';
 import { effectiveClass, type ResolvedClass } from './classes';
 import { noDataColor } from './color';
@@ -33,8 +24,8 @@ import { cadenceOf, freshnessMs, staleCheck, type FreshnessPatch } from './fresh
 import { linkFeeds } from './linkFeeds';
 import { createRegexCache, parseMatchBlock, resolveBlock, type ParseResult, type ResolvedMatcher } from './matcher';
 import type { ReportEntry, UsePath } from './report';
-import type { StatusView } from './status';
-import { NO_DATA_TEXT, statusOfUse, type StatusV4 } from './statusV4';
+import type { StaleAge, Status, StatusProblemKind } from './status';
+import { NO_DATA_TEXT, statusOfUse } from './statusV4';
 import { directionHistory, isInstant, shownField, snapshotV4 } from './rowData';
 import { resolveTemplateV4, type TemplateScopeV4 } from './template';
 import { defaultReduce } from './units';
@@ -58,11 +49,10 @@ export interface RowSlotV4 {
 }
 
 /**
- * The patch of a bound cell. `statusV4` is the status of the status use and `staleStatusV4` the status after the
- * deadline of a relative range (spec 3.5): the stale pass (`useStaleStatusV4`) applies it. `statusView` carries the
- * same status for the painter, the problem list and the legend (`statusViewOf`).
+ * The patch of a bound cell. `status` is the status of the status use and `staleStatusV4` the status after the
+ * deadline of a relative range (spec 3.5): the stale pass (`useStaleStatusV4`) applies it.
  */
-export interface PatchV4 extends FreshnessPatch<StatusV4> {
+export interface PatchV4 extends FreshnessPatch {
   rowsV4?: RowSlotV4[];
 }
 
@@ -107,69 +97,23 @@ const ORPHAN_CAP = 50;
 
 const NO_TARGET: QuerySnapshot = { state: 'empty', fetchedAt: 0, fromCache: false };
 
-/** The status of the painter, the problem list and the legend from a v4 status. */
-export function statusViewOf(status: StatusV4): StatusView & StatusV4Fields {
-  const {
-    state,
-    severity,
-    color,
-    text,
-    refId,
-    reason,
-    value,
-    statusKind,
-    partial,
-    missingAttr,
-    sampleAt,
-    freshnessMs: limitMs,
-    relativeRange,
-    lagMs,
-  } = status;
-  return {
-    state,
-    reason: reason ?? '',
-    queryIds: refId ? [refId] : [],
-    conditionKey: JSON.stringify([refId || null, state, severity, color ?? null, text ?? null, reason ?? null]),
-    coverage: { available: state === 'missing' ? 0 : 1, expected: 1 },
-    severity,
-    color,
-    text,
-    refId,
-    ...(value === undefined ? {} : { value }),
-    ...(statusKind === undefined ? {} : { statusKind }),
-    ...(partial === undefined ? {} : { partial }),
-    ...(missingAttr === undefined ? {} : { missingAttr }),
-    ...(sampleAt === undefined ? {} : { sampleAt }),
-    ...(limitMs === undefined ? {} : { freshnessMs: limitMs }),
-    ...(relativeRange === undefined ? {} : { relativeRange }),
-    ...(lagMs === undefined ? {} : { lagMs }),
-  };
-}
-
-const missingStatus = (reason: string, refId = '', statusKind?: StatusProblemKind, missingAttr?: string): StatusV4 => ({
+const missingStatus = (reason: string, refId = '', kind?: StatusProblemKind, missingAttr?: string): Status => ({
   state: 'missing',
-  severity: 'missing',
   text: NO_DATA_TEXT,
   refId,
   reason,
-  ...(statusKind === undefined ? {} : { statusKind }),
+  ...(kind === undefined ? {} : { kind }),
   ...(missingAttr === undefined ? {} : { missingAttr }),
 });
 
-const staleOf = (
-  status: StatusV4,
-  staleInfo?: { sampleAt?: number; freshnessMs?: number; relativeRange?: boolean; lagMs?: number }
-): StatusV4 => ({
+/** The stale status of a status whose oldest sample is past the freshness limit: it keeps the text of the value. */
+const staleOf = (status: Status, stale: StaleAge): Status => ({
   state: 'stale',
-  severity: 'stale',
   text: status.text,
   refId: status.refId,
   reason: 'Sample is stale',
-  statusKind: 'stale',
-  ...(staleInfo?.sampleAt === undefined ? {} : { sampleAt: staleInfo.sampleAt }),
-  ...(staleInfo?.freshnessMs === undefined ? {} : { freshnessMs: staleInfo.freshnessMs }),
-  ...(staleInfo?.relativeRange === undefined ? {} : { relativeRange: staleInfo.relativeRange }),
-  ...(staleInfo?.lagMs === undefined ? {} : { lagMs: staleInfo.lagMs }),
+  kind: 'stale',
+  stale,
 });
 
 type CellsEntry = Extract<ReportEntry, { cellIds: string[] }>;
@@ -445,13 +389,11 @@ export function bindV4(input: BindInputV4): BindResultV4 {
   };
 
   const unavailable = (meta: CellMeta, reason: string, statusKind: StatusProblemKind) => {
-    const status = missingStatus(reason, '', statusKind);
     out.patches.set(meta.id, {
       cellId: meta.id,
       urls: [],
       unavailable: { reason, color: noDataColor(ctx.theme) },
-      statusV4: status,
-      statusView: statusViewOf(status),
+      status: missingStatus(reason, '', statusKind),
     });
   };
 
@@ -630,7 +572,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     const patch: PatchV4 = { cellId: meta.id, urls: [] };
     const statusUse = uses.find((u) => u.kind === 'status');
     const statusResult = statusUse ? results.get(statusUse.path) : undefined;
-    let status: StatusV4 | undefined;
+    let status: Status | undefined;
     if (statusUse && statusResult) {
       status = statusResult.problem
         ? missingStatus(statusResult.problem, statusUse.refId, statusResult.statusKind, statusResult.missingAttr)
@@ -653,8 +595,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       }
     }
     if (statusUse && status) {
-      patch.statusV4 = freshness(status, statusUse, results.get(statusUse.path)!, eff, patch);
-      patch.statusView = statusViewOf(patch.statusV4);
+      patch.status = freshness(status, statusUse, results.get(statusUse.path)!, eff, patch);
     }
     const textUse = uses.find((u) => u.kind === 'text');
     if (textUse && eff.text) {
@@ -707,7 +648,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
    * with partial coverage still checks its finite samples: stale ranks above missing (3.4). Series with no finite
    * value give no age, so an all-null selection stays missing.
    */
-  function freshness(status: StatusV4, use: Use, r: UseResult, eff: ResolvedClass, patch: PatchV4): StatusV4 {
+  function freshness(status: Status, use: Use, r: UseResult, eff: ResolvedClass, patch: PatchV4): Status {
     if (r.problem || r.snapshot.state !== 'ready') {
       return status;
     }
@@ -722,15 +663,21 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     if (check.reason !== undefined) {
       return missingStatus(check.reason, use.refId, 'missing-timestamp');
     }
-    const staleInfo =
-      check.oldest !== undefined && limitMs !== undefined
-        ? { sampleAt: check.oldest, freshnessMs: limitMs, relativeRange: check.relative, lagMs: check.lag }
-        : undefined;
+    // no sample with a time, or no limit: nothing is stale and the clock gets no deadline
+    if (check.oldest === undefined || limitMs === undefined) {
+      return status;
+    }
+    const age: StaleAge = {
+      sampleAt: check.oldest,
+      freshnessMs: limitMs,
+      relativeRange: check.relative ?? true,
+      ...(check.lag === undefined ? {} : { lagMs: check.lag }),
+    };
     if (check.stale) {
-      return staleOf(status, staleInfo);
+      return staleOf(status, age);
     }
     if (check.deadline !== undefined) {
-      patch.staleStatusV4 = { after: check.deadline, status: staleOf(status, staleInfo) };
+      patch.staleStatusV4 = { after: check.deadline, status: staleOf(status, age) };
       deadlines.add(check.deadline);
     }
     return status;

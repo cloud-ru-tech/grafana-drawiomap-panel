@@ -1,6 +1,6 @@
 import type { DataFrame, DisplayValue, Field, GrafanaTheme2, ScopedVars, ThresholdsConfig } from '@grafana/data';
 import type { ArrowStyle, LinkLabelMode } from './model/v4';
-import type { StatusView } from './binding/status';
+import type { Status } from './binding/status';
 
 /* ---------- cells (from the SVG) ---------- */
 
@@ -314,58 +314,10 @@ export interface LinkTarget {
   newTab?: boolean;
 }
 
-/** Structured cause of a non-normal cell status, for problem grouping and hover cards. */
-export type StatusProblemKind =
-  | 'down'
-  | 'critical'
-  | 'warning'
-  | 'stale'
-  | 'no-data-down'
-  | 'no-data-nodata'
-  | 'no-value'
-  | 'partial-no-value'
-  | 'missing-timestamp'
-  | 'unsupported-data'
-  | 'query-failed'
-  | 'loading'
-  | 'invalid-binding'
-  | 'unknown-class'
-  | 'class-no-match'
-  | 'unknown-query'
-  | 'missing-attr'
-  | 'matcher-error';
-
-/**
- * The fields of a v4 status (spec 3.4, `StatusV4`) on the status of a patch. Each status comes from `statusViewOf`,
- * which sets `severity` and `refId`. A status paints with the exact colour of its value (`statusPaint`).
- */
-export interface StatusV4Fields {
-  /** the rank for the worst of N, the problem list and the legend */
-  severity: StatusView['state'];
-  /** the display colour of the value; a transparent colour keeps the drawn colour */
-  color?: string;
-  text?: string;
-  refId: string;
-  /** the raw value that gives `color` and `text`; the legend finds the mapping of the value with it */
-  value?: number;
-  /** structured cause for problem grouping and card texts */
-  statusKind?: StatusProblemKind;
-  /** partial coverage counts for `partial-no-value` */
-  partial?: { empty: number; total: number };
-  /** missing cell attribute name for `missing-attr` */
-  missingAttr?: string;
-  /** oldest last sample time in ms for `stale` */
-  sampleAt?: number;
-  /** freshness limit in ms for `stale` */
-  freshnessMs?: number;
-  /** true on a relative time range, false on an absolute range (for `stale`) */
-  relativeRange?: boolean;
-  /** shift between request start time and range end in ms on a relative range (for `stale`) */
-  lagMs?: number;
-}
-
 export interface CellPatch {
   cellId: string;
+  /** The status of the status use of the cell. A cell that cannot bind has a `missing` status with no refId. */
+  status?: Status;
   /** `labelMode`: what the value label of each half shows (`display.link.label.mode`, `none` when absent) */
   link?: { a2b?: HalfState; b2a?: HalfState; labelMode?: LinkLabelMode; arrow?: ArrowStyle };
   text?: TextState;
@@ -376,7 +328,6 @@ export interface CellPatch {
   unavailable?: { reason: string; color: string };
   /** the display url after template resolution; dashboard variables are resolved later by replaceVariables */
   urls: LinkTarget[];
-  statusView?: StatusView & StatusV4Fields;
 }
 
 export type PatchMap = Map<string, CellPatch>;

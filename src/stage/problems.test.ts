@@ -12,8 +12,8 @@ import { statusOfUse } from '../binding/statusV4';
 import type { Use } from '../binding/uses';
 import type { ConfigV4 } from '../model/v4';
 import { snapshotV4 } from '../binding/rowData';
-import type { CellIndex, CellPatch, PatchMap, StatusProblemKind, StatusV4Fields } from '../types';
-import type { StatusView } from '../binding/status';
+import type { CellIndex, CellPatch, PatchMap } from '../types';
+import type { Status } from '../binding/status';
 import {
   buildProblems,
   formatDuration,
@@ -35,35 +35,10 @@ const defaultRange = (rawTo: TimeRange['raw']['to'] = 'now'): TimeRange => ({
 const indexOf = (...ids: string[]): CellIndex =>
   new Map(ids.map((id) => [id, { meta: { id } }])) as unknown as CellIndex;
 
-const statusPatch = (
-  cellId: string,
-  opts: Partial<StatusView & StatusV4Fields> & {
-    severity: StatusView['state'];
-    refId?: string;
-    statusKind?: StatusProblemKind;
-  }
-): [string, CellPatch] => [
+/** A patch with a status: `text` and `refId` have a default. */
+const statusPatch = (cellId: string, status: Partial<Status> & Pick<Status, 'state'>): [string, CellPatch] => [
   cellId,
-  {
-    cellId,
-    urls: [],
-    statusView: {
-      state: opts.severity,
-      severity: opts.severity,
-      reason: opts.reason ?? '',
-      queryIds: opts.refId ? [opts.refId] : [],
-      conditionKey: cellId,
-      coverage: { available: opts.severity === 'missing' ? 0 : 1, expected: 1 },
-      refId: opts.refId ?? 'A',
-      text: opts.text,
-      statusKind: opts.statusKind,
-      partial: opts.partial,
-      sampleAt: opts.sampleAt,
-      freshnessMs: opts.freshnessMs,
-      relativeRange: opts.relativeRange,
-      lagMs: opts.lagMs,
-    },
-  },
+  { cellId, urls: [], status: { text: '–', refId: 'A', ...status } },
 ];
 
 const useOf = (kind: Use['kind'], refId: string, path: string): Use => ({ kind, refId, path, match: {} }) as Use;
@@ -127,14 +102,14 @@ describe('worstSeverity and problemColor', () => {
 describe('cell status problems', () => {
   it('groups critical and warning cells by severity, kind, and query with up to 3 examples', () => {
     const patches: PatchMap = new Map([
-      statusPatch('n1', { severity: 'critical', statusKind: 'critical', refId: 'B', text: '98%' }),
-      statusPatch('n2', { severity: 'critical', statusKind: 'critical', refId: 'B', text: '95%' }),
-      statusPatch('n3', { severity: 'critical', statusKind: 'critical', refId: 'B', text: '92%' }),
-      statusPatch('n4', { severity: 'critical', statusKind: 'critical', refId: 'B', text: '90%' }),
-      statusPatch('n5', { severity: 'critical', statusKind: 'critical', refId: 'B', text: '88%' }),
-      statusPatch('w1', { severity: 'warning', statusKind: 'warning', refId: 'B', text: '75%' }),
-      statusPatch('d1', { severity: 'down', statusKind: 'down', refId: 'A', text: 'Down' }),
-      statusPatch('ok', { severity: 'normal', refId: 'A', text: 'Up' }),
+      statusPatch('n1', { state: 'critical', kind: 'critical', refId: 'B', text: '98%' }),
+      statusPatch('n2', { state: 'critical', kind: 'critical', refId: 'B', text: '95%' }),
+      statusPatch('n3', { state: 'critical', kind: 'critical', refId: 'B', text: '92%' }),
+      statusPatch('n4', { state: 'critical', kind: 'critical', refId: 'B', text: '90%' }),
+      statusPatch('n5', { state: 'critical', kind: 'critical', refId: 'B', text: '88%' }),
+      statusPatch('w1', { state: 'warning', kind: 'warning', refId: 'B', text: '75%' }),
+      statusPatch('d1', { state: 'down', kind: 'down', refId: 'A', text: 'Down' }),
+      statusPatch('ok', { state: 'normal', refId: 'A', text: 'Up' }),
     ]);
     const list = run({ patches });
     expect(list.map((p) => [p.severity, p.summary])).toEqual([
@@ -156,15 +131,15 @@ describe('cell status problems', () => {
   it('groups partial-no-value by query without splitting on coverage pairs', () => {
     const patches: PatchMap = new Map([
       statusPatch('n1', {
-        severity: 'missing',
-        statusKind: 'partial-no-value',
+        state: 'missing',
+        kind: 'partial-no-value',
         refId: 'A',
         reason: '1 of 3 series have no value',
         partial: { empty: 1, total: 3 },
       }),
       statusPatch('n2', {
-        severity: 'missing',
-        statusKind: 'partial-no-value',
+        state: 'missing',
+        kind: 'partial-no-value',
         refId: 'A',
         reason: '2 of 4 series have no value',
         partial: { empty: 2, total: 4 },
@@ -179,9 +154,9 @@ describe('cell status problems', () => {
 
   it('uses calm warning wording for no-data-nodata and error for no-data-down, adding author hint only in edit', () => {
     const patches: PatchMap = new Map([
-      statusPatch('n1', { severity: 'missing', statusKind: 'no-data-nodata', refId: 'A', reason: 'No data' }),
-      statusPatch('n2', { severity: 'down', statusKind: 'no-data-down', refId: 'B', reason: 'No data' }),
-      statusPatch('n3', { severity: 'missing', statusKind: 'no-value', refId: 'C', reason: 'No value' }),
+      statusPatch('n1', { state: 'missing', kind: 'no-data-nodata', refId: 'A', reason: 'No data' }),
+      statusPatch('n2', { state: 'down', kind: 'no-data-down', refId: 'B', reason: 'No data' }),
+      statusPatch('n3', { state: 'missing', kind: 'no-value', refId: 'C', reason: 'No value' }),
     ]);
     const viewList = run({ patches, editing: false });
     expect(viewList.map((p) => [p.severity, p.summary])).toEqual([
@@ -200,20 +175,16 @@ describe('cell status problems', () => {
   it('computes stale sample age at render time for relative and absolute ranges, with fallback when time is absent', () => {
     const patchesRel: PatchMap = new Map([
       statusPatch('n1', {
-        severity: 'stale',
-        statusKind: 'stale',
+        state: 'stale',
+        kind: 'stale',
         refId: 'A',
-        sampleAt: 700_000,
-        freshnessMs: 120_000,
-        relativeRange: true,
+        stale: { sampleAt: 700_000, freshnessMs: 120_000, relativeRange: true },
       }),
       statusPatch('n2', {
-        severity: 'stale',
-        statusKind: 'stale',
+        state: 'stale',
+        kind: 'stale',
         refId: 'A',
-        sampleAt: 640_000,
-        freshnessMs: 120_000,
-        relativeRange: true,
+        stale: { sampleAt: 640_000, freshnessMs: 120_000, relativeRange: true },
       }),
     ]);
     const [rel] = run({ patches: patchesRel });
@@ -236,12 +207,10 @@ describe('cell status problems', () => {
 
     const patchesAbs: PatchMap = new Map([
       statusPatch('n1', {
-        severity: 'stale',
-        statusKind: 'stale',
+        state: 'stale',
+        kind: 'stale',
         refId: 'A',
-        sampleAt: 700_000,
-        freshnessMs: 120_000,
-        relativeRange: false,
+        stale: { sampleAt: 700_000, freshnessMs: 120_000, relativeRange: false },
       }),
     ]);
     const [abs] = run({ patches: patchesAbs, data: { timeRange: defaultRange(dateTime(RANGE_TO)) } });
@@ -253,9 +222,7 @@ describe('cell status problems', () => {
       'The last value is 5m before the end of the time range. The limit is 2m. Expression: metric_A. Make sure that the datasource still receives new data for these cells.'
     );
 
-    const patchesFallback: PatchMap = new Map([
-      statusPatch('n1', { severity: 'stale', statusKind: 'stale', refId: 'A' }),
-    ]);
+    const patchesFallback: PatchMap = new Map([statusPatch('n1', { state: 'stale', kind: 'stale', refId: 'A' })]);
     const [fb] = run({ patches: patchesFallback });
     expect(
       formatProblemParts(fb)
@@ -268,16 +235,16 @@ describe('cell status problems', () => {
 
   it('never shows loading states or setup-blocked statuses to viewers', () => {
     const patches: PatchMap = new Map([
-      statusPatch('l1', { severity: 'missing', statusKind: 'loading', refId: 'A', reason: 'Loading data' }),
-      statusPatch('s1', { severity: 'missing', statusKind: 'invalid-binding', refId: '' }),
-      statusPatch('s2', { severity: 'missing', statusKind: 'unknown-class', refId: '' }),
-      statusPatch('s3', { severity: 'missing', statusKind: 'class-no-match', refId: '' }),
-      statusPatch('s4', { severity: 'missing', statusKind: 'unknown-query', refId: 'Z' }),
-      statusPatch('s5', { severity: 'missing', statusKind: 'missing-attr', refId: 'A' }),
-      statusPatch('s6', { severity: 'missing', statusKind: 'matcher-error', refId: 'A' }),
-      statusPatch('s7', { severity: 'missing', statusKind: 'missing-timestamp', refId: 'A' }),
-      statusPatch('s8', { severity: 'missing', statusKind: 'query-failed', refId: 'A' }),
-      statusPatch('s9', { severity: 'missing', statusKind: 'unsupported-data', refId: 'A' }),
+      statusPatch('l1', { state: 'missing', kind: 'loading', refId: 'A', reason: 'Loading data' }),
+      statusPatch('s1', { state: 'missing', kind: 'invalid-binding', refId: '' }),
+      statusPatch('s2', { state: 'missing', kind: 'unknown-class', refId: '' }),
+      statusPatch('s3', { state: 'missing', kind: 'class-no-match', refId: '' }),
+      statusPatch('s4', { state: 'missing', kind: 'unknown-query', refId: 'Z' }),
+      statusPatch('s5', { state: 'missing', kind: 'missing-attr', refId: 'A' }),
+      statusPatch('s6', { state: 'missing', kind: 'matcher-error', refId: 'A' }),
+      statusPatch('s7', { state: 'missing', kind: 'missing-timestamp', refId: 'A' }),
+      statusPatch('s8', { state: 'missing', kind: 'query-failed', refId: 'A' }),
+      statusPatch('s9', { state: 'missing', kind: 'unsupported-data', refId: 'A' }),
     ]);
     expect(
       run({
@@ -299,9 +266,7 @@ describe('cell status problems', () => {
   });
 
   it('omits datasource brackets and expression when absent', () => {
-    const patches: PatchMap = new Map([
-      statusPatch('n1', { severity: 'down', statusKind: 'down', refId: 'A', text: 'Down' }),
-    ]);
+    const patches: PatchMap = new Map([statusPatch('n1', { state: 'down', kind: 'down', refId: 'A', text: 'Down' })]);
     const [p] = run({
       patches,
       queryInfo: () => ({ datasource: 'The panel datasource', datasourceKind: 'panel', expression: undefined }),
@@ -447,7 +412,7 @@ describe('query failure problems and merging', () => {
 describe('setup problems, deduplication, showData option, and ordering', () => {
   it('hides no-series for status when the same cells show status:no-data-*, keeping other uses', () => {
     const patches: PatchMap = new Map([
-      statusPatch('n1', { severity: 'missing', statusKind: 'no-data-nodata', refId: 'up', reason: 'No data' }),
+      statusPatch('n1', { state: 'missing', kind: 'no-data-nodata', refId: 'up', reason: 'No data' }),
     ]);
     const uses = new Map<string, Use[]>([
       ['n1', [useOf('status', 'up', 'classes.r.status'), useOf('text', 'cpu', 'classes.r.text')]],
@@ -501,9 +466,7 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
   });
 
   it('hides data problems when showData is false while keeping setup problems in panel edit', () => {
-    const patches: PatchMap = new Map([
-      statusPatch('n1', { severity: 'down', statusKind: 'down', refId: 'A', text: 'Down' }),
-    ]);
+    const patches: PatchMap = new Map([statusPatch('n1', { state: 'down', kind: 'down', refId: 'A', text: 'Down' })]);
     const report: ReportEntry[] = [{ kind: 'unknown-override', cellId: 'gone' }];
     // View mode + showData false -> empty
     expect(run({ patches, bound: { report, uses: new Map() }, editing: false, showData: false })).toEqual([]);
@@ -514,12 +477,12 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
 
   it('orders panel problems before cell problems, worst severity first, then most cells', () => {
     const patches: PatchMap = new Map([
-      statusPatch('n1', { severity: 'warning', statusKind: 'warning', refId: 'W', text: '70%' }),
-      statusPatch('n2', { severity: 'warning', statusKind: 'warning', refId: 'W', text: '72%' }),
-      statusPatch('n3', { severity: 'down', statusKind: 'down', refId: 'D1', text: 'Down' }),
-      statusPatch('n4', { severity: 'critical', statusKind: 'critical', refId: 'C2', text: '95%' }),
-      statusPatch('n5', { severity: 'critical', statusKind: 'critical', refId: 'C2', text: '99%' }),
-      statusPatch('n6', { severity: 'stale', statusKind: 'stale', refId: 'S' }),
+      statusPatch('n1', { state: 'warning', kind: 'warning', refId: 'W', text: '70%' }),
+      statusPatch('n2', { state: 'warning', kind: 'warning', refId: 'W', text: '72%' }),
+      statusPatch('n3', { state: 'down', kind: 'down', refId: 'D1', text: 'Down' }),
+      statusPatch('n4', { state: 'critical', kind: 'critical', refId: 'C2', text: '95%' }),
+      statusPatch('n5', { state: 'critical', kind: 'critical', refId: 'C2', text: '99%' }),
+      statusPatch('n6', { state: 'stale', kind: 'stale', refId: 'S' }),
     ]);
     const report: ReportEntry[] = [
       { kind: 'class-no-cells', cls: 'unused' },
@@ -637,13 +600,10 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
     const list = run({
       patches: new Map([
         statusPatch('n1', {
-          severity: 'stale',
+          state: 'stale',
           refId: 'A',
-          statusKind: 'stale',
-          sampleAt,
-          freshnessMs: limitMs,
-          relativeRange: true,
-          lagMs,
+          kind: 'stale',
+          stale: { sampleAt, freshnessMs: limitMs, relativeRange: true, lagMs },
         }),
       ]),
       index: indexOf('n1'),
@@ -665,16 +625,9 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
     const snapB = snapshotV4(partialLoading, 'B', new Set());
     expect(snapB).toEqual({ state: 'loading' });
     const status = statusOfUse(snapB, [], { refId: 'B', missing: 'down', theme: createTheme() });
-    expect(status.statusKind).toBe('loading');
+    expect(status.kind).toBe('loading');
     const list = run({
-      patches: new Map([
-        statusPatch('n1', {
-          severity: status.severity,
-          refId: status.refId,
-          reason: status.reason ?? '',
-          statusKind: status.statusKind,
-        }),
-      ]),
+      patches: new Map([['n1', { cellId: 'n1', urls: [], status }]]),
       index: indexOf('n1'),
       data: partialLoading,
     });
@@ -705,7 +658,7 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
       expression: 'SELECT `host` FROM t',
     });
     const list = run({
-      patches: new Map([statusPatch('n1', { severity: 'missing', statusKind: 'no-data-nodata', refId: 'A' })]),
+      patches: new Map([statusPatch('n1', { state: 'missing', kind: 'no-data-nodata', refId: 'A' })]),
       index: indexOf('n1'),
       editing: true,
       queryInfo,

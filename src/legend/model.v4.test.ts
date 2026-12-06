@@ -9,7 +9,7 @@ import {
   ThresholdsMode,
 } from '@grafana/data';
 import { noDataColor, STALE_MARKER, statusColor } from '../binding/color';
-import type { StatusView } from '../binding/status';
+import type { Status, StatusState } from '../binding/status';
 import {
   DEFAULT_OPTIONS,
   type CellPatch,
@@ -17,7 +17,6 @@ import {
   type HalfValue,
   type PatchMap,
   type SeriesInfo,
-  type StatusV4Fields,
 } from '../types';
 import { emptyHalf, okHalf } from '../binding/halfTestKit';
 import { buildLegendV4, type LegendContext } from './model';
@@ -44,21 +43,16 @@ const fields = new Map<string, Field>([
   ['cpu', field({ displayName: 'CPU busy', unit: 'percent', thresholds })],
 ]);
 
-type Status = StatusView & StatusV4Fields;
-const status = (refId: string, state: StatusView['state'], color?: string, text = '–'): Status => ({
+const status = (refId: string, state: StatusState, color?: string, text = '–'): Status => ({
   state,
-  severity: state,
   reason: state === 'missing' ? 'Query failed' : '',
-  queryIds: [],
-  conditionKey: '',
-  coverage: { available: 1, expected: 1 },
   refId,
   color,
   text,
 });
-const cell = (cellId: string, statusView?: Status, link?: CellPatch['link']): [string, CellPatch] => [
+const cell = (cellId: string, status?: Status, link?: CellPatch['link']): [string, CellPatch] => [
   cellId,
-  { cellId, urls: [], statusView, link },
+  { cellId, urls: [], status, link },
 ];
 const offline = (id: string) => cell(id, status('scrape_up', 'normal', named('magenta'), 'Offline'));
 const online = (id: string) => cell(id, status('scrape_up', 'normal', named('transparent'), 'Online'));

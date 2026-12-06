@@ -122,7 +122,7 @@ describe('the consumer harness', () => {
     expect(harness.cellMetas(index).map((meta) => meta.id)).toEqual(['host', 'link']);
     expect([...bound.patches.keys()]).toEqual(['host', 'link']);
     expect(bound.report.some((entry) => entry.kind === 'no-series')).toBe(true);
-    expect(bound.patches.get('host')?.statusV4?.state).toBe('missing');
+    expect(bound.patches.get('host')?.status?.state).toBe('missing');
   });
 
   it('compiles v4 matches with cell attributes and anchored regex semantics', async () => {

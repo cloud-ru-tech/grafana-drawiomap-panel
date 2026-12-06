@@ -10,8 +10,8 @@ import {
   SpecialValueMatch,
   ThresholdsMode,
 } from '@grafana/data';
-import type { StatusView } from '../binding/status';
-import type { CellPatch, HalfState, HalfValue, PatchMap, SeriesInfo, StatusV4Fields } from '../types';
+import type { Status } from '../binding/status';
+import type { CellPatch, HalfState, HalfValue, PatchMap, SeriesInfo } from '../types';
 import { okHalf } from '../binding/halfTestKit';
 import { buildLegendV4, chipSwatch, type LegendBlock, type LegendContext } from './model';
 
@@ -35,19 +35,14 @@ const link = (cellId: string, a2b?: HalfState, b2a?: HalfState): [string, CellPa
   cellId,
   { cellId, urls: [], link: { a2b, b2a } },
 ];
-type Status = StatusView & StatusV4Fields;
 const status = (refId: string, color: string, text = '–'): Status => ({
   state: 'normal',
-  severity: 'normal',
   reason: '',
-  queryIds: [],
-  conditionKey: '',
-  coverage: { available: 1, expected: 1 },
   refId,
   color,
   text,
 });
-const node = (cellId: string, statusView: Status): [string, CellPatch] => [cellId, { cellId, urls: [], statusView }];
+const node = (cellId: string, status: Status): [string, CellPatch] => [cellId, { cellId, urls: [], status }];
 const legendOf = (cells: Array<[string, CellPatch]>, f: Field, refId: string, context = ctx) =>
   buildLegendV4(new Map(cells) as PatchMap, new Map([[refId, f]]), context);
 

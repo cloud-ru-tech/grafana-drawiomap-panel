@@ -119,7 +119,7 @@ describe('useBoundDiagram', () => {
     expect(result.current.validated.report).toEqual([]);
     expect(result.current.bound.report).toEqual([]);
     expect([...result.current.patches.keys()]).toEqual(['node-rtr-a']);
-    expect(result.current.patches.get('node-rtr-a')?.statusView).toMatchObject({ state: 'normal' });
+    expect(result.current.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'normal' });
     expect(result.current.cardContext.index).toBeDefined();
   });
 
@@ -158,18 +158,17 @@ describe('useBoundDiagram', () => {
       const inputs = inputsOf({ data: panelData(0, 'now') });
       const { result } = renderHook(() => useBoundDiagram(inputs));
       expect(result.current.bound.deadlines).toEqual([180_000]);
-      expect(result.current.patches.get('node-rtr-a')?.statusView).toMatchObject({ state: 'normal' });
+      expect(result.current.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'normal' });
       const before = result.current.bound;
 
       act(() => {
         vi.advanceTimersByTime(100_000);
       });
       const patch = result.current.patches.get('node-rtr-a');
-      expect(patch?.statusView).toMatchObject({ state: 'stale' });
-      expect(patch?.statusV4).toMatchObject({ state: 'stale' });
+      expect(patch?.status).toMatchObject({ state: 'stale' });
       // the bind patch stays as it was
       expect(result.current.bound).toBe(before);
-      expect(result.current.bound.patches.get('node-rtr-a')?.statusView).toMatchObject({ state: 'normal' });
+      expect(result.current.bound.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'normal' });
       expect(bindV4).toHaveBeenCalledTimes(1);
     });
   });
@@ -261,10 +260,10 @@ describe('useBoundDiagram', () => {
         useBoundDiagram({ index, xml: undefined, config, data: partial, bindContext })
       );
 
-      expect(result.current.patches.get('node-a')?.statusView).toMatchObject({ state: 'normal' });
-      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+      expect(result.current.patches.get('node-a')?.status).toMatchObject({ state: 'normal' });
+      expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'missing',
-        statusKind: 'loading',
+        kind: 'loading',
         reason: 'Loading data',
       });
       expect(result.current.bound.report.filter((e) => e.kind === 'no-series')).toEqual([]);
@@ -282,9 +281,9 @@ describe('useBoundDiagram', () => {
         initialProps: { index, xml: undefined, config, data: doneEmptyB, bindContext },
       });
 
-      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+      expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'down',
-        statusKind: 'no-data-down',
+        kind: 'no-data-down',
       });
       expect(problemsOf(result.current, index, doneEmptyB, false).map((p) => p.summary)).toEqual([
         '1 cell is down (no data): query B',
@@ -294,9 +293,9 @@ describe('useBoundDiagram', () => {
       const refreshWithA = twoQueryData(LoadingState.Loading, [frameFor('A', 'node-a')]);
       rerender({ index, xml: undefined, config, data: refreshWithA, bindContext });
 
-      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+      expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'down',
-        statusKind: 'no-data-down',
+        kind: 'no-data-down',
       });
       expect(problemsOf(result.current, index, refreshWithA, false).map((p) => p.summary)).toEqual([
         '1 cell is down (no data): query B',
@@ -310,9 +309,9 @@ describe('useBoundDiagram', () => {
       rerender({ index, xml: undefined, config, data: doneAllEmpty, bindContext });
       const refreshAllEmpty = twoQueryData(LoadingState.Loading, []);
       rerender({ index, xml: undefined, config, data: refreshAllEmpty, bindContext });
-      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+      expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'down',
-        statusKind: 'no-data-down',
+        kind: 'no-data-down',
       });
       expect(problemsOf(result.current, index, refreshAllEmpty, false).map((p) => p.summary)).toEqual([
         '1 cell is down (no data): query B',
@@ -328,21 +327,21 @@ describe('useBoundDiagram', () => {
         initialProps: { index, xml: undefined, config, data: initialDone, bindContext },
       });
 
-      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({ state: 'normal' });
+      expect(result.current.patches.get('node-b')?.status).toMatchObject({ state: 'normal' });
       expect(problemsOf(result.current, index, initialDone, false)).toEqual([]);
 
       // During refresh, cached frame of B keeps it normal.
       const refreshing = twoQueryData(LoadingState.Loading, [frameFor('A', 'node-a'), frameFor('B', 'node-b')]);
       rerender({ index, xml: undefined, config, data: refreshing, bindContext });
-      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({ state: 'normal' });
+      expect(result.current.patches.get('node-b')?.status).toMatchObject({ state: 'normal' });
       expect(problemsOf(result.current, index, refreshing, false)).toEqual([]);
 
       // Refresh ends with no frames for B: no-data problem now appears.
       const doneNoB = twoQueryData(LoadingState.Done, [frameFor('A', 'node-a')]);
       rerender({ index, xml: undefined, config, data: doneNoB, bindContext });
-      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+      expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'down',
-        statusKind: 'no-data-down',
+        kind: 'no-data-down',
       });
       expect(problemsOf(result.current, index, doneNoB, false).map((p) => p.summary)).toEqual([
         '1 cell is down (no data): query B',
@@ -365,9 +364,9 @@ describe('useBoundDiagram', () => {
       const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
         initialProps: { index, xml: undefined, config, data: initialDone, bindContext },
       });
-      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+      expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'down',
-        statusKind: 'no-data-down',
+        kind: 'no-data-down',
       });
 
       // Query B is removed from the panel request.
@@ -378,9 +377,9 @@ describe('useBoundDiagram', () => {
       const readdedLoading = withTargets(LoadingState.Loading, [frameFor('A', 'node-a')], ['A', 'B']);
       rerender({ index, xml: undefined, config, data: readdedLoading, bindContext });
 
-      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+      expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'missing',
-        statusKind: 'loading',
+        kind: 'loading',
         reason: 'Loading data',
       });
       expect(problemsOf(result.current, index, readdedLoading, false)).toEqual([]);

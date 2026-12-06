@@ -3,12 +3,10 @@ import { createTheme } from '@grafana/data';
 import { cellMetaFromAttrs } from '../adapter/portograph';
 import type { CellIndex, CellPatch, HalfState, HalfValue, PatchMap } from '../types';
 import { emptyHalf, okHalf } from '../binding/halfTestKit';
+import type { Status } from '../binding/status';
 import { ensureOverlay, headSize, linkSplit, renderOverlay, reservedHead, drawnWidth } from './overlay';
 import { statusColor } from '../binding/color';
 import { parsePathPoints, pointAt, polylineLength, slicePolyline, type Point } from './geometry';
-
-/** The status of a patch, as `statusViewOf` gives it. */
-type PatchStatus = NonNullable<CellPatch['statusView']>;
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
   <g><g data-cell-id="n1"><g><rect x="10" y="10" width="50" height="30"/></g></g>
@@ -266,25 +264,22 @@ describe('arrow styles', () => {
 });
 
 describe('status paint of the halves', () => {
-  const statusView: PatchStatus = {
+  const status: Status = {
     state: 'down',
-    severity: 'down',
+    text: '–',
     refId: 'up',
     reason: 'Device down',
-    conditionKey: 'health-zero',
-    queryIds: ['up'],
-    coverage: { available: 1, expected: 1 },
   };
-  const round = (view: PatchStatus | undefined) =>
+  const round = (view: Status | undefined) =>
     new Map<string, CellPatch>([
-      ['n1', { ...patch('n1', {}), statusView: view }],
+      ['n1', { ...patch('n1', {}), status: view }],
       [
         'e1',
         {
           ...patch('e1', {
             link: { a2b: half(), b2a: emptyHalf({ color: '#00ff00', width: 4, label: '41 Mb/s · 41%' }) },
           }),
-          statusView: view,
+          status: view,
         },
       ],
     ]);
@@ -296,7 +291,7 @@ describe('status paint of the halves', () => {
   it('a status that is not normal paints both halves and arrow heads in the status colour; the data attributes stay', () => {
     const { root, index } = build();
     const red = statusColor({ state: 'down' }, opts.theme);
-    renderOverlay(root, index, round(statusView), opts);
+    renderOverlay(root, index, round(status), opts);
     expect(strokes(root)).toEqual([red, red]);
     expect(fills(root)).toEqual([red, red]);
     const [a2b, b2a] = Array.from(root.querySelectorAll('.dmap-half'));
@@ -311,14 +306,14 @@ describe('status paint of the halves', () => {
   });
   it('a normal status and a missing status leave the binding colours; the same elements are updated in place', () => {
     const { root, index } = build();
-    renderOverlay(root, index, round(statusView), opts);
+    renderOverlay(root, index, round(status), opts);
     const before = Array.from(root.querySelectorAll('.dmap-half, .dmap-arrow'));
-    renderOverlay(root, index, round({ ...statusView, state: 'normal', reason: 'Healthy' }), opts);
+    renderOverlay(root, index, round({ ...status, state: 'normal', reason: 'Healthy' }), opts);
     expect(strokes(root)).toEqual(['#00ff00', '#00ff00']);
     expect(Array.from(root.querySelectorAll('.dmap-half, .dmap-arrow'))).toEqual(before);
-    renderOverlay(root, index, round({ ...statusView, state: 'missing', reason: 'No data' }), opts);
+    renderOverlay(root, index, round({ ...status, state: 'missing', reason: 'No data' }), opts);
     expect(strokes(root)).toEqual(['#00ff00', '#00ff00']);
-    renderOverlay(root, index, round({ ...statusView, state: 'warning' }), opts);
+    renderOverlay(root, index, round({ ...status, state: 'warning' }), opts);
     const orange = statusColor({ state: 'warning' }, opts.theme);
     expect(strokes(root)).toEqual([orange, orange]);
     expect(Array.from(root.querySelectorAll('.dmap-half, .dmap-arrow'))).toEqual(before);
@@ -329,9 +324,9 @@ describe('status paint of the halves', () => {
     const { root, index } = build();
     const image = index.get('n3')!.shape!;
     const red = statusColor({ state: 'down' }, opts.theme);
-    const withView = (view: PatchStatus | undefined) =>
-      new Map<string, CellPatch>([['n3', { ...patch('n3', {}), ...(view ? { statusView: view } : {}) }]]);
-    renderOverlay(root, index, withView(statusView), opts);
+    const withView = (view: Status | undefined) =>
+      new Map<string, CellPatch>([['n3', { ...patch('n3', {}), ...(view ? { status: view } : {}) }]]);
+    renderOverlay(root, index, withView(status), opts);
     const border = root.querySelector('rect.dmap-status-border')!;
     expect(border).not.toBeNull();
     expect(border.previousElementSibling).toBe(image);
@@ -342,22 +337,22 @@ describe('status paint of the halves', () => {
     expect(border.getAttribute('pointer-events')).toBe('none');
     expect(border.getAttribute('data-dmap-cell')).toBe('n3');
     // the same status: the same element; another colour: updated in place
-    renderOverlay(root, index, withView({ ...statusView, reason: 'Power lost' }), opts);
+    renderOverlay(root, index, withView({ ...status, reason: 'Power lost' }), opts);
     expect(root.querySelector('rect.dmap-status-border')!.isSameNode(border)).toBe(true);
-    renderOverlay(root, index, withView({ ...statusView, state: 'warning' }), opts);
+    renderOverlay(root, index, withView({ ...status, state: 'warning' }), opts);
     expect(root.querySelector('rect.dmap-status-border')!.isSameNode(border)).toBe(true);
     expect(border.getAttribute('stroke')).toBe(statusColor({ state: 'warning' }, opts.theme));
-    renderOverlay(root, index, withView({ ...statusView, state: 'normal', reason: 'Healthy' }), opts);
+    renderOverlay(root, index, withView({ ...status, state: 'normal', reason: 'Healthy' }), opts);
     expect(root.querySelectorAll('.dmap-status-border')).toHaveLength(0);
-    renderOverlay(root, index, withView(statusView), opts);
+    renderOverlay(root, index, withView(status), opts);
     expect(root.querySelectorAll('.dmap-status-border')).toHaveLength(1);
     renderOverlay(root, index, withView(undefined), opts);
     expect(root.querySelectorAll('.dmap-status-border')).toHaveLength(0);
     // a rect device gets no border element: the applier paints its shape
-    renderOverlay(root, index, new Map([['n1', { ...patch('n1', {}), statusView }]]), opts);
+    renderOverlay(root, index, new Map([['n1', { ...patch('n1', {}), status }]]), opts);
     expect(root.querySelectorAll('.dmap-status-border')).toHaveLength(0);
     // a new index removes the border of the old render
-    renderOverlay(root, index, withView(statusView), opts);
+    renderOverlay(root, index, withView(status), opts);
     renderOverlay(root, new Map(index), new Map(), opts);
     expect(root.querySelectorAll('.dmap-status-border')).toHaveLength(0);
   });
@@ -365,12 +360,12 @@ describe('status paint of the halves', () => {
     const { root, index } = build();
     const light = createTheme({ colors: { mode: 'light' } });
     const dark = createTheme({ colors: { mode: 'dark' } });
-    renderOverlay(root, index, round(statusView), { ...opts, theme: light });
+    renderOverlay(root, index, round(status), { ...opts, theme: light });
     const before = Array.from(root.querySelectorAll('.dmap-half'));
-    expect(strokes(root)).toEqual([statusColor(statusView, light), statusColor(statusView, light)]);
-    renderOverlay(root, index, round(statusView), { ...opts, theme: dark });
-    expect(strokes(root)).toEqual([statusColor(statusView, dark), statusColor(statusView, dark)]);
-    expect(statusColor(statusView, dark)).not.toBe(statusColor(statusView, light));
+    expect(strokes(root)).toEqual([statusColor(status, light), statusColor(status, light)]);
+    renderOverlay(root, index, round(status), { ...opts, theme: dark });
+    expect(strokes(root)).toEqual([statusColor(status, dark), statusColor(status, dark)]);
+    expect(statusColor(status, dark)).not.toBe(statusColor(status, light));
     expect(Array.from(root.querySelectorAll('.dmap-half'))).toEqual(before);
   });
 });
@@ -479,21 +474,18 @@ describe('renderOverlay', () => {
 });
 
 describe('renderOverlay keeps its elements across refreshes', () => {
-  const statusView: PatchStatus = {
+  const status: Status = {
     state: 'down',
-    severity: 'down',
+    text: '–',
     refId: 'up',
     reason: 'Device down',
-    conditionKey: 'k',
-    queryIds: ['q'],
-    coverage: { available: 1, expected: 1 },
   };
   /** Two links and a status cell; new objects on every call. */
-  const round = (a2b: Partial<HalfValue> = {}, view: PatchStatus | null = statusView) =>
+  const round = (a2b: Partial<HalfValue> = {}, view: Status | null = status) =>
     new Map<string, CellPatch>([
       ['e1', patch('e1', { link: { a2b: half(a2b), b2a: half({ color: '#ff0000', stepIndex: 2 }) } })],
       ['e2', patch('e2', { link: { a2b: half() } })],
-      ['n1', { ...patch('n1', {}), ...(view ? { statusView: view } : {}) }],
+      ['n1', { ...patch('n1', {}), ...(view ? { status: view } : {}) }],
     ]);
   const observe = (root: SVGSVGElement) => {
     const observer = new MutationObserver(() => {});
@@ -596,7 +588,7 @@ describe('renderOverlay keeps its elements across refreshes', () => {
     renderOverlay(root, index, round(), opts);
     expect(root.querySelectorAll('[data-dmap-cell="n1"]')).toHaveLength(0);
     const count = root.querySelectorAll('*').length;
-    renderOverlay(root, index, round({}, { ...statusView, state: 'normal', reason: 'Healthy' }), opts);
+    renderOverlay(root, index, round({}, { ...status, state: 'normal', reason: 'Healthy' }), opts);
     renderOverlay(root, index, round({}, null), opts);
     expect(root.querySelectorAll('*')).toHaveLength(count);
   });
@@ -608,14 +600,14 @@ describe('renderOverlay keeps its elements across refreshes', () => {
       );
     const withStatus = (b2a: boolean) =>
       new Map<string, CellPatch>([
-        ['e2', { ...patch('e2', { link: { a2b: half(), ...(b2a ? { b2a: half() } : {}) } }), statusView }],
+        ['e2', { ...patch('e2', { link: { a2b: half(), ...(b2a ? { b2a: half() } : {}) } }), status }],
       ]);
     renderOverlay(root, index, withStatus(true), opts);
     expect(order()).toEqual(['path', 'dmap-overlay']);
     // a half goes: the layer is built again in the same place
     renderOverlay(root, index, withStatus(false), opts);
     expect(order()).toEqual(['path', 'dmap-overlay']);
-    renderOverlay(root, index, new Map([['e1', { ...patch('e1', { link: { a2b: half() } }), statusView }]]), opts);
+    renderOverlay(root, index, new Map([['e1', { ...patch('e1', { link: { a2b: half() } }), status }]]), opts);
     const e1 = Array.from(index.get('e1')!.line!.parentElement!.children).map((c) => c.getAttribute('class') ?? c.id);
     expect(e1).toEqual([null, 'e1-arrow', 'dmap-overlay'].map((v) => v ?? expect.anything()));
   });

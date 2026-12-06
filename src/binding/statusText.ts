@@ -1,4 +1,4 @@
-import type { StatusV4Fields } from '../types';
+import type { Status } from './status';
 
 export const NO_DATA_LABEL = 'No data';
 
@@ -7,11 +7,11 @@ export const NO_DATA_LABEL = 'No data';
  * Setup-blocked causes hide their internal details in view mode (`editing = false`) and show "No data" instead.
  */
 export function statusShortText(
-  status: Pick<StatusV4Fields, 'statusKind' | 'partial' | 'missingAttr'> & { reason?: string },
+  status: Pick<Status, 'kind' | 'partial' | 'missingAttr' | 'reason'>,
   editing = false,
   fallbackText = ''
 ): string {
-  switch (status.statusKind) {
+  switch (status.kind) {
     case 'stale':
       return 'Old data';
     case 'query-failed':

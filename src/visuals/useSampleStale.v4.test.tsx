@@ -2,13 +2,13 @@ import { dateTime, FieldType, LoadingState, type PanelData } from '@grafana/data
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { staleCheck, type FreshnessPatchMap } from '../binding/freshness';
+import type { Status } from '../binding/status';
 import { okHalf } from '../binding/halfTestKit';
 import type { Series } from '../query/snapshot';
 import { useStaleStatusV4 } from './useSampleStale';
 
-type Status = { state: 'normal' | 'stale' | 'missing'; reason?: string };
-const normal: Status = { state: 'normal' };
-const stale: Status = { state: 'stale', reason: 'Sample is stale' };
+const normal: Status = { state: 'normal', text: 'Up', refId: 'status' };
+const stale: Status = { state: 'stale', text: 'Up', refId: 'status', reason: 'Sample is stale' };
 const samples: Series[] = [
   {
     refId: 'status',
@@ -27,7 +27,7 @@ const data = (rawTo: string, rangeTo = 1000): PanelData => ({
 });
 
 /** Build once from the data. The hook receives no query data or time range. */
-function bind(input: PanelData, selected = samples): FreshnessPatchMap<Status> {
+function bind(input: PanelData, selected = samples): FreshnessPatchMap {
   const check = staleCheck(selected, { timeRange: input.timeRange, freshnessMs: 1000, instant: false });
   return new Map([
     [
@@ -35,7 +35,11 @@ function bind(input: PanelData, selected = samples): FreshnessPatchMap<Status> {
       {
         cellId: 'node-1',
         urls: [],
-        statusV4: check.reason ? { state: 'missing', reason: check.reason } : check.stale ? stale : normal,
+        status: check.reason
+          ? { state: 'missing', text: '–', refId: 'status', reason: check.reason }
+          : check.stale
+            ? stale
+            : normal,
         staleStatusV4: check.deadline === undefined ? undefined : { after: check.deadline, status: stale },
       },
     ],
@@ -53,14 +57,14 @@ describe('useStaleStatusV4', () => {
     const patches = bind(input);
     const view = renderHook(() => useStaleStatusV4(patches));
     expect(view.result.current).toBe(patches);
-    expect(view.result.current.get('node-1')?.statusV4?.state).toBe('normal');
+    expect(view.result.current.get('node-1')?.status?.state).toBe('normal');
     expect(vi.getTimerCount()).toBe(1);
     await act(async () => vi.advanceTimersByTimeAsync(1000));
     expect(view.result.current).toBe(patches);
     await act(async () => vi.advanceTimersByTimeAsync(1));
-    expect(view.result.current.get('node-1')?.statusV4).toEqual(stale);
+    expect(view.result.current.get('node-1')?.status).toEqual(stale);
     expect(view.result.current).not.toBe(patches);
-    expect(patches.get('node-1')?.statusV4).toBe(normal);
+    expect(patches.get('node-1')?.status).toBe(normal);
     expect(input.timeRange).toBe(timeRange);
     const shown = view.result.current;
     view.rerender();
@@ -76,7 +80,7 @@ describe('useStaleStatusV4', () => {
     const patches = bind(data('now'), six);
     const view = renderHook(() => useStaleStatusV4(patches));
     await act(async () => vi.advanceTimersByTimeAsync(1001));
-    expect(view.result.current.get('node-1')?.statusV4?.state).toBe('stale');
+    expect(view.result.current.get('node-1')?.status?.state).toBe('stale');
   });
 
   it('keeps an absolute range at its bound state through a clock step', async () => {
@@ -85,8 +89,8 @@ describe('useStaleStatusV4', () => {
     const fresh = bind(data('2000', 2000));
     const old = bind(data('2001', 2001));
     const view = renderHook(() => [useStaleStatusV4(fresh), useStaleStatusV4(old)]);
-    expect(view.result.current[0].get('node-1')?.statusV4?.state).toBe('normal');
-    expect(view.result.current[1].get('node-1')?.statusV4?.state).toBe('stale');
+    expect(view.result.current[0].get('node-1')?.status?.state).toBe('normal');
+    expect(view.result.current[1].get('node-1')?.status?.state).toBe('stale');
     expect(vi.getTimerCount()).toBe(0);
     await act(async () => vi.advanceTimersByTimeAsync(3_600_000));
     view.rerender();
@@ -99,7 +103,7 @@ describe('useStaleStatusV4', () => {
     vi.setSystemTime(1000);
     const patches = bind(data('now'), [{ ...samples[0], times: [] }]);
     const view = renderHook(() => useStaleStatusV4(patches));
-    expect(view.result.current.get('node-1')?.statusV4).toEqual({
+    expect(view.result.current.get('node-1')?.status).toMatchObject({
       state: 'missing',
       reason: 'Sample timestamp is missing',
     });
@@ -118,7 +122,7 @@ describe('useStaleStatusV4', () => {
     patches.set('link-1', untouched);
     const view = renderHook(() => useStaleStatusV4(patches));
     await act(async () => vi.advanceTimersByTimeAsync(1001));
-    expect(view.result.current.get('node-1')?.statusV4).toEqual(stale);
+    expect(view.result.current.get('node-1')?.status).toEqual(stale);
     expect(view.result.current.get('node-1')?.link).toBe(link);
     expect(view.result.current.get('link-1')).toBe(untouched);
     expect(link.a2b.capacity).toBe(1_000_000_000);
@@ -143,7 +147,7 @@ describe('useStaleStatusV4', () => {
     vi.useFakeTimers();
     vi.setSystemTime(3000);
     const view = renderHook(() => useStaleStatusV4(bind(data('now'))));
-    expect(view.result.current.get('node-1')?.statusV4?.state).toBe('stale');
+    expect(view.result.current.get('node-1')?.status?.state).toBe('stale');
     expect(vi.getTimerCount()).toBe(0);
   });
 });

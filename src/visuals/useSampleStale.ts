@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { isPast } from '../binding/status';
-import type { FreshnessPatchMap } from '../binding/freshness';
+import type { FreshnessPatch } from '../binding/freshness';
 
 /** The largest delay a timer takes; a longer wait wakes up and sets the timer again. */
 const MAX_TIMER_MS = 2147483647;
@@ -56,7 +56,7 @@ export function useClock(deadlines: readonly number[]): number {
  * The patches at the current clock: a patch whose relative-range deadline passed shows its stale status. The bind
  * patches do not change; a tick that crosses no deadline gives the same map.
  */
-export function useStaleStatusV4<S>(patches: FreshnessPatchMap<S>): FreshnessPatchMap<S> {
+export function useStaleStatusV4<P extends FreshnessPatch>(patches: Map<string, P>): Map<string, P> {
   const deadlines = useMemo(
     () => [...patches.values()].flatMap((patch) => (patch.staleStatusV4 ? [patch.staleStatusV4.after] : [])),
     [patches]
@@ -69,7 +69,7 @@ export function useStaleStatusV4<S>(patches: FreshnessPatchMap<S>): FreshnessPat
         if (shown === patches) {
           shown = new Map(patches);
         }
-        shown.set(id, { ...patch, statusV4: patch.staleStatusV4.status });
+        shown.set(id, { ...patch, status: patch.staleStatusV4.status });
       }
     }
     return shown;
