@@ -625,7 +625,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     const q = panel.query(use.refId);
     const limitMs = freshnessMs(eff.freshness ?? config!.freshness, q.cadenceMs);
     const check = staleCheck(r.series, {
-      range: panel.range,
+      range: () => panel.range,
       freshnessMs: limitMs,
       instant: q.instant,
     });

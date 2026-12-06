@@ -15,7 +15,6 @@ export function statusShortText(
     case 'stale':
       return 'Old data';
     case 'query-failed':
-    case 'unsupported-data':
       return 'Query failed';
     case 'loading':
       return 'Loading data';

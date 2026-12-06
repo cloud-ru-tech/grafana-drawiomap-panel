@@ -244,7 +244,6 @@ describe('cell status problems', () => {
       statusPatch('s6', { state: 'missing', kind: 'matcher-error', refId: 'A' }),
       statusPatch('s7', { state: 'missing', kind: 'missing-timestamp', refId: 'A' }),
       statusPatch('s8', { state: 'missing', kind: 'query-failed', refId: 'A' }),
-      statusPatch('s9', { state: 'missing', kind: 'unsupported-data', refId: 'A' }),
     ]);
     expect(
       run({

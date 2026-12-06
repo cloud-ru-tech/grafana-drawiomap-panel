@@ -351,7 +351,7 @@ function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseR
       }
       const query = panel.query(d.use.refId);
       const check = staleCheck(d.series, {
-        range: panel.range,
+        range: () => panel.range,
         freshnessMs: freshnessMs(eff.freshness ?? config.freshness, query.cadenceMs),
         instant: query.instant,
       });
