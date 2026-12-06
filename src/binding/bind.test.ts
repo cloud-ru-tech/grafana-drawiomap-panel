@@ -19,7 +19,7 @@ import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { netL2Pilot } from '../fixtures/pilots';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
-import { bind, boundUse } from './bind';
+import { bind, boundUse, patchesOf } from './bind';
 import { seriesByPath, seriesOf, usesOf } from './boundTestKit';
 import { withValue } from './halfTestKit';
 import { bindContextFor } from './context';
@@ -1614,5 +1614,197 @@ describe('bind: the placeholder data of scenes before the first query result', (
     const r = bind({ index, validated, data, ctx });
     expect(patch(r, 'a').status).toMatchObject({ state: 'down', reason: 'No data' });
     expect(entries(r.report, 'query-unavailable')).toEqual([]);
+  });
+});
+
+describe('bind: the bound cell and its bound uses', () => {
+  const cls = {
+    match: { key: 'job' },
+    status: 'up',
+    rows: [
+      { kind: 'history', query: 'cpu' },
+      { kind: 'value', query: 'mem' },
+    ],
+    chart: { kind: 'history', query: 'cpu' },
+  };
+
+  it('gives one record for a cell that binds: its patch, its class and each use with its series', () => {
+    const r = run(
+      hostConfig({ host: cls }),
+      [['a', { bind: 'host', key: 'a' }]],
+      [frame('up', { job: 'a' }), frame('cpu', { job: 'a' }, [1, 2, 3]), frame('mem', { job: 'a' })]
+    );
+    const cell = r.cells.get('a')!;
+    expect(cell.patch?.status).toMatchObject({ state: 'normal' });
+    expect(cell.cls?.name).toBe('host');
+    expect(cell.matchOrigin).toBe('classes.host.match');
+    expect(cell.uses.map((u) => [u.use.kind, u.use.path, u.series.length])).toEqual([
+      ['status', 'classes.host.status', 1],
+      ['row', 'classes.host.rows[0]', 1],
+      ['row', 'classes.host.rows[1]', 1],
+      ['chart', 'classes.host.chart', 1],
+    ]);
+    // a vertex with own attributes has no measured end, no capacity and no inherited name
+    expect(cell.measured).toBeUndefined();
+    expect(cell.capacity).toBeUndefined();
+    expect(cell.inherited).toBeUndefined();
+    expect(boundUse(cell, 'classes.host.rows[1]')?.use.refId).toBe('mem');
+    expect(boundUse(cell, 'classes.host.nope')).toBeUndefined();
+    expect(boundUse(undefined, 'classes.host.status')).toBeUndefined();
+  });
+
+  it('gives a cell that cannot bind only the patch that paints it as unavailable', () => {
+    const r = run(hostConfig({ host: cls, base: { status: 'up' } }), [
+      ['n', { bind: 'nope' }],
+      ['z', { bind: 'base' }],
+    ]);
+    for (const id of ['n', 'z']) {
+      const cell = r.cells.get(id)!;
+      expect(cell.patch?.unavailable).toBeDefined();
+      expect(cell.uses).toEqual([]);
+      expect(cell.cls).toBeUndefined();
+      expect(cell.matchOrigin).toBeUndefined();
+    }
+  });
+
+  it('keeps the snapshot of the query on each use: the same object for each use of the query', () => {
+    const r = run(
+      hostConfig({ host: cls }),
+      [
+        ['a', { bind: 'host', key: 'a' }],
+        ['b', { bind: 'host', key: 'b' }],
+      ],
+      [frame('cpu', { job: 'a' }, [1, 2, 3])],
+      { refs: ['up', 'mem'] }
+    );
+    const cpu = (id: string) => boundUse(r.cells.get(id), 'classes.host.rows[0]')!;
+    expect(cpu('a').snapshot.state).toBe('ready');
+    expect(cpu('b').snapshot).toBe(cpu('a').snapshot);
+    expect(boundUse(r.cells.get('a'), 'classes.host.chart')!.snapshot).toBe(cpu('a').snapshot);
+    expect(boundUse(r.cells.get('a'), 'classes.host.status')!.snapshot.state).toBe('empty');
+  });
+
+  it('names why a use is not usable: an unknown query, a missing attribute, a bad regex', () => {
+    const config = hostConfig({
+      host: { match: { key: 'job' }, status: 'up', rows: [{ kind: 'value', query: 'gone' }] },
+      rx: { match: { key: 'job=~"${key}["' }, status: 'up' },
+    });
+    const r = run(
+      config,
+      [
+        ['a', { bind: 'host', key: 'a' }],
+        ['b', { bind: 'host' }],
+        ['c', { bind: 'rx', key: 'c' }],
+      ],
+      [frame('up', { job: 'a' })]
+    );
+    expect(boundUse(r.cells.get('a'), 'classes.host.rows[0]')).toMatchObject({
+      problem: { kind: 'unknown-query', reason: 'Unknown query' },
+      resolved: [{ label: 'job', op: '=', value: 'a' }],
+      series: [],
+      snapshot: { state: 'empty' },
+    });
+    expect(boundUse(r.cells.get('a'), 'classes.host.rows[0]')?.matchProblem).toBeUndefined();
+    const lost = boundUse(r.cells.get('b'), 'classes.host.status')!;
+    expect(lost.problem).toEqual({ kind: 'missing-attr', reason: 'Missing attribute key', attr: 'key' });
+    expect(lost.resolved).toBeUndefined();
+    // an unknown query whose match fails too: the problem is the query, and the match keeps its reason
+    expect(boundUse(r.cells.get('b'), 'classes.host.rows[0]')).toMatchObject({
+      problem: { kind: 'unknown-query', reason: 'Unknown query' },
+      matchProblem: { reason: 'Missing attribute key' },
+    });
+    const bad = boundUse(r.cells.get('c'), 'classes.rx.status')!;
+    expect(bad.problem).toMatchObject({ kind: 'matcher-error', reason: 'Matcher error' });
+    expect(bad.problem?.detail).toEqual(expect.any(String));
+    // the status of the cell reads the same problem
+    expect(patch(r, 'b').status).toMatchObject({ kind: 'missing-attr', missingAttr: 'key' });
+    expect(patch(r, 'c').status).toMatchObject({ kind: 'matcher-error' });
+  });
+
+  it('marks a use whose series have units that do not convert', () => {
+    const r = run(
+      hostConfig({ host: cls }),
+      [['a', { bind: 'host', key: 'a' }]],
+      [
+        frame('up', { job: 'a' }),
+        frame('cpu', { job: 'a', core: '0' }, [1], { unit: 'bps' }),
+        frame('cpu', { job: 'a', core: '1' }, [1], { unit: 'percent' }),
+        frame('mem', { job: 'a', kind: 'used' }, [1], { unit: 'bps' }),
+        frame('mem', { job: 'a', kind: 'free' }, [1], { unit: 'Bps' }),
+      ]
+    );
+    const cell = r.cells.get('a');
+    expect(boundUse(cell, 'classes.host.rows[0]')?.mixed).toBe(true);
+    expect(boundUse(cell, 'classes.host.chart')?.mixed).toBe(true);
+    // units that convert are not mixed, and a status has no unit check
+    expect(boundUse(cell, 'classes.host.rows[1]')?.mixed).toBeUndefined();
+    expect(boundUse(cell, 'classes.host.status')?.mixed).toBeUndefined();
+  });
+
+  describe('the stale state of a row or chart use (spec 3.5 step 6)', () => {
+    const config = { ...hostConfig({ host: cls }), freshness: '1m' };
+    const cells: Cell[] = [['a', { bind: 'host', key: 'a' }]];
+    const frames = [
+      frame('up', { job: 'a' }, [1], {}, [120_000]),
+      // the last sample of cpu is at 0: it is older than one minute at the range end (120 s)
+      frame('cpu', { job: 'a' }, [1], {}, [0]),
+      frame('mem', { job: 'a' }, [1], {}, [120_000]),
+    ];
+
+    it('is stale on an absolute range, with the limit and the cadence that the check read', () => {
+      const cell = run(config, cells, frames).cells.get('a')!;
+      expect(boundUse(cell, 'classes.host.rows[0]')).toMatchObject({ stale: true, freshnessMs: 60_000 });
+      expect(boundUse(cell, 'classes.host.rows[0]')?.staleAfter).toBeUndefined();
+      expect(boundUse(cell, 'classes.host.chart')).toMatchObject({ stale: true, cadenceMs: 60_000 });
+      const fresh = boundUse(cell, 'classes.host.rows[1]')!;
+      expect(fresh.stale).toBeUndefined();
+      expect(fresh.freshnessMs).toBe(60_000);
+    });
+
+    it('gives the time after which the use turns stale on a relative range, and no deadline to the clock', () => {
+      const r = run(config, cells, frames, { timeRange: range('now') });
+      const cell = r.cells.get('a')!;
+      expect(boundUse(cell, 'classes.host.rows[0]')).toMatchObject({ staleAfter: 60_000 });
+      expect(boundUse(cell, 'classes.host.rows[0]')?.stale).toBeUndefined();
+      expect(boundUse(cell, 'classes.host.rows[1]')).toMatchObject({ staleAfter: 180_000 });
+      // only the status gives a deadline to the clock: a card reads the clock for its rows
+      expect(r.deadlines).toEqual([180_000]);
+    });
+
+    it('has no stale state for a use that is not usable, and for a query with no answer', () => {
+      const r = run(config, [['b', { bind: 'host' }]], frames);
+      for (const use of r.cells.get('b')!.uses) {
+        expect(use.stale).toBeUndefined();
+        expect(use.staleAfter).toBeUndefined();
+        expect(use.freshnessMs).toBeUndefined();
+      }
+      const loading = run(config, cells, [frame('up', { job: 'a' })], {
+        refs: ['cpu', 'mem'],
+        state: LoadingState.Loading,
+      });
+      expect(boundUse(loading.cells.get('a'), 'classes.host.rows[0]')).toMatchObject({
+        snapshot: { state: 'loading' },
+      });
+      expect(boundUse(loading.cells.get('a'), 'classes.host.rows[0]')?.freshnessMs).toBeUndefined();
+    });
+  });
+
+  it('gives the patches of the cells in the order of the bind (patchesOf)', () => {
+    const r = run(
+      hostConfig({ host: HOST }),
+      [
+        ['b', { bind: 'host', key: 'b' }],
+        ['n', { bind: 'nope' }],
+        ['a', { bind: 'host', key: 'a' }],
+        ['x', {}],
+      ],
+      [frame('up', { job: 'a' })]
+    );
+    const patches = patchesOf(r.cells);
+    // a cell that cannot bind gets its patch in the grouping pass, before the cells that bind
+    expect([...patches.keys()]).toEqual(['n', 'b', 'a']);
+    for (const [id, p] of patches) {
+      expect(p).toBe(r.cells.get(id)!.patch);
+    }
   });
 });

@@ -16,10 +16,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { assignTitles } from '../adapter/cellTitle';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bindContextFor } from '../binding/context';
-import { bind } from '../binding/bind';
+import { bind, type BoundUse } from '../binding/bind';
 import { usesOf } from '../binding/boundTestKit';
 import { withValue } from '../binding/halfTestKit';
 import { validateConfig } from '../model/validate';
+import type { Series } from '../query/snapshot';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { tooltipRows } from '../visuals/hoverSample';
 import { buildCard, chartRow, MAX_LINES, type CardContext, type HistoryRow } from './cardModel';
@@ -808,6 +809,112 @@ describe('buildCard: the placeholder data of scenes before the first query resul
     expect(buildCard('c-partial', bound, ctx(true)).rows).toMatchObject([
       { kind: 'status', text: 'Incomplete data (1 of 2 empty)' },
       { kind: 'value', text: 'Unknown query' },
+    ]);
+  });
+});
+
+describe('buildCard: a bound cell made by hand', () => {
+  const index = indexOf([['c', { label: 'Cell' }]]);
+  const ctx = (editing: boolean): CardContext => ({ theme, replaceVariables: (s) => s, index, editing });
+  const use = (path: string, over: Partial<BoundUse> = {}): BoundUse => ({
+    use: { kind: 'row', refId: 'q', match: {}, path, row: { kind: 'value', query: 'q' } },
+    snapshot: { state: 'empty' },
+    series: [],
+    ...over,
+  });
+  /** One cell with one row slot for each use: the card reads only the bound cell. */
+  const boundOf = (uses: BoundUse[], kind: 'value' | 'updown' = 'value') => ({
+    cells: new Map([
+      [
+        'c',
+        {
+          uses,
+          patch: {
+            cellId: 'c',
+            urls: [],
+            rows:
+              kind === 'updown'
+                ? [{ path: 'rows[0]', kind }]
+                : uses.map((u) => ({ path: u.use.path, kind: 'value' as const })),
+          },
+        },
+      ],
+    ]),
+  });
+
+  it('shows the problem of a use in panel edit and "No data" in view mode, from the bound use alone', () => {
+    const bound = boundOf([
+      use('rows[0]', { problem: { kind: 'unknown-query', reason: 'Unknown query' } }),
+      use('rows[1]', { problem: { kind: 'missing-attr', reason: 'Missing attribute key', attr: 'key' } }),
+      use('rows[2]', { problem: { kind: 'matcher-error', reason: 'Matcher error', detail: 'bad' } }),
+      use('rows[3]', { snapshot: { state: 'error', message: 'boom' } }),
+      use('rows[4]', { snapshot: { state: 'loading' } }),
+      use('rows[5]'),
+    ]);
+    expect(buildCard('c', bound, ctx(true)).rows.map((r) => [r.text, r.state])).toEqual([
+      ['Unknown query', 'unsupported'],
+      ['No attribute "key"', 'unsupported'],
+      ['Regex is not valid', 'unsupported'],
+      ['Query failed', 'error'],
+      ['Loading data', 'loading'],
+      ['No data', 'empty'],
+    ]);
+    expect(buildCard('c', bound, ctx(false)).rows.map((r) => [r.text, r.state])).toEqual([
+      ['No data', 'empty'],
+      ['No data', 'empty'],
+      ['No data', 'empty'],
+      ['Query failed', 'error'],
+      ['Loading data', 'loading'],
+      ['No data', 'empty'],
+    ]);
+  });
+
+  it('reads the stale state of a row from its uses: stale when one use is, with the first deadline', () => {
+    const rows = buildCard(
+      'c',
+      boundOf([use('rows[0]', { stale: true }), use('rows[1]', { staleAfter: 9000 }), use('rows[2]')]),
+      ctx(false)
+    ).rows;
+    expect(rows.map((r) => [r.stale, r.staleAfter])).toEqual([
+      [true, undefined],
+      [false, 9000],
+      [false, undefined],
+    ]);
+    const updown = { kind: 'updown' as const, up: 'tx', down: 'rx' };
+    const pair = boundOf(
+      [
+        use('rows[0].a2b', {
+          use: { kind: 'row', refId: 'tx', match: {}, path: 'rows[0].a2b', row: updown },
+          staleAfter: 5000,
+        }),
+        use('rows[0].b2a', {
+          use: { kind: 'row', refId: 'rx', match: {}, path: 'rows[0].b2a', row: updown },
+          stale: true,
+          staleAfter: 3000,
+        }),
+      ],
+      'updown'
+    );
+    expect(buildCard('c', pair, ctx(false)).rows).toMatchObject([{ kind: 'updown', stale: true, staleAfter: 3000 }]);
+  });
+
+  it('shows "Mixed units" for a use that the bind marked as mixed', () => {
+    const series = (unit: string): Series => ({
+      refId: 'q',
+      labels: { unit },
+      field: { name: 'Value', type: FieldType.number, config: { unit }, values: [1] },
+      frameIndex: 0,
+      fieldIndex: 1,
+      times: [0],
+      values: [1],
+    });
+    const mixed = use('rows[0]', {
+      snapshot: { state: 'ready', frames: [] },
+      series: [series('bps'), series('percent')],
+      mixed: true,
+    });
+    expect(buildCard('c', boundOf([mixed]), ctx(false)).rows).toMatchObject([
+      { text: 'Mixed units', state: 'unsupported' },
     ]);
   });
 });
