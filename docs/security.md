@@ -74,32 +74,45 @@ The plugin has no external editor. An `editorUrl` value that an older version sa
 The preload scripts of the srcdoc carry the CSP nonce of the Grafana page, so script in the frame can read the nonce
 from its own DOM. The nonce does not give access to the Grafana page: the frame has an opaque origin. It only helps a
 second bug that injects HTML into the Grafana page during the same page load. The CSP `<meta>` blocks `fetch` and
-XHR, but no CSP rule blocks a popup or a navigation. Script in the frame can put the data that it has (the diagram in
+XHR to every address outside the bundled editor path, `data:` and `blob:` (the inherited Grafana CSP and CORS also
+apply), but no CSP rule blocks a popup or a navigation. Script in the frame can put the data that it has (the diagram in
 the editor) into the URL of a popup or of a navigation, and so send it to another host. The frame has no Grafana
 session, no Grafana API and no other panel data, so it can only send the diagram that the user opened.
 
 ## Diagram content in view mode
 
-`src/render/sanitize.ts` cleans every diagram before the panel shows it. Besides DOMPurify and the structural pass
-(`<switch>` image fallbacks, external `<use>`, `<style>` elements), it removes three more kinds of content:
+`src/render/sanitize.ts` cleans every diagram before the panel shows it. Besides DOMPurify and the structural rules
+(`<switch>` image fallbacks, `<use>` with no local reference, `<style>` elements), it removes four more kinds of
+content. A hook on a DOMPurify instance of the sanitizer removes the attributes. The hook only removes attributes, so
+every attribute that it keeps still takes the normal DOMPurify checks.
+
+The structural rules see two trees: the XML tree of the input, where names keep their case, and the tree that the HTML
+parser of DOMPurify makes, where names are in lower case. A rule that only runs on the XML tree can miss `<SWITCH>`,
+and the next sanitize then changes the output. So the `<switch>` rule is case-insensitive and runs on both trees, and
+the `<use>`, `<style>` and diagram copy (`content`) rules run on the lowercased tree. The output is a fixed point of
+the sanitizer.
 
 - **data-\* attributes.** The panel reads only `data-cell-id` and `data-meta-*` from a diagram. The panel writes other
   data-\* names on its own elements (for example `data-dmap-control`, `data-tooltip-open`, `data-dmap-legend-row`,
   `data-dmap-chart`, `data-plugin-sandbox`). A diagram that carries such a name could look like a panel element, so
   the sanitizer removes every data-\* attribute outside the allowlist. draw.io needs no other data-\* attribute to
-  draw a diagram. A DOMPurify hook on a DOMPurify instance of the sanitizer removes them. The hook only removes
-  attributes, so a kept `data-meta-*` value still takes the normal DOMPurify checks.
+  draw a diagram.
 - **Remote image URLs.** View mode loads nothing from another host for a diagram. The `href` and `xlink:href` of an
-  `<image>` or an `<feImage>` stay only when they are an embedded `data:image/...` URL or a local `#fragment`. The
-  sanitizer removes every other URL (`https:`, `http:`, `//host`, a relative path). The element stays, with no
-  image. The export of the editor embeds the image files of `drawio/` as `data:` URLs, so these images still show.
+  `<image>` or an `<feImage>` stay only when they are an embedded `data:image/...` URL (the scheme and the type in
+  any case) or a local `#fragment`. The sanitizer removes every other URL (`https:`, `http:`, `//host`, a relative
+  path). The element stays, with no image. The export of the editor embeds the image files of `drawio/` as `data:` URLs, so these images still show.
   The HTML of a label (inside a `foreignObject`) follows the same rule: the `src` of an `<img>` stays only when it is
   a `data:image/...` URL, and the sanitizer removes every `srcset` (on `<img>` and `<source>`) and every `background`
   attribute, because they can load an image from another host.
 - **External URLs in CSS.** The sanitizer removes a `style` attribute when it references anything that is not a
   local `#id`: a `url()` (also when it has no closing parenthesis), `@import`, `image-set()`, `-webkit-image-set()`,
   `src()` and `image()` (these take plain strings). A backslash removes the style too: a CSS escape can spell any of
-  these names (`u\72 l(`). draw.io does not write a backslash in a style.
+  these names (`u\72 l(`). draw.io does not write a backslash in a style. The same check applies to the SVG
+  presentation attributes that take a `url()`: `fill`, `stroke`, `filter`, `clip-path`, `mask`, `marker`,
+  `marker-start`, `marker-mid`, `marker-end`, `cursor` and `color-profile`. Colours, `none` and `url(#id)` stay.
+- **References to other documents.** On an element that is not a link (`<a>`, `<area>`), an `href` or `xlink:href`
+  stays only when it is a local `#fragment` (images: see above). This covers `<use>`, gradients, patterns and
+  `<textPath>`. A link keeps its `href`, and DOMPurify checks its scheme.
 
 ## Theme variables of the SVG
 
@@ -139,8 +152,9 @@ UTF-16 character). One diagram with up to 8 million characters of output fits; a
 the least recently used entries go first when the cache is full. The key is the exact input string, compared by full
 string equality, so no other diagram can reach a stored output. The key has no `SANITIZER_VERSION` prefix: the cache
 lives in the sanitizer module, so the code that reads an entry is the code that stored it, and a prefix would copy
-each input. The input strings do not count against the 16 MiB: the panel options hold the same strings, and the entry
-limit bounds how many old inputs the cache keeps. The cache holds
+each input. The input strings have a budget of their own, 32 MiB: the panel options hold the current input, but an
+entry keeps an old input alive after an edit. One xmlsvg export with up to 16 million characters of input fits (its
+diagram copy and PNG fallbacks make the input much longer than the output). The cache holds
 strings and numbers only, never a DOM node: each mount parses its own copy, and a hit returns copies of the counts and
 warnings. A hit returns what `sanitizeSvgUncached` returns for that input. A change to `PURIFY_CONFIG` or to a sanitizer
 step needs a new `SANITIZER_VERSION` (a test pins a digest of the options). Tests: `src/render/sanitizeCache.test.ts`.

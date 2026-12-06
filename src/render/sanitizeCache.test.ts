@@ -19,6 +19,12 @@ const distinct = (i: number) => svgOf(`<rect data-cell-id="c${i}" width="${i + 1
 // The sanitiser keeps the text, so the output is about as long as the input. Only the output bytes count.
 const bigText = (id: string, chars: number) => svgOf(`<text data-cell-id="${id}">${'x'.repeat(chars)}</text>`);
 
+// A draw.io html=1 label: the PNG fallback in the <switch> makes the input long, and the sanitiser removes it.
+const withFallback = (id: string, chars: number) =>
+  svgOf(
+    `<switch><foreignObject width="1" height="1"><div xmlns="http://www.w3.org/1999/xhtml">${id}</div></foreignObject><image href="data:image/png;base64,${'A'.repeat(chars)}"/></switch>`
+  );
+
 const fnv = (s: string) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
@@ -113,11 +119,35 @@ describe('sanitizeSvg cache: bounds', () => {
     expect(sanitizeCacheStats()).toMatchObject({ hits: 1, misses: 1 });
   });
 
-  it('counts the output bytes only, not the input', () => {
+  it('counts the output bytes and the input bytes in their own budgets', () => {
     const text = bigText('big', 1000000);
     const out = sanitizeSvg(text);
-    expect(sanitizeCacheStats().bytes).toBe(2 * out.svg.length);
+    expect(sanitizeCacheStats()).toMatchObject({ bytes: 2 * out.svg.length, keyBytes: 2 * text.length });
   });
+
+  it('the key byte cap evicts the oldest entries', () => {
+    // Each input is about 2 * 9,000,000 = 18 MB, but its output is a few hundred bytes: the PNG fallback goes.
+    const inputs = [0, 1].map((i) => withFallback(`k${i}`, 9000000));
+    for (const input of inputs) {
+      expect(sanitizeSvg(input).svg.length).toBeLessThan(1000);
+    }
+    const s = sanitizeCacheStats();
+    expect(s.maxKeyBytes).toBe(32 * 1024 * 1024);
+    expect(s.keyBytes).toBeLessThanOrEqual(s.maxKeyBytes);
+    expect(s.entries).toBe(1);
+    const before = sanitizeCacheStats();
+    sanitizeSvg(inputs[1]);
+    expect(sanitizeCacheStats().hits).toBe(before.hits + 1);
+    sanitizeSvg(inputs[0]);
+    expect(sanitizeCacheStats().misses).toBe(before.misses + 1);
+  }, 60000);
+
+  it('an input above the key cap is not stored', () => {
+    // 2 * 17,000,000 input characters is above 32 MiB.
+    const huge = withFallback('huge', 17000000);
+    sanitizeSvg(huge);
+    expect(sanitizeCacheStats()).toMatchObject({ entries: 0, keyBytes: 0 });
+  }, 60000);
 
   it('the byte cap evicts the oldest entries', () => {
     // Each output is about 2 * 3,000,000 = 6 MB, so two fit in 16 MiB and three do not.
@@ -193,7 +223,7 @@ describe('sanitizeSvg cache: key inputs', () => {
 
   it('pins the sanitizer options to the version constant', () => {
     // When this fails, you changed PURIFY_CONFIG. Raise SANITIZER_VERSION and update the pin.
-    expect([SANITIZER_VERSION, fnv(JSON.stringify(PURIFY_CONFIG))]).toEqual(['s2-2', '63ac6b03']);
+    expect([SANITIZER_VERSION, fnv(JSON.stringify(PURIFY_CONFIG))]).toEqual(['s2-3', '20d55fe5']);
   });
 });
 
