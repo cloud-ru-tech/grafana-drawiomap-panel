@@ -77,56 +77,56 @@ it.each([
     (f: DataFrame) => {
       f.fields.splice(0, 1);
     },
-    'exactly one numeric time field',
+    'one time column',
   ],
   [
     'multiple time fields',
     (f: DataFrame) => {
       f.fields.push({ ...f.fields[0] });
     },
-    'exactly one numeric time field',
+    'one time column',
   ],
   [
     'invalid timestamp',
     (f: DataFrame) => {
       f.fields[0].values[1] = NaN;
     },
-    'finite milliseconds',
+    'valid milliseconds',
   ],
   [
     'string timestamp',
     (f: DataFrame) => {
       f.fields[0].values[1] = '2000';
     },
-    'finite milliseconds',
+    'valid milliseconds',
   ],
   [
     'unordered time',
     (f: DataFrame) => {
       f.fields[0].values = [3000, 1000, 2000];
     },
-    'time order',
+    'rising order',
   ],
   [
     'mismatched lengths',
     (f: DataFrame) => {
       f.fields[1].values.pop();
     },
-    'lengths differ',
+    'different lengths',
   ],
   [
     'mismatched frame length',
     (f: DataFrame) => {
       f.length = 4;
     },
-    'lengths differ',
+    'different lengths',
   ],
   [
     'non-finite number',
     (f: DataFrame) => {
       f.fields[1].values[0] = Infinity;
     },
-    'finite numbers or null gaps',
+    'valid numbers or empty',
   ],
 ])('explains unsupported %s', (_, change, message) => {
   const f = frame();
@@ -148,8 +148,8 @@ describe('the index cache', () => {
     const f = frame();
     f.fields[1].values[0] = Infinity;
     const frames = [f];
-    expect(indexFrames(frames).candidates[0].unsupported).toEqual(expect.stringContaining('finite'));
-    expect(indexFrames(frames).candidates[0].unsupported).toEqual(expect.stringContaining('finite'));
+    expect(indexFrames(frames).candidates[0].unsupported).toEqual(expect.stringContaining('valid numbers'));
+    expect(indexFrames(frames).candidates[0].unsupported).toEqual(expect.stringContaining('valid numbers'));
   });
 });
 

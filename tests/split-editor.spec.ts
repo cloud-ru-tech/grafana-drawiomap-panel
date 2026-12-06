@@ -160,7 +160,9 @@ test('the cursor lights the cells of its path and zooms; a report entry lights i
   await matchReport(dialog)
     .getByRole('tab', { name: /^routers/ })
     .click();
-  await matchReport(dialog).getByRole('button', { name: '2 cells have no series' }).click();
+  await matchReport(dialog)
+    .getByRole('button', { name: /2 cells get no data: class "routers"/ })
+    .click();
   await expect.poll(() => flagged(dialog, 'highlight')).toEqual(['device-1', 'device-2']);
   expect((await codeCursor(dialog)).lineNumber).toBe(rowStart);
   await expect(codeBox(dialog)).toHaveClass(/focused/);
@@ -171,7 +173,9 @@ test('the cursor lights the cells of its path and zooms; a report entry lights i
   await popupCell(dialog, 'device-1').click();
   await expect.poll(() => flagged(dialog, 'highlight')).toEqual([]);
   await expect(popupCell(dialog, 'device-1')).not.toHaveClass(/dmap-legend-member/);
-  await matchReport(dialog).getByRole('button', { name: '2 cells have no series' }).click();
+  await matchReport(dialog)
+    .getByRole('button', { name: /2 cells get no data: class "routers"/ })
+    .click();
   await expect.poll(() => flagged(dialog, 'highlight')).toEqual(['device-1', 'device-2']);
   // The code box keeps its own Escape (Monaco handles it); a focus on the diagram gives it to the editor.
   await popupCell(dialog, 'device-1').focus();
@@ -390,7 +394,7 @@ test(
     const [statusLine] = await codeLines(dialog, /^ {4}status: 42$/);
     await expect.poll(async () => (await codeMarkers(dialog)).map((m) => m.line)).toContain(statusLine);
     await report.getByRole('tab', { name: /^routers/ }).click();
-    await expect(report.getByRole('button', { name: /^status: / })).toBeVisible();
+    await expect(report.getByRole('button', { name: /Class "routers": status is not valid/ })).toBeVisible();
     await expect(apply).toBeEnabled();
     // The draft binds: the routers lose the status of the saved config.
     await expect(popupCell(dialog, 'device-1')).not.toHaveAttribute('data-dmap-status', 'normal');
@@ -401,7 +405,7 @@ test(
     await expect(apply).toBeDisabled();
     await expect.poll(async () => (await codeMarkers(dialog)).length).toBeGreaterThan(0);
     await report.getByRole('tab', { name: /^Not in a class/ }).click();
-    await expect(report.getByRole('button', { name: /^line \d+: / }).first()).toBeVisible();
+    await expect(report.getByRole('button', { name: /^The YAML is not valid \(line \d+\)/ }).first()).toBeVisible();
     expect(await popupCell(dialog, 'device-1').getAttribute('data-dmap-status')).toBe(draftStatus);
 
     // A diagram write: a new key on device-2.

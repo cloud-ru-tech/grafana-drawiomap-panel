@@ -3,10 +3,19 @@ import type { DataQuery, DataSourceRef } from '@grafana/schema';
 import { CAPACITY_QUERY_FAILED } from '../binding/capacity';
 import type { ReportEntry } from '../binding/report';
 
+/**
+ * How the datasource of a query was resolved:
+ * - `name`: Grafana resolved a human-readable display name.
+ * - `panel`: the query has no datasource reference (`The panel datasource`).
+ * - `raw`: Grafana could not resolve the reference; `datasource` holds the saved uid or type.
+ */
+export type DatasourceKind = 'name' | 'panel' | 'raw';
+
 /** The datasource and the expression of one panel query. */
 export interface QueryInfo {
-  /** The name of the datasource, or a fallback that names it ("The panel datasource" when the query has none). */
+  /** The resolved display name, `"The panel datasource"`, or the saved uid/type. */
   datasource: string;
+  datasourceKind: DatasourceKind;
   /**
    * The query text with the dashboard variables applied (the PromQL or SQL filters), when the query has one. The
    * macros of the datasource (for example `$__rate_interval`) stay as written.
@@ -24,11 +33,29 @@ export interface FailedQuery {
   unused?: boolean;
 }
 
+/** Classified cause of a failed query, matching the problem table. */
+export type FailureCauseKind =
+  | 'syntax'
+  | 'expensive'
+  | 'dns'
+  | 'refused'
+  | 'no-route'
+  | 'timeout'
+  | 'not-found'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'server-error'
+  | 'other';
+
 /** The failed queries of one datasource with one cause. */
 export interface QueryFailure {
   datasource: string;
-  /** The cause in plain words, for example "is not reachable (host not found)". */
-  cause: string;
+  datasourceKind: DatasourceKind | 'request-wide';
+  causeKind: FailureCauseKind;
+  /** HTTP 5xx code when present in a server-error message. */
+  status?: number;
+  /** True when any member failed with a request-wide error (no refId on the Grafana error). */
+  requestWide?: boolean;
   /** The error text of the first failed query: the queries of a group usually share it. */
   details: string;
   queries: Array<{ refId: string; expression?: string; unused?: boolean }>;
@@ -36,10 +63,10 @@ export interface QueryFailure {
 
 /** The text fields that the common datasources use for the query (Prometheus, Loki, SQL, Graphite, Elasticsearch). */
 const EXPRESSION_FIELDS = ['expr', 'query', 'rawSql', 'rawQuery', 'target', 'queryText'] as const;
-/** A long expression is cut: the tooltip is narrow. */
+/** A long expression is cut: the problem list is narrow. */
 const MAX_EXPRESSION = 160;
-/** A tooltip lists at most this many queries of one datasource; the rest is a count. */
-const MAX_QUERIES = 8;
+/** A problem lists at most this many queries of one datasource; the rest is a count. */
+export const MAX_FAILURE_QUERIES = 8;
 /** The name of a group of queries that failed with one request-wide error, on more than one datasource. */
 export const PANEL_REQUEST = 'A datasource of the panel';
 
@@ -66,13 +93,27 @@ export function describeQueries(
   return (refId) => {
     const target = targets.get(refId);
     const ref = target?.datasource ? resolve(target.datasource) : undefined;
-    const datasource = (ref && (name(ref) ?? (isRef(ref) ? (ref.uid ?? ref.type) : ref))) || 'The panel datasource';
+    let datasource = 'The panel datasource';
+    let datasourceKind: DatasourceKind = 'panel';
+    if (ref) {
+      const resolvedName = name(ref);
+      if (resolvedName) {
+        datasource = resolvedName;
+        datasourceKind = 'name';
+      } else {
+        const rawRef = isRef(ref) ? (ref.uid ?? ref.type) : ref;
+        if (rawRef) {
+          datasource = rawRef;
+          datasourceKind = 'raw';
+        }
+      }
+    }
     const raw = EXPRESSION_FIELDS.map((f) => (target as unknown as Record<string, unknown> | undefined)?.[f]).find(
       (v): v is string => typeof v === 'string' && v.trim() !== ''
     );
     const text = raw === undefined ? undefined : apply(raw).replace(/\s+/g, ' ').trim();
     const expression = text && text.length > MAX_EXPRESSION ? `${text.slice(0, MAX_EXPRESSION - 1)}…` : text;
-    return { datasource, expression };
+    return { datasource, datasourceKind, expression };
   };
 }
 
@@ -82,43 +123,42 @@ function httpStatus(m: string): number | undefined {
   return found ? Number(found[1]) : undefined;
 }
 
-/** The cause of an error text in plain words. Unknown texts give "cannot run the query". */
-export function failureCause(message: string): string {
+/** Classifies a Grafana error text into a structured cause kind and optional HTTP 5xx status. */
+export function classifyFailure(message: string): { kind: FailureCauseKind; status?: number } {
   const m = message.toLowerCase().trim();
-  // the datasource answered: the query text or its cost is the cause
   // a JSON parse error is a page that is not the datasource (a proxy error page), not a query text error
   if (/parse error|syntax error|bad_data|unexpected token|unparsed data|cannot parse/.test(m) && !/json/.test(m)) {
-    return 'rejects the query (check the query text)';
+    return { kind: 'syntax' };
   }
   if (/query timed out|query processing would load too many|too many samples|query is too expensive/.test(m)) {
-    return 'stops the query (the query takes too long)';
+    return { kind: 'expensive' };
   }
   if (/no such host|enotfound|name or service not known|server misbehaving/.test(m)) {
-    return 'is not reachable (host not found)';
+    return { kind: 'dns' };
   }
   if (/connection refused|econnrefused/.test(m)) {
-    return 'is not reachable (connection refused)';
+    return { kind: 'refused' };
   }
   if (/no route to host|network is unreachable|ehostunreach|enetunreach/.test(m)) {
-    return 'is not reachable (no network route)';
+    return { kind: 'no-route' };
   }
   if (/timeout|timed out|deadline exceeded|etimedout/.test(m)) {
-    return 'does not answer (time-out)';
+    return { kind: 'timeout' };
   }
   if (/(data ?source|datasource).*(not found|does not exist)|plugin not found/.test(m)) {
-    return 'is not found (check the datasource of the query)';
+    return { kind: 'not-found' };
   }
   const status = httpStatus(m);
   if (status === 401 || /\bunauthori[sz]ed\b|invalid api key|invalid username or password/.test(m)) {
-    return 'refuses the access (401, check the credentials)';
+    return { kind: 'unauthorized' };
   }
   if (status === 403 || /\bforbidden\b/.test(m)) {
-    return 'refuses the access (403)';
+    return { kind: 'forbidden' };
   }
   if ((status !== undefined && status >= 500) || /bad gateway|service unavailable|internal server error/.test(m)) {
-    return `has a server error${status !== undefined && status >= 500 ? ` (${status})` : ''}`;
+    return status !== undefined && status >= 500 ? { kind: 'server-error', status } : { kind: 'server-error' };
   }
-  return 'cannot run the query';
+  return { kind: 'other' };
 }
 
 /**
@@ -141,8 +181,8 @@ export function failedQueries(
     const wide = errors.find((e) => !e.refId);
     out.push(
       own
-        ? { refId: entry.refId, message: own.message ?? entry.message }
-        : { refId: entry.refId, message: wide?.message ?? entry.message, requestWide: true }
+        ? { refId: entry.refId, message: own.message || entry.message }
+        : { refId: entry.refId, message: wide?.message || entry.message, requestWide: true }
     );
   }
   const reported = new Set(report.flatMap((entry) => (entry.kind === 'query-unavailable' ? [entry.refId] : [])));
@@ -200,13 +240,25 @@ export function groupQueryFailures(failed: readonly FailedQuery[], info: (refId:
   const groups = new Map<string, QueryFailure>();
   for (const { refId, message, requestWide, unused } of failed) {
     const described = info(refId);
-    const datasource = requestWide && wideSources.size > 1 ? PANEL_REQUEST : described.datasource;
-    const cause = failureCause(message);
-    const key = JSON.stringify([datasource, cause]);
+    const multiSourceWide = !!requestWide && wideSources.size > 1;
+    const datasource = multiSourceWide ? PANEL_REQUEST : described.datasource;
+    const datasourceKind = multiSourceWide ? 'request-wide' : described.datasourceKind;
+    const { kind: causeKind, status } = classifyFailure(message);
+    const key = JSON.stringify([datasourceKind, datasource, causeKind, status ?? null]);
     let group = groups.get(key);
     if (!group) {
-      group = { datasource, cause, details: message, queries: [] };
+      group = {
+        datasource,
+        datasourceKind,
+        causeKind,
+        ...(status === undefined ? {} : { status }),
+        ...(requestWide ? { requestWide: true } : {}),
+        details: message,
+        queries: [],
+      };
       groups.set(key, group);
+    } else if (requestWide) {
+      group.requestWide = true;
     }
     if (!group.queries.some((q) => q.refId === refId)) {
       group.queries.push({ refId, expression: described.expression, ...(unused ? { unused } : {}) });
@@ -215,23 +267,8 @@ export function groupQueryFailures(failed: readonly FailedQuery[], info: (refId:
   return [...groups.values()];
 }
 
-/** The short label of a group, for one status band row: "VictoriaMetrics is not reachable". */
-export const failureLabel = (f: Pick<QueryFailure, 'datasource' | 'cause'>) =>
-  `${f.datasource} ${f.cause.replace(/ \(.*\)$/, '')}`;
-
-/** The band label of each refId of the groups, for `bandRowsV4`. */
-export function failedLabels(failures: readonly QueryFailure[]): (refId: string) => string | undefined {
-  const labels = new Map<string, string>();
-  for (const f of failures) {
-    for (const q of f.queries) {
-      labels.set(q.refId, failureLabel(f));
-    }
-  }
-  return (refId) => labels.get(refId);
-}
-
 /**
- * The entries of a bind report that keep their own warning line: the failed queries have their grouped warnings, and a
+ * The entries of a bind report that keep their own problem: the failed queries have their grouped problems, and a
  * `capacity-fallback` "query failed" says the same again.
  */
 export const otherEntries = (report: readonly ReportEntry[], failed: readonly FailedQuery[]): ReportEntry[] =>
@@ -240,20 +277,3 @@ export const otherEntries = (report: readonly ReportEntry[], failed: readonly Fa
       !(entry.kind === 'query-unavailable' && entry.state === 'error') &&
       !(failed.length && entry.kind === 'capacity-fallback' && entry.reason === CAPACITY_QUERY_FAILED)
   );
-
-/**
- * The warning text of a group: the datasource and the cause, each failed query with its expression, and the error
- * text once. One line for each part.
- */
-export function failureText(f: QueryFailure): string {
-  const n = f.queries.length;
-  const lines = [`${f.datasource} ${f.cause}: ${n} ${n === 1 ? 'query fails' : 'queries fail'}`];
-  for (const q of f.queries.slice(0, MAX_QUERIES)) {
-    lines.push(`• ${q.refId}${q.unused ? ' (not used)' : ''}${q.expression ? `: ${q.expression}` : ''}`);
-  }
-  if (n > MAX_QUERIES) {
-    lines.push(`• and ${n - MAX_QUERIES} more`);
-  }
-  lines.push(`Error: ${f.details}`);
-  return lines.join('\n');
-}

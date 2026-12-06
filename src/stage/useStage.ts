@@ -8,14 +8,13 @@ export interface Stage {
   index: CellIndex;
   root?: SVGSVGElement;
   base?: ViewBox;
-  warnings: string[];
   error?: string;
   /** True while the deferred build of the current diagram runs: the stage is empty until then. */
   pending: boolean;
 }
 
-const EMPTY: Stage = { index: new Map(), warnings: [], pending: false };
-const PENDING: Stage = { index: new Map(), warnings: [], pending: true };
+const EMPTY: Stage = { index: new Map(), pending: false };
+const PENDING: Stage = { index: new Map(), pending: true };
 
 /**
  * The limit of the dashboard panel: an svg text longer than this builds after the first paint. The build (sanitise,
@@ -34,9 +33,9 @@ function buildStage(svg: string | undefined): Stage {
     // Mount into a detached holder. The layout effect moves the same root into the panel,
     // so the index keeps references to the live elements.
     const root = mountSvg(document.createElement('div'), clean.svg);
-    return { index: buildCellIndex(root), root, base: readViewBox(root), warnings: clean.warnings, pending: false };
+    return { index: buildCellIndex(root), root, base: readViewBox(root), pending: false };
   } catch (e) {
-    return { index: new Map(), warnings: [], error: (e as Error).message, pending: false };
+    return { index: new Map(), error: (e as Error).message, pending: false };
   }
 }
 

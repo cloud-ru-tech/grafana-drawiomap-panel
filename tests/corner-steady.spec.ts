@@ -2,20 +2,20 @@ import { type APIRequestContext, type Page } from '@playwright/test';
 import { expect, test } from './authoring-fixtures';
 
 /**
- * The items in the corners of a panel taller than the view (the legend, the last data timestamp, the corner row) do
- * not jump when the first data comes. With **Draw before data** the diagram, the legend and the corner row show
- * before the first result, and the first result brings the status band. The page records the place of each item in
- * each frame, on a slow CPU, from the first frame on.
+ * The items in the corners of a panel taller than the view (the legend, the last data timestamp, the corner row, and
+ * the diagram stage) do not jump when the first data comes. With **Draw before data** the diagram and the legend show
+ * before the first result, and the first result brings the floating problem icon. The page records the place of each
+ * item in each frame, on a slow CPU, from the first frame on.
  */
 
-const ITEMS = ['dmap-legend', 'dmap-last-data', 'dmap-corner'] as const;
+const ITEMS = ['dmap-legend', 'dmap-last-data', 'dmap-corner', 'dmap-stage'] as const;
 
 /** Records the top of each item in each frame where it changed, from the first frame of the page. */
 async function recordFrames(page: Page) {
   await page.addInitScript((items: readonly string[]) => {
     const log: Record<string, number[]> = {};
-    const bands: number[] = [];
-    (window as unknown as { __frames: unknown }).__frames = { log, bands };
+    const icons: number[] = [];
+    (window as unknown as { __frames: unknown }).__frames = { log, icons };
     const tick = () => {
       const panel = document.querySelector('[data-testid="dmap-panel"]');
       if (panel) {
@@ -29,11 +29,11 @@ async function recordFrames(page: Page) {
             }
           }
         }
-        const band = Math.round(
-          panel.querySelector('[data-testid="dmap-status-band"]')?.getBoundingClientRect().height ?? 0
+        const iconHeight = Math.round(
+          panel.querySelector('[data-testid="dmap-problem-icon"]')?.getBoundingClientRect().height ?? 0
         );
-        if (bands[bands.length - 1] !== band) {
-          bands.push(band);
+        if (icons[icons.length - 1] !== iconHeight) {
+          icons.push(iconHeight);
         }
       }
       requestAnimationFrame(tick);
@@ -59,7 +59,7 @@ async function demoCopy(request: APIRequestContext, uid: string, options: Record
 }
 
 for (const corner of ['bottom-right', 'top-left'] as const) {
-  test(`the corner items do not jump when the first data brings the status band (legend ${corner})`, async ({
+  test(`the diagram and corner items stay steady when the first data brings the problem icon (legend ${corner})`, async ({
     page,
     request,
     gotoDashboardPage,
@@ -74,26 +74,30 @@ for (const corner of ['bottom-right', 'top-left'] as const) {
       await recordFrames(page);
       await gotoDashboardPage({ uid });
       const panel = page.getByTestId('dmap-panel');
-      // the first data brings the band and the timestamp
-      await expect(panel.getByTestId('dmap-status-band')).toBeVisible();
+      // the first data brings the problem icon and the timestamp
+      await expect(panel.getByTestId('dmap-problem-icon')).toBeVisible();
       await expect(panel.getByTestId('dmap-last-data')).toBeVisible();
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-      const { log, bands } = await page.evaluate(
-        () => (window as unknown as { __frames: { log: Record<string, number[]>; bands: number[] } }).__frames
+      const { log, icons } = await page.evaluate(
+        () => (window as unknown as { __frames: { log: Record<string, number[]>; icons: number[] } }).__frames
       );
-      // the band came after the first frame of the panel: the run shows the change
-      expect(bands[0]).toBe(0);
-      expect(bands.at(-1)).toBeGreaterThan(0);
-      const bottom = ['dmap-last-data', ...(corner === 'bottom-right' ? ['dmap-legend'] : [])];
-      for (const id of bottom) {
-        // an item at the bottom: one place in all frames
-        expect(log[id], id).toHaveLength(1);
+      // the problem icon came after the first frame of the panel: the run shows the change
+      expect(icons[0]).toBe(0);
+      expect(icons.at(-1)).toBeGreaterThan(0);
+      const steady = [
+        'dmap-stage',
+        'dmap-corner',
+        'dmap-last-data',
+        ...(corner === 'bottom-right' ? ['dmap-legend'] : []),
+      ];
+      for (const id of steady) {
+        // the diagram, corner row, timestamp and bottom-right legend never move
+        expect(log[id], `${id}: ${log[id]}`).toHaveLength(1);
       }
-      const top = ['dmap-corner', ...(corner === 'top-left' ? ['dmap-legend'] : [])];
-      for (const id of top) {
-        // an item at the top starts below the band: it moves down one time, by the band, and never back
-        expect(new Set(log[id]).size, `${id}: ${log[id]}`).toBe(log[id].length);
-        expect(log[id].length, `${id}: ${log[id]}`).toBeLessThanOrEqual(2);
+      if (corner === 'top-left') {
+        // top-left legend clears the corner row when the icon appears, at most one move and never back
+        expect(new Set(log['dmap-legend']).size, `dmap-legend: ${log['dmap-legend']}`).toBe(log['dmap-legend'].length);
+        expect(log['dmap-legend'].length, `dmap-legend: ${log['dmap-legend']}`).toBeLessThanOrEqual(2);
       }
     } finally {
       await request.delete(`/api/dashboards/uid/${uid}`);

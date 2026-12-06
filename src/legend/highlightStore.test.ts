@@ -32,22 +32,22 @@ describe('createHighlightStore', () => {
     const store = createHighlightStore();
     const listener = vi.fn();
     store.subscribe(listener);
-    const band = store.claimWarning('band', ['a']);
-    const list = store.claimWarning('list', ['x']);
-    expect(list).not.toBe(band);
-    // a refresh of the band row and its leave: the list keeps the light
-    store.updateWarning(band, ['b']);
-    store.releaseWarning(band);
-    expect(store.get().warning).toEqual({ owner: 'list', token: list, cells: ['x'] });
+    const first = store.claimWarning('list', ['a']);
+    const second = store.claimWarning('list', ['x']);
+    expect(second).not.toBe(first);
+    // a refresh of the first row and its leave: the second claim keeps the light
+    store.updateWarning(first, ['b']);
+    store.releaseWarning(first);
+    expect(store.get().warning).toEqual({ owner: 'list', token: second, cells: ['x'] });
     expect(listener).toHaveBeenCalledTimes(2);
     // the cells of the last claim change; the same cells call nothing
-    store.updateWarning(list, ['y']);
-    store.updateWarning(list, ['y']);
+    store.updateWarning(second, ['y']);
+    store.updateWarning(second, ['y']);
     expect(store.get().warning?.cells).toEqual(['y']);
     expect(listener).toHaveBeenCalledTimes(3);
     // the same row claims again: a new token, and the old one is out
     const again = store.claimWarning('list', ['y']);
-    store.releaseWarning(list);
+    store.releaseWarning(second);
     expect(store.get().warning?.token).toBe(again);
     store.releaseWarning(again);
     expect(store.get().warning).toBeNull();

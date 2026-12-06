@@ -487,8 +487,8 @@ for (const theme of ['light', 'dark'] as const) {
           await test.step(`${state}: reasons stay visible and charts remain explicit`, async () => {
             if (state === 'loading') {
               // Draw before data (on by default): while the query waits, the diagram shows with the device in the grey
-              // loading look. The first load is not a reason: no status band and no warning badge. After the response
-              // the panel shows the data.
+              // loading look. The first load is not a problem: no problem icon. After the response the panel shows the
+              // data.
               const frame = dashboard.getPanelByTitle(state).locator;
               await expect(frame).toBeVisible();
               const waiting = await open(state);
@@ -497,8 +497,7 @@ for (const theme of ['light', 'dark'] as const) {
                 'data-dmap-reason',
                 'Loading data'
               );
-              await expect(waiting.getByTestId('dmap-status-band')).toHaveCount(0);
-              await expect(waiting.getByTestId('dmap-warning-badge')).toHaveCount(0);
+              await expect(waiting.getByTestId('dmap-problem-icon')).toHaveCount(0);
               await shoot(waiting, 'loading-before-data');
               release();
             }
@@ -518,11 +517,13 @@ for (const theme of ['light', 'dark'] as const) {
             const rect = device.locator('rect').first();
             if (state === 'widespread outage') {
               await expect(panel.locator('.dmap-status-marker')).toHaveCount(0);
-              await expect(panel.locator('.dmap-status-summary')).toHaveCount(1);
-              await expect(panel.locator('.dmap-status-summary')).toHaveAttribute(
-                'title',
-                'Health check failed · health: 3 cells'
+              const icon = panel.getByTestId('dmap-problem-icon');
+              await expect(icon).toHaveAttribute('aria-label', '1 problem');
+              await icon.hover();
+              await expect(page.getByTestId('dmap-problem-tooltip')).toContainText(
+                '3 cells are critical: query health'
               );
+              await page.mouse.move(1, 1);
               // the status paints the device: a border twice the default width in the status colour, a tinted fill
               await expect(rect).toHaveCSS('stroke-width', '2px');
               const paint = await rect.evaluate((el) => ({
@@ -548,23 +549,23 @@ for (const theme of ['light', 'dark'] as const) {
               await expect(rect).toHaveCSS('stroke', theme === 'dark' ? 'rgb(115, 191, 105)' : 'rgb(86, 166, 75)');
             }
             if (expected !== 'normal') {
-              // the band row is `<text> · <refId>: <n> cells`; a cell with no value gives its reason as the text
+              const icon = panel.getByTestId('dmap-problem-icon');
+              await expect(icon).toBeVisible();
+              await icon.hover();
               const text = state.includes('outage')
-                ? 'Health check failed'
+                ? /critical: query health/
                 : state === 'missing'
-                  ? 'No data'
+                  ? /no data: query health/
                   : state === 'error'
-                    ? // a failed query names its datasource and the cause (the query text does not parse)
-                      'VictoriaMetrics rejects the query'
+                    ? /VictoriaMetrics rejects query health/
                     : state === 'stale'
-                      ? 'Stale'
-                      : 'Healthy';
-              await expect(
-                panel.locator('.dmap-status-summary').filter({ hasText: `${text} · health:` })
-              ).toBeVisible();
+                      ? /old data: query health/
+                      : /./;
+              await expect(page.getByTestId('dmap-problem-tooltip')).toContainText(text);
+              await page.mouse.move(1, 1);
             }
             if (state === 'stale') {
-              await expect(device).toHaveAttribute('aria-label', /Sample is stale/);
+              await expect(device).toHaveAttribute('aria-label', /Old data/);
             }
             // one chart region, on the chart cell only, and no card
             const region = panel.getByTestId('dmap-chart');
@@ -583,9 +584,11 @@ for (const theme of ['light', 'dark'] as const) {
 
         await test.step('crowded topology keeps a widespread reason readable', async () => {
           const panel = await open('crowded');
-          await expect(
-            panel.locator('.dmap-status-summary[title="Health check failed · health: 2 cells"]')
-          ).toBeVisible();
+          const icon = panel.getByTestId('dmap-problem-icon');
+          await expect(icon).toBeVisible();
+          await icon.hover();
+          await expect(page.getByTestId('dmap-problem-tooltip')).toContainText('2 cells are critical: query health');
+          await page.mouse.move(1, 1);
           // the two down devices are painted, nothing is drawn on top of the diagram
           await expect(panel.locator('[data-cell-id^="device-"][data-dmap-status="critical"]')).toHaveCount(2);
           await expect(panel.locator('.dmap-status-marker')).toHaveCount(0);

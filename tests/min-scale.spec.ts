@@ -14,7 +14,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="600" v
 // the last switch of the middle row
 const LAST = `sw-${COLUMNS * 2 - 1}`;
 
-/** A card on every switch; the health check of one switch failed, so the status band has a row. */
+/** A card on every switch; the health check of one switch failed, so the problem icon shows. */
 const minScaleConfig: ConfigV4 = {
   version: 4,
   freshness: '3x',
@@ -48,7 +48,7 @@ async function open(page: Page, gotoDashboardPage: (args: { uid: string }) => Pr
   const panel = page.getByTestId('dmap-panel');
   await expect(panel).toHaveAttribute('data-dmap-cells', String(COLUMNS * 3 + 1));
   await expect(panel.locator('[data-cell-id="sw-0"][data-dmap-status="critical"]')).toHaveCount(1);
-  return { panel, stage: panel.getByTestId('dmap-stage'), band: panel.getByTestId('dmap-status-band') };
+  return { panel, stage: panel.getByTestId('dmap-stage'), icon: panel.getByTestId('dmap-problem-icon') };
 }
 
 test.describe('Minimum scale on the desktop', () => {
@@ -77,7 +77,7 @@ test.describe('Minimum scale on the desktop', () => {
     });
   }
 
-  test('the band stays above the stage after a scroll, the card opens at the pointer, reset goes to the top left', async ({
+  test('the problem icon stays in place after a scroll, the card opens at the pointer, reset goes to the top left', async ({
     page,
     createDiagram,
     gotoDashboardPage,
@@ -89,9 +89,10 @@ test.describe('Minimum scale on the desktop', () => {
       height: 14,
       zoom: { mode: 'fit-width', minScale: 1.3 },
     });
-    const { panel, stage, band } = await open(page, gotoDashboardPage, uid);
+    const { panel, stage, icon } = await open(page, gotoDashboardPage, uid);
     const reset = panel.getByRole('button', { name: 'Reset zoom' });
-    await expect(band).toBeVisible();
+    await expect(icon).toBeVisible();
+    const iconBefore = (await icon.boundingBox())!;
 
     // At the configured view the plain wheel scrolls the stage natively and does not zoom.
     const stageBox = (await stage.boundingBox())!;
@@ -102,11 +103,12 @@ test.describe('Minimum scale on the desktop', () => {
     await expect.poll(async () => (await scroll(stage)).top).toBeGreaterThan(0);
     await expect(reset).toHaveCount(0);
 
-    // The band does not scroll with the stage.
-    const bandBox = (await band.boundingBox())!;
+    // The floating problem icon does not scroll with the stage.
+    const iconNow = (await icon.boundingBox())!;
     const stageNow = (await stage.boundingBox())!;
-    expect(bandBox.y + bandBox.height).toBeLessThanOrEqual(stageNow.y + 0.5);
-    await expect(band).toBeInViewport();
+    expect(Math.abs(iconNow.x - iconBefore.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(iconNow.y - iconBefore.y)).toBeLessThanOrEqual(1);
+    await expect(icon).toBeInViewport();
 
     // The last switch of the middle row is in view after the scroll; its card opens next to the pointer.
     const cell = panel.locator(`[data-cell-id="${LAST}"] rect`);

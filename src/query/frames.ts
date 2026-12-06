@@ -84,22 +84,22 @@ const indexes = new WeakMap<DataFrame[], FrameIndex>();
 /** The checks of a field, once per result: equal lengths, finite ordered timestamps, finite or null values. */
 function check(frame: DataFrame, field: Field, timeField: Field<number> | undefined): string | undefined {
   if (!timeField) {
-    return 'History requires exactly one numeric time field.';
+    return 'The data must have one time column.';
   }
   const timestamps = timeField.values;
   const values = field.values;
   if (timestamps.length !== values.length || frame.length !== values.length) {
-    return 'History time and value lengths differ.';
+    return 'The time column and the value column have different lengths.';
   }
   for (let i = 0; i < timestamps.length; i++) {
     const t = timestamps[i];
     if (typeof t !== 'number' || !Number.isFinite(t) || (i > 0 && t < timestamps[i - 1])) {
-      return 'History timestamps must be finite milliseconds in time order.';
+      return 'The time values must be valid milliseconds in rising order.';
     }
   }
   for (const v of values) {
     if (v !== null && (typeof v !== 'number' || !Number.isFinite(v))) {
-      return 'History values must be finite numbers or null gaps.';
+      return 'The values must be valid numbers or empty.';
     }
   }
   return undefined;

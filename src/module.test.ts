@@ -131,6 +131,25 @@ describe('Last data timestamp option', () => {
   });
 });
 
+describe('Show problems option', () => {
+  it('is a View switch that is on by default and replaces Status summary rows', () => {
+    expect(option('summary.maxRows')).toBeUndefined();
+    expect(option('problems.show')).toMatchObject({
+      kind: 'addBooleanSwitch',
+      name: 'Show problems',
+      category: ['View'],
+      defaultValue: true,
+    });
+    expect(plugin.shouldMigrate!({ options: { summary: { maxRows: 0 } } } as never)).toBe(true);
+    expect(plugin.onPanelMigration!({ options: { summary: { maxRows: 0 } } } as never)).toEqual({
+      problems: { show: false },
+    });
+    expect(plugin.onPanelMigration!({ options: { summary: { maxRows: 3 } } } as never)).toEqual({
+      problems: { show: true },
+    });
+  });
+});
+
 describe('Draw before data option', () => {
   it('is a View switch that is on by default', () => {
     expect(option('drawBeforeData')).toMatchObject({

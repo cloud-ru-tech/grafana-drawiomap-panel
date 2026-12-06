@@ -126,8 +126,10 @@ export interface Options {
   rules?: unknown[];
   zoom: ZoomOptions;
   linkWidth: LinkWidthOptions;
-  /** The status band above the diagram: one row per cause. maxRows 0 hides the band. Default: 3. */
+  /** Removed: the status band above the diagram. Saved maxRows 0 reads as problems.show false; any other value reads as true. */
   summary?: { maxRows: number };
+  /** Show data problems in the problem icon in the top-left corner. Panel edit still shows setup problems when off. Default: true. */
+  problems?: { show: boolean };
   /** The colour of a stale cell or link (a Grafana colour name or a CSS colour). Default: `gray` (`DEFAULT_STALE_COLOR`). */
   stale?: { color: string };
   /**
@@ -174,7 +176,7 @@ export interface LegendOptions {
 
 /** The options after the defaults: the panel reads these. Internal, never saved. */
 export interface ResolvedOptions extends Options {
-  summary: { maxRows: number };
+  problems: { show: boolean };
   stale: { color: string };
   hover: { kinds: HoverKind[]; focus: FocusMode };
   legend: LegendOptions;
@@ -189,14 +191,25 @@ export type FocusMode = 'on' | 'off';
 
 /**
  * The saved options with an earlier Hover focus written as its mode (a boolean, or the earlier `shift` mode that is
- * now `off`); other options as they are.
+ * now `off`) and an earlier `summary.maxRows` written as `problems.show`; other options as they are.
  */
 export function migrateOptions(saved: Options | undefined): Options {
   const options = saved ?? ({} as Options);
   const focus = options.hover?.focus;
-  return (typeof focus === 'boolean' || focus === 'shift') && options.hover
-    ? { ...options, hover: { ...options.hover, focus: focusModeOf(focus) } }
-    : options;
+  const migrateFocus = (typeof focus === 'boolean' || focus === 'shift') && !!options.hover;
+  const migrateSummary = options.summary?.maxRows !== undefined && options.problems === undefined;
+  if (!migrateFocus && !migrateSummary) {
+    return options;
+  }
+  const next: Options = { ...options };
+  if (migrateFocus && next.hover) {
+    next.hover = { ...next.hover, focus: focusModeOf(focus) };
+  }
+  if (migrateSummary) {
+    next.problems = { show: options.summary!.maxRows !== 0 };
+    delete next.summary;
+  }
+  return next;
 }
 
 /**
@@ -216,7 +229,7 @@ export const DEFAULT_OPTIONS: ResolvedOptions = {
     // no tiers: the Link speed mode places the widths on a log scale of the capacities on the panel
     tiers: [],
   },
-  summary: { maxRows: 3 },
+  problems: { show: true },
   stale: { color: 'gray' },
   hover: { kinds: ['node', 'link', 'port', 'other'], focus: 'on' },
   legend: { show: true, corner: 'bottom-right', collapsed: true, timestamp: true },
@@ -224,16 +237,20 @@ export const DEFAULT_OPTIONS: ResolvedOptions = {
 };
 
 /**
- * The saved options with the defaults below them, one level deep. Old saved options can have no summary, hover or
- * legend, and a group can have only some of its keys: the defaults fill the rest. Other keys go through unchanged.
+ * The saved options with the defaults below them, one level deep. Old saved options can have no problems, hover or
+ * legend, and a group can have only some of its keys: the defaults fill the rest. A saved `summary.maxRows` of 0
+ * reads as `problems.show` false; any other saved value reads as true. Other keys go through unchanged.
  */
 export function withDefaults(options: Options): ResolvedOptions {
+  // Fallback when saved options load without running the migration handler (which deletes summary and sets problems.show).
+  const showProblems =
+    options.problems?.show ?? (options.summary?.maxRows === 0 ? false : DEFAULT_OPTIONS.problems.show);
   return {
     ...DEFAULT_OPTIONS,
     ...options,
     zoom: { ...DEFAULT_OPTIONS.zoom, ...options.zoom },
     linkWidth: { ...DEFAULT_OPTIONS.linkWidth, ...options.linkWidth },
-    summary: { ...DEFAULT_OPTIONS.summary, ...options.summary },
+    problems: { show: showProblems },
     stale: { ...DEFAULT_OPTIONS.stale, ...options.stale },
     hover: {
       ...DEFAULT_OPTIONS.hover,
@@ -306,12 +323,33 @@ export interface LinkTarget {
   newTab?: boolean;
 }
 
+/** Structured cause of a non-normal cell status, for problem grouping and hover cards. */
+export type StatusProblemKind =
+  | 'down'
+  | 'critical'
+  | 'warning'
+  | 'stale'
+  | 'no-data-down'
+  | 'no-data-nodata'
+  | 'no-value'
+  | 'partial-no-value'
+  | 'missing-timestamp'
+  | 'unsupported-data'
+  | 'query-failed'
+  | 'loading'
+  | 'invalid-binding'
+  | 'unknown-class'
+  | 'class-no-match'
+  | 'unknown-query'
+  | 'missing-attr'
+  | 'matcher-error';
+
 /**
  * The fields of a v4 status (spec 3.4, `StatusV4`) on the status of a patch. Each status comes from `statusViewOf`,
  * which sets `severity` and `refId`. A status paints with the exact colour of its value (`statusPaint`).
  */
 export interface StatusV4Fields {
-  /** the rank for the worst of N, the status band and the legend */
+  /** the rank for the worst of N, the problem list and the legend */
   severity: StatusView['state'];
   /** the display colour of the value; a transparent colour keeps the drawn colour */
   color?: string;
@@ -319,6 +357,20 @@ export interface StatusV4Fields {
   refId: string;
   /** the raw value that gives `color` and `text`; the legend finds the mapping of the value with it */
   value?: number;
+  /** structured cause for problem grouping and card texts */
+  statusKind?: StatusProblemKind;
+  /** partial coverage counts for `partial-no-value` */
+  partial?: { empty: number; total: number };
+  /** missing cell attribute name for `missing-attr` */
+  missingAttr?: string;
+  /** oldest last sample time in ms for `stale` */
+  sampleAt?: number;
+  /** freshness limit in ms for `stale` */
+  freshnessMs?: number;
+  /** true on a relative time range, false on an absolute range (for `stale`) */
+  relativeRange?: boolean;
+  /** shift between request start time and range end in ms on a relative range (for `stale`) */
+  lagMs?: number;
 }
 
 export interface CellPatch {

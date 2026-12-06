@@ -38,18 +38,10 @@ import { DEFER_ABOVE, useStage } from '../stage/useStage';
 import { useStageLayout } from '../stage/useStageLayout';
 import { useStagePaint } from '../stage/useStagePaint';
 import { useBoundDiagram } from '../stage/useBoundDiagram';
-import { groupIdentity, groupReport, reportGroupLine } from '../stage/reportView';
-import {
-  describeQueries,
-  failedLabels,
-  failedQueries,
-  failureText,
-  groupQueryFailures,
-  otherEntries,
-} from '../stage/queryFailures';
+import { describeQueries } from '../stage/queryFailures';
+import { buildProblems } from '../stage/problems';
 import { ChartLayer, chartUsesV4 } from '../visuals/ChartLayer';
 import { inPortalControl } from '../visuals/ChartHover';
-import { bandLayout, bandRowsV4, StatusBand } from './StatusBand';
 import { useFollowViewport } from '../util/followViewport';
 import { legendCorners } from './legendCorners';
 import { LastDataStamp } from './LastDataStamp';
@@ -65,7 +57,6 @@ import { Legend } from '../legend/Legend';
 import { buildLegendV4 } from '../legend/model';
 import { highlightCells, LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';
 import { bindSymbolLegend } from '../legend/symbolRows';
-import { failureCells, failureKey, groupCells, inIndex, panelWarning, type WarningItem } from '../stage/warningCells';
 import { createHighlightStore } from '../legend/highlightStore';
 import { rowLight } from './rowHighlight';
 import { currentAddress, subscribe } from '../editor/popup/popupBus';
@@ -96,16 +87,12 @@ function usePanelEditing(id: number) {
 }
 
 const styles = {
-  // The status band and the stage stack: the band never covers the diagram.
   wrapper: css`
     position: relative;
-    display: flex;
-    flex-direction: column;
     width: 100%;
     height: 100%;
   `,
   stage: css`
-    flex: none;
     width: 100%;
     /* the chart regions (ChartLayer) place themselves in the stage */
     position: relative;
@@ -178,11 +165,6 @@ function datasourceName(ref: DataSourceRef | string): string | undefined {
     // no datasource service (a test host)
     return undefined;
   }
-}
-
-/** The warning of the saved rules of version 1: the panel does not read them. */
-function legacyRulesWarning(count: number): string {
-  return `The panel ignores ${count} rule${count === 1 ? '' : 's'} of version 1. Write the bindings again as a version 4 config.`;
 }
 
 /**
@@ -334,50 +316,45 @@ function DrawioMapPanelView(props: ViewProps) {
     config: options.config,
     data,
     bindContext: bindingContext,
+    editing,
   });
   // The bind result at the current clock: the cards and the chart regions read the stale status.
   const shown = useMemo((): BindResultV4 => ({ ...bound, patches }), [bound, patches]);
-  // The rules of version 1 are not read. A saved value gives a warning, so the author sees why nothing is bound.
+  // The rules of version 1 are not read. A saved value gives a setup problem in panel edit.
   const legacyRules = Array.isArray(options.rules) ? options.rules.length : 0;
+  const showProblems = opts.problems.show;
   const result = useMemo(() => {
-    // A failed query gives one warning for each datasource and cause, with the failed queries and their expressions,
-    // not one line of the same error for each refId.
-    const failed = failedQueries(bound.report, data);
-    const failures = groupQueryFailures(failed, describeQueries(data.request, datasourceName, replaceVariables));
-    // A query with no result yet (the first load) is not a warning: the grey cells and the hover card show it.
-    const rest = otherEntries(bound.report, failed).filter(
-      (entry) => entry.kind !== 'unmeasured-link' && !(entry.kind === 'query-unavailable' && entry.state === 'loading')
-    );
-    // each warning with the cells that it is about: its row in the warning list lights them on the map
-    const warnings: WarningItem[] = [
-      ...failures.map((f) => ({
-        key: failureKey(f),
-        text: failureText(f),
-        cells: inIndex(failureCells(f, bound.uses), stage.index),
-      })),
-      ...groupReport(rest, validated.parsed.config).map((group) => ({
-        ...groupIdentity(group),
-        text: reportGroupLine(group, true),
-        cells: inIndex(groupCells(group, bound.uses), stage.index),
-      })),
-    ];
-    if (legacyRules) {
-      warnings.unshift(panelWarning(legacyRulesWarning(legacyRules), 'legacy-rules'));
-    }
+    const queryInfo = describeQueries(data.request, datasourceName, replaceVariables);
+    const problems = buildProblems({
+      patches,
+      bound,
+      config: validated.parsed.config,
+      index: stage.index,
+      data,
+      queryInfo,
+      legacyRules,
+      editing,
+      showData: showProblems,
+    });
     return {
       patches: patches as Map<string, CellPatch>,
-      warnings,
-      bandRows: bandRowsV4(patches, failedLabels(failures)),
+      problems,
     };
-  }, [bound, patches, legacyRules, validated.parsed.config, data, replaceVariables, stage.index]);
+  }, [
+    bound,
+    patches,
+    legacyRules,
+    validated.parsed.config,
+    data,
+    replaceVariables,
+    stage.index,
+    editing,
+    showProblems,
+  ]);
 
-  // The status band takes its height from the panel; the stage gets the rest.
-  const [bandExpanded, setBandExpanded] = useState(false);
-  const band = bandLayout(result.bandRows.length, opts.summary.maxRows, bandExpanded, height);
   // The corner row, the legend and the timestamp stay in the part of the panel that the page shows.
-  useFollowViewport(wrapperEl, band.height);
-  const stageHeight = Math.max(1, height - band.height);
-  const bandRef = useRef<HTMLElement>(null);
+  useFollowViewport(wrapperEl);
+  const stageHeight = Math.max(1, height);
 
   // The open card: the bindings or the diagram changed and its cell has no patch now. The card host renders in this
   // pass too (its bind result is new) and reads the dropped state. The same limit as the diagram change above: a
@@ -427,8 +404,8 @@ function DrawioMapPanelView(props: ViewProps) {
   // symbol). They are not state: a hover writes the store, and only the highlight effect below reads it, so a hover
   // does not render the view.
   const [highlight] = useState(createHighlightStore);
-  // the warning list and the status band: the last pointer enter or focus on a row of either one has the light
-  const [lightWarning] = useState(() => ({ list: rowLight(highlight, 'list'), band: rowLight(highlight, 'band') }));
+  // the problem list: a pointer enter or focus on a row lights its cells on the map
+  const [lightProblem] = useState(() => rowLight(highlight, 'list'));
   const legendRef = useRef<HTMLElement>(null);
   // The last data timestamp shares the bottom row with the legend: it reads the box of the legend at its corner.
   const [legendBox, setLegendBox] = useState<Box | null>(null);
@@ -454,6 +431,7 @@ function DrawioMapPanelView(props: ViewProps) {
     interactive,
     xml: opts.diagram?.xml,
     staleColor,
+    editing,
   });
   // The cells that open a card get the interactive mark. The applier, the overlay and the labels do not read or write
   // it, so its place in the frame does not matter.
@@ -469,7 +447,7 @@ function DrawioMapPanelView(props: ViewProps) {
 
   // After the patches (the same frame order): mark the cells of the legend entry under the pointer. The effect runs
   // again for a new stage or new data; a change of the store paints in the next frame with no render. A warning row or
-  // a status band row comes first, then the rows of the diagram, then the panel legend.
+  // a problem list row comes first, then the rows of the diagram, then the panel legend.
   const hasBlocks = legendBlocks.length > 0;
   useEffect(() => {
     if (!stage.root) {
@@ -484,7 +462,7 @@ function DrawioMapPanelView(props: ViewProps) {
       frame = requestAnimationFrame(() => {
         frame = undefined;
         const { legend, rows, warning } = highlight.get();
-        // a warning row or a band row (the pointer is on the list or the band, not on the map): every other cell dims
+        // a problem list row (the pointer is on the list, not on the map): every other cell dims
         if (warning?.cells.length) {
           highlightCells(root, stage.index, [...stage.index.keys()], [...warning.cells]);
         } else if (rows) {
@@ -532,7 +510,6 @@ function DrawioMapPanelView(props: ViewProps) {
     t instanceof Node &&
     (inPortalControl(t) ||
       !!corner.current?.contains(t) ||
-      !!bandRef.current?.contains(t) ||
       !!legendRef.current?.contains(t) ||
       !!stampRef.current?.contains(t));
   const panZoom = usePanZoom({
@@ -602,14 +579,16 @@ function DrawioMapPanelView(props: ViewProps) {
   if (!opts.diagram?.svg) {
     return (
       <div className={styles.empty} data-testid="dmap-empty">
-        No diagram. Edit the panel and open the draw.io editor or import a .drawio file.
+        {editing
+          ? 'No diagram. Edit the panel and open the draw.io editor or import a .drawio file.'
+          : 'This panel has no diagram.'}
       </div>
     );
   }
 
-  const warnings = [...stage.warnings.map((w) => panelWarning(w)), ...result.warnings];
-  const rowHeight = Math.max(cornerRowHeight(panZoom.zoomed || editing, warnings.length), cornerRow);
-  const corners = legendCorners(band.height, rowHeight, width);
+  const problems = result.problems;
+  const rowHeight = Math.max(cornerRowHeight(panZoom.zoomed || editing || canFit, problems.length), cornerRow);
+  const corners = legendCorners(rowHeight, width);
   // a saved corner that this version does not know
   const legendCorner: LegendCorner = corners[legendOptions.corner] ? legendOptions.corner : 'bottom-right';
   const legend = legendOptions.show ? (
@@ -635,7 +614,7 @@ function DrawioMapPanelView(props: ViewProps) {
       data-testid="dmap-panel"
       data-dmap-cells={stage.index.size}
       data-dmap-patched={result.patches.size}
-      data-dmap-warnings={warnings.length}
+      data-dmap-problems={problems.length}
       data-dmap-hash={opts.diagram.hash}
       data-dmap-pending={stage.pending ? 'true' : undefined}
       style={{ colorScheme: theme.isDark ? 'dark' : 'light', touchAction }}
@@ -644,15 +623,6 @@ function DrawioMapPanelView(props: ViewProps) {
       onPointerMove={input.onPointerMove}
     >
       {/* Chrome does not carry pan restrictions into a scroll container: the stage needs its own touch-action. */}
-      <StatusBand
-        ref={bandRef}
-        rowsV4={result.bandRows}
-        layout={band}
-        expanded={bandExpanded}
-        onToggle={() => setBandExpanded((v) => !v)}
-        staleColor={staleColor}
-        light={lightWarning.band}
-      />
       <div
         ref={attachStage}
         className={styles.stage}
@@ -682,12 +652,12 @@ function DrawioMapPanelView(props: ViewProps) {
       <CellFocusRing stage={stage} wrapperRef={wrapperRef} container={viewport} />
       <CornerControls
         ref={corner}
-        bandHeight={band.height}
         zoomed={panZoom.zoomed}
         editing={editing}
         width={width}
-        warnings={warnings}
-        light={lightWarning.list}
+        problems={problems}
+        staleColor={staleColor}
+        light={lightProblem}
         onReset={resetView}
         onRowHeight={setCornerRow}
         fitRows={canFit ? fitRows : 0}

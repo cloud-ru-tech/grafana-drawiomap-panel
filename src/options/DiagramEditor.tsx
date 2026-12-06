@@ -3,6 +3,7 @@ import { StandardEditorProps } from '@grafana/data';
 import { Button, Field, Stack, TextArea, useTheme2 } from '@grafana/ui';
 import { contractWarning } from '../adapter/portograph';
 import { DrawioModal } from '../editor/DrawioModal';
+import { sanitizeSvg } from '../render/sanitize';
 import { Diagram, Options } from '../types';
 import { fnv1a } from '../util/hash';
 import { importDiagram } from './importDiagram';
@@ -18,6 +19,16 @@ export function DiagramEditor({ value, onChange }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const svg = value?.svg;
   const contract = useMemo(() => (svg ? contractWarning(svg) : undefined), [svg]);
+  const htmlLabels = useMemo(() => {
+    if (!svg) {
+      return 0;
+    }
+    try {
+      return sanitizeSvg(svg).foreignObjects;
+    } catch {
+      return 0;
+    }
+  }, [svg]);
 
   const save = useCallback(
     (r: { xml: string; svg: string }) => {
@@ -68,6 +79,15 @@ export function DiagramEditor({ value, onChange }: Props) {
           data-testid="dmap-contract-warning"
         >
           {contract}
+        </div>
+      ) : null}
+      {htmlLabels > 0 ? (
+        <div
+          style={{ marginBottom: theme.spacing(1), color: theme.colors.text.secondary }}
+          data-testid="dmap-html-labels-note"
+        >
+          {htmlLabels} {htmlLabels === 1 ? 'label uses' : 'labels use'} HTML text. Labels with plain text make the
+          diagram smaller. Clear <strong>Formatted Text</strong> on the labels in draw.io.
         </div>
       ) : null}
       {/* The options pane can be 300 px wide: the buttons wrap to the next row. */}

@@ -113,6 +113,8 @@ describe('statusOfUse: worst of N', () => {
       text: '–',
       refId: 'up',
       reason: '1 of 2 series have no value',
+      statusKind: 'partial-no-value',
+      partial: { empty: 1, total: 2 },
     });
   });
   it('a worse value state wins over a series with no value', () => {
@@ -134,6 +136,7 @@ describe('statusOfUse: no data, failed and loading (3.6)', () => {
       text: '–',
       refId: 'up',
       reason: 'No data',
+      statusKind: 'no-data-nodata',
     });
   });
   it.each([
@@ -146,14 +149,15 @@ describe('statusOfUse: no data, failed and loading (3.6)', () => {
       text: '–',
       refId: 'up',
       reason: 'No data',
+      statusKind: 'no-data-down',
     });
   });
   it.each([
-    ['a failed query', { state: 'error', message: 'boom' }, 'Query failed'],
-    ['an unsupported result', { state: 'unsupported', message: 'no frames' }, 'Unsupported data'],
-    ['a first load', { state: 'loading' }, 'Loading data'],
-    ['a query that did not start', { state: 'idle' }, 'Loading data'],
-  ] as const)('%s is missing and never down', (_, snapshot, reason) => {
+    ['a failed query', { state: 'error', message: 'boom' }, 'Query failed', 'query-failed'],
+    ['an unsupported result', { state: 'unsupported', message: 'no frames' }, 'Unsupported data', 'unsupported-data'],
+    ['a first load', { state: 'loading' }, 'Loading data', 'loading'],
+    ['a query that did not start', { state: 'idle' }, 'Loading data', 'loading'],
+  ] as const)('%s is missing and never down', (_, snapshot, reason, statusKind) => {
     for (const o of [opts, down]) {
       expect(statusOfUse(snapshot as QuerySnapshot, [], o)).toEqual({
         state: 'missing',
@@ -161,6 +165,7 @@ describe('statusOfUse: no data, failed and loading (3.6)', () => {
         text: '–',
         refId: 'up',
         reason,
+        statusKind,
       });
     }
   });
@@ -184,6 +189,7 @@ describe('statusOfUse: no data, failed and loading (3.6)', () => {
         text: '–',
         refId: 'up',
         reason: 'No value',
+        statusKind: 'no-value',
       });
     }
   });

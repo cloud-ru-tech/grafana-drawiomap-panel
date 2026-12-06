@@ -80,7 +80,7 @@ describe('MatchReport in the split editor', () => {
     // per class: the cells, then the cells with 0, 1 and more series of their first use
     expect(counts(dev, 'dev, first use')).toEqual(['2', '1', '1', '0']);
     expect(counts(dev, 'status')).toEqual(['', '1', '1', '0']);
-    expect(within(dev).getByRole('button', { name: '1 cell has no series' })).toBeTruthy();
+    expect(within(dev).getByRole('button', { name: '1 cell gets no data: class "dev", status' })).toBeTruthy();
     const sw = group('Class sw');
     expect(counts(sw, 'sw, first use')).toEqual(['1', '0', '1', '0']);
     expect(within(sw).queryAllByRole('listitem')).toHaveLength(0);
@@ -92,11 +92,13 @@ describe('MatchReport in the split editor', () => {
     type(fake.text.replace('key: job', 'key: host'));
     settle();
     expect(counts(group('Class dev'), 'dev, first use')).toEqual(['2', '2', '0', '0']);
-    expect(within(group('Class dev')).getByRole('button', { name: '2 cells have no series' }));
+    expect(within(group('Class dev')).getByRole('button', { name: '2 cells get no data: class "dev", status' }));
     // a YAML error is an entry of its own, and the counts stay at the last valid draft
     type('version: 4\nclasses: [\n');
     settle();
-    expect(within(group('Not in a class')).getByRole('button', { name: /^line \d+: / })).toBeTruthy();
+    expect(
+      within(group('Not in a class')).getByRole('button', { name: /^The YAML is not valid \(line \d+\)/ })
+    ).toBeTruthy();
     expect(counts(group('Class dev'), 'dev, first use')).toEqual(['2', '2', '0', '0']);
   });
 
@@ -112,7 +114,7 @@ describe('MatchReport in the split editor', () => {
       />
     );
     const entry = within(group('Class dev')).getByRole('button', {
-      name: 'Not used on 2 cells that are not edges',
+      name: 'Link setting "arrow" has no effect on 2 cells',
     });
     fireEvent.click(entry);
     expect(fake.editor.setPosition).toHaveBeenLastCalledWith(positionOf('arrow: none'));
@@ -121,7 +123,7 @@ describe('MatchReport in the split editor', () => {
 
   it('a click on an entry highlights its cells and moves the cursor to its path', () => {
     render(<SplitEditor {...editorProps()} />);
-    fireEvent.click(within(group('Class dev')).getByRole('button', { name: /cell has no series/ }));
+    fireEvent.click(within(group('Class dev')).getByRole('button', { name: /cell gets no data/ }));
     expect(lit()).toEqual(['b']);
     expect(zoom.fitCells).toHaveBeenCalledTimes(1);
     expect(zoom.fitCells.mock.calls[0][1]).toEqual(['b']);
@@ -152,7 +154,7 @@ describe('MatchReport in the split editor', () => {
     render(<SplitEditor {...editorProps()} />);
     act(() => fake.moveTo(fake.text.indexOf('sw:')));
     act(() => vi.advanceTimersByTime(100));
-    fireEvent.click(within(group('Class dev')).getByRole('button', { name: /cell has no series/ }));
+    fireEvent.click(within(group('Class dev')).getByRole('button', { name: /cell gets no data/ }));
     expect(lit()).toEqual(['b']);
     act(() => vi.advanceTimersByTime(150));
     expect(lit()).toEqual(['b']);
@@ -167,7 +169,7 @@ describe('MatchReport in the split editor', () => {
     render(<SplitEditor {...props} options={{ ...props.options, diagram: { ...props.options.diagram!, svg } }} />);
     act(() => fake.moveTo(fake.text.indexOf('sw:')));
     act(() => vi.advanceTimersByTime(100));
-    fireEvent.click(within(group('Not in a class')).getByRole('button', { name: /unknown class unknown/ }));
+    fireEvent.click(within(group('Not in a class')).getByRole('button', { name: /unknown class "unknown"/ }));
     expect(lit()).toEqual(['a']);
     act(() => vi.advanceTimersByTime(150));
     expect(lit()).toEqual(['a']);
@@ -206,7 +208,7 @@ describe('MatchReport in the split editor', () => {
     act(() => vi.advanceTimersByTime(150));
     expect(lit()).toEqual(['a', 'b']);
     expect(zoom.fitCells).toHaveBeenCalledTimes(1);
-    fireEvent.click(within(group('Class spare')).getByRole('button', { name: /No cell binds this class/ }));
+    fireEvent.click(within(group('Class spare')).getByRole('button', { name: /No cell uses class "spare"/ }));
     expect(fake.editor.setPosition).toHaveBeenCalledWith(positionOf('spare:'));
     expect(lit()).toEqual([]);
     expect(zoom.fitCells).toHaveBeenCalledTimes(1);
@@ -234,7 +236,7 @@ describe('MatchReport', () => {
     render(<MatchReport entries={entries} counts={empty} config={config} onPick={onPick} />);
     expect(tabOf('dev').textContent).toBe('dev1');
     const row = within(report()).getByRole('listitem');
-    fireEvent.click(within(row).getByRole('button', { name: '2 cells have no attribute `key`' }));
+    fireEvent.click(within(row).getByRole('button', { name: '2 cells have no attribute "key"' }));
     expect(onPick).toHaveBeenLastCalledWith({ kind: 'entry', path: 'classes.dev.status', cells: ['a', 'b'] });
     expect(within(row).getByText(/Used by/)).toBeTruthy();
     for (const [label, path] of [
@@ -347,6 +349,45 @@ describe('MatchReport', () => {
     expect(within(report()).getByText('b: 20 series')).toBeTruthy();
   });
 
+  it('shows cause details for matcher, series, unit, capacity, end, and config entries', () => {
+    const classEntries: ReportEntry[] = [
+      {
+        kind: 'matcher-error',
+        cls: 'router',
+        path: 'classes.router.match',
+        text: '/(?=/',
+        message: 'not in the PromQL regex dialect: (?=',
+        cellIds: ['a', 'b'],
+      },
+      { kind: 'unit-mismatch', cls: 'router', use: 'classes.router.rows[0]', units: ['bps', 's'], cellIds: ['a'] },
+      { kind: 'capacity-fallback', cls: 'router', reason: 'not a rate', refId: 'S', cellIds: ['l1'] },
+      { kind: 'end-ambiguous', cls: 'router', cellIds: ['l2'] },
+    ];
+    const panelEntries: ReportEntry[] = [
+      { kind: 'invalid-series', refId: 'A', message: 'No time field' },
+      { kind: 'many-fields', refId: 'B', message: 'Two value fields' },
+      { kind: 'duplicate-series', refId: 'C', labels: { job: 'node-1', if: 'eth0' } },
+      { kind: 'no-edge-ends', reason: 'compressed page', cellIds: ['l1'] },
+      { kind: 'cap-conflict', cap: '1G', capacity: '10G', cellIds: ['l1'] },
+      { kind: 'outdated-config', version: 3 },
+    ];
+    render(<MatchReport entries={[...classEntries, ...panelEntries]} counts={empty} onPick={() => {}} />);
+
+    const router = group('Class router');
+    expect(within(router).getByText('/(?=/: not in the PromQL regex dialect: (?=')).toBeTruthy();
+    expect(within(router).getByText('Units: bps, s')).toBeTruthy();
+    expect(within(router).getByText('not a rate')).toBeTruthy();
+    expect(within(router).getByText('Set at=target if the target end has the counters.')).toBeTruthy();
+
+    const other = group('Not in a class');
+    expect(within(other).getByText('No time field')).toBeTruthy();
+    expect(within(other).getByText('Two value fields')).toBeTruthy();
+    expect(within(other).getByText('{job="node-1", if="eth0"}')).toBeTruthy();
+    expect(within(other).getByText('compressed page')).toBeTruthy();
+    expect(within(other).getByText('cap="1G" and capacity="10G" (cap wins)')).toBeTruthy();
+    expect(within(other).getByText('Version 3 (the panel reads version 4 only)')).toBeTruthy();
+  });
+
   it('puts the entries without a class in a group of their own', () => {
     const entries: ReportEntry[] = [
       { kind: 'yaml', line: 3, message: 'Map keys must be unique' },
@@ -388,7 +429,7 @@ describe('MatchReport', () => {
     const perClass = new Map([['dev', { cells: 2, zero: 1, one: 1, many: 0 }]]);
     const perUse = new Map([['classes.dev.status', { zero: 1, one: 1, many: 0 }]]);
     render(<MatchReport entries={entries} counts={{ perClass, perUse }} onPick={onPick} />);
-    fireEvent.click(screen.getByRole('button', { name: '1 cell has no series' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 cell gets no data: class "dev", status' }));
     expect(onPick).toHaveBeenLastCalledWith({ kind: 'entry', path: 'classes.dev.status', cells: ['b'] });
     fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'status' }));
     expect(onPick).toHaveBeenLastCalledWith({ kind: 'path', path: 'classes.dev.status' });
@@ -518,7 +559,7 @@ it('keeps unmeasured information after warnings, out of the tab count, and selec
   );
   expect(screen.getByRole('tab').textContent).toBe('lan1');
   const items = screen.getAllByRole('listitem');
-  expect(items[0].textContent).toContain('both ends');
+  expect(items[0].textContent).toContain('1 link gets no data from its source end');
   fireEvent.click(within(items[1]).getAllByRole('button')[0]);
   expect(onPick).toHaveBeenCalledWith({ kind: 'entry', path: 'classes.lan', cells: ['l'] });
 });

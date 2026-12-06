@@ -103,10 +103,12 @@ export function reportUse(path: string, displayedClass: string | undefined, conf
  * | missing-attr | attribute |
  * | unknown-ref | refId |
  * | matcher-error | matcher text and error message |
- * | no-series, template-unresolved, unused-field, class-no-match, class-no-cells | none |
- * | many-series | unordered cell id/count pairs |
+ * | no-series | refId |
+ * | template-unresolved, unused-field, class-no-match, class-no-cells | none |
+ * | many-series | refId and unordered cell id/count pairs |
  * | unit-mismatch | unordered unit set |
- * | capacity-fallback, no-edge-ends | reason |
+ * | capacity-fallback | reason and refId |
+ * | no-edge-ends | reason |
  * | bad-cap | attribute name and value |
  * | cap-conflict | cap and capacity attribute values |
  * | class-cycle, class-unknown-parent, class-invalid-parent | none |
@@ -188,6 +190,7 @@ function causeOf(entry: ReportEntry): unknown {
     case 'matcher-error':
       return [entry.text, entry.message];
     case 'no-series':
+      return entry.refId ?? null;
     case 'template-unresolved':
     case 'unused-field':
     case 'class-no-match':
@@ -197,10 +200,14 @@ function causeOf(entry: ReportEntry): unknown {
     case 'class-invalid-parent':
       return null;
     case 'many-series':
-      return entry.cells.map(({ id, count }) => [id, count] as const).sort(([a], [b]) => a.localeCompare(b));
+      return [
+        entry.refId ?? null,
+        entry.cells.map(({ id, count }) => [id, count] as const).sort(([a], [b]) => a.localeCompare(b)),
+      ];
     case 'unit-mismatch':
       return [...new Set(entry.units)].sort();
     case 'capacity-fallback':
+      return [entry.reason, entry.refId ?? null];
     case 'no-edge-ends':
       return entry.reason;
     case 'bad-cap':
@@ -229,75 +236,128 @@ function causeOf(entry: ReportEntry): unknown {
   }
 }
 
-/** The same short cause text serves the editor row and the view-mode tooltip. */
-export function reportGroupLine(group: ReportGroup, tooltip = false): string {
-  const entry = group.entries[0];
-  const line = entry.kind === 'schema' ? `${group.uses[0]?.label ?? entry.path}: ${entry.message}` : reportLine(entry);
-  return tooltip
-    ? `${group.cls ? `${group.cls}: ` : ''}${line}${group.uses.length ? ` (used by ${group.uses.map((use) => use.label).join(', ')})` : ''}`
-    : line;
+export const counted = (n: number, singular: string, plural = `${singular}s`) => `${n} ${n === 1 ? singular : plural}`;
+export const have = (n: number) => (n === 1 ? 'has' : 'have');
+export const isAre = (n: number) => (n === 1 ? 'is' : 'are');
+
+export interface ReportSummaryOptions {
+  cls?: string;
+  shortPath?: string;
+  useLabel?: string;
+  /** Formats a query ref in lower case (`query A` or `query A (VictoriaMetrics)`). */
+  queryLabel?: (refId: string) => string;
+  /** Formats a query ref in title case (`Query A` or `Query A (VictoriaMetrics)`). */
+  queryTitle?: (refId: string) => string;
 }
 
-const counted = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const have = (n: number) => (n === 1 ? 'has' : 'have');
-
-/** The line of a report entry in the warning list of the panel (spec 4: view mode shows the count). */
-export function reportLine(entry: ReportEntry): string {
+/**
+ * The shared short line of a report entry for both the problem list and the Match report, aligned with `messages.md`.
+ * Without datasource metadata (Match report), `{q}` falls back to `query {refId}`.
+ */
+export function reportEntrySummary(entry: ReportEntry, opts: ReportSummaryOptions = {}): string {
+  const q = opts.queryLabel ?? ((refId: string) => `query ${refId}`);
+  const Q = opts.queryTitle ?? ((refId: string) => `Query ${refId}`);
+  const cls = opts.cls ?? ('cls' in entry ? entry.cls : undefined);
   switch (entry.kind) {
-    case 'unmeasured-link':
-      return `${counted(entry.cellIds.length, 'link')} ${have(entry.cellIds.length)} no measured end (no end gives ${entry.attrs.join(', ')})`;
-    case 'end-ambiguous':
-      return `${counted(entry.cellIds.length, 'link')}: both ends give the identity, the source end has no series. Set at=target if the target end has the counters.`;
-    case 'schema':
-      return `${entry.path}: ${entry.message}`;
+    case 'unmeasured-link': {
+      const n = entry.cellIds.length;
+      return `${counted(n, 'link')} ${have(n)} no measured end`;
+    }
+    case 'end-ambiguous': {
+      const n = entry.cellIds.length;
+      return `${counted(n, 'link')} ${n === 1 ? 'gets' : 'get'} no data from ${n === 1 ? 'its' : 'their'} source end`;
+    }
+    case 'schema': {
+      const shortPath = opts.shortPath ?? reportUse(entry.path, cls);
+      return cls ? `Class "${cls}": ${shortPath} is not valid` : `Config setting ${entry.path} is not valid`;
+    }
     case 'yaml':
-      return `line ${entry.line}: ${entry.message}`;
+      return `The YAML is not valid (line ${entry.line})`;
     case 'outdated-config':
-      return `This configuration has version ${String(entry.version)}. The panel reads version 4 only: write the config again as version 4.`;
+      return 'Old config version: the panel binds nothing';
     case 'query-unavailable':
       return `${entry.refId}: ${entry.message}`;
-    case 'orphan-series':
-      return `${entry.refId}: ${entry.labels.length + entry.more} series ${entry.labels.length + entry.more === 1 ? 'selects' : 'select'} no cell`;
+    case 'orphan-series': {
+      const total = entry.labels.length + entry.more;
+      return `${counted(total, 'series', 'series')} of ${q(entry.refId)} ${total === 1 ? 'belongs' : 'belong'} to no cell`;
+    }
     case 'many-fields':
+      return `${Q(entry.refId)} has extra number columns`;
     case 'invalid-series':
-      return `${entry.refId}: ${entry.message}`;
+      return `Cannot read the data of ${q(entry.refId)}`;
     case 'duplicate-series':
-      return `${entry.refId}: duplicate series ${JSON.stringify(entry.labels)}`;
+      return `${Q(entry.refId)} returns the same series two times`;
     case 'unknown-ref':
-      return `No panel query has refId ${entry.refId}`;
-    case 'unknown-class':
-      return `${counted(entry.cellIds.length, 'cell')} ${entry.cellIds.length === 1 ? 'binds' : 'bind'} unknown class ${entry.bind}`;
+      return `Class "${entry.cls}" uses unknown query ${entry.refId}`;
+    case 'unknown-class': {
+      const n = entry.cellIds.length;
+      return `${counted(n, 'cell')} ${n === 1 ? 'uses' : 'use'} the unknown class "${entry.bind}"`;
+    }
     case 'unknown-override':
-      return `${yamlPath(['overrides', entry.cellId])}: the diagram has no such cell`;
+      return `Override "${entry.cellId}": the diagram has no such cell`;
     case 'class-no-cells':
-      return `No cell binds this class`;
+      return `No cell uses class "${entry.cls}"`;
     case 'class-no-match':
-      return `The class has no match`;
+      return `Class "${entry.cls}" has no match rule (${counted(entry.cellIds.length, 'cell')})`;
     case 'class-cycle':
+      return `Class "${entry.cls}" extends itself in a loop`;
     case 'class-unknown-parent':
+      return `Class "${entry.cls}" extends an unknown class`;
     case 'class-invalid-parent':
-      return entry.kind;
-    case 'missing-attr':
-      return `${counted(entry.cellIds.length, 'cell')} ${have(entry.cellIds.length)} no attribute \`${entry.attr}\``;
+      return `Class "${entry.cls}" extends a class that is not valid`;
+    case 'missing-attr': {
+      const n = entry.cellIds.length;
+      return `${counted(n, 'cell')} ${have(n)} no attribute "${entry.attr}"`;
+    }
     case 'matcher-error':
-      return entry.message;
+      return `Class "${entry.cls}": a regex is not valid (${counted(entry.cellIds.length, 'cell')})`;
     case 'template-unresolved':
-      return `The template does not resolve for ${counted(entry.cellIds.length, 'cell')}`;
-    case 'no-series':
-      return `${counted(entry.cellIds.length, 'cell')} ${have(entry.cellIds.length)} no series`;
-    case 'many-series':
-      return `${counted(entry.cells.length, 'cell')} ${have(entry.cells.length)} more than one series`;
-    case 'unit-mismatch':
-      return `The units ${entry.units.join(', ')} do not convert`;
-    case 'capacity-fallback':
-      return `Capacity: ${entry.reason}`;
+      return `${counted(entry.cellIds.length, 'cell')}: a link or a text has no value to show`;
+    case 'no-series': {
+      const n = entry.cellIds.length;
+      const label = opts.useLabel || reportUse(entry.use, entry.cls);
+      return `${counted(n, 'cell')} ${n === 1 ? 'gets' : 'get'} no data: class "${entry.cls}", ${label}`;
+    }
+    case 'many-series': {
+      const n = entry.cells.length;
+      const label = opts.useLabel || reportUse(entry.use, entry.cls);
+      return `${counted(n, 'cell')} ${n === 1 ? 'gets' : 'get'} several series: class "${entry.cls}", ${label}`;
+    }
+    case 'unit-mismatch': {
+      const n = entry.cellIds.length;
+      const label = opts.useLabel || reportUse(entry.use, entry.cls);
+      return `${counted(n, 'cell')} ${n === 1 ? 'shows' : 'show'} "Mixed units": class "${entry.cls}", ${label}`;
+    }
+    case 'capacity-fallback': {
+      const n = entry.cellIds.length;
+      return `${counted(n, 'link')} ${have(n)} no speed from the query: class "${entry.cls}"`;
+    }
     case 'bad-cap':
-      return `${entry.attr} "${entry.value}" is not a capacity (${counted(entry.cellIds.length, 'cell')})`;
-    case 'cap-conflict':
-      return `cap "${entry.cap}" and capacity "${entry.capacity}" differ, cap wins over the attribute capacity (${counted(entry.cellIds.length, 'cell')})`;
-    case 'no-edge-ends':
-      return `${counted(entry.cellIds.length, 'edge')} ${have(entry.cellIds.length)} no ends: ${entry.reason}`;
+      return `Link speed ${entry.attr}="${entry.value}" is not valid (${counted(entry.cellIds.length, 'cell')})`;
+    case 'cap-conflict': {
+      const n = entry.cellIds.length;
+      return `${counted(n, 'cell')} ${have(n)} two different link speeds`;
+    }
+    case 'no-edge-ends': {
+      const n = entry.cellIds.length;
+      return `${counted(n, 'link')} cannot read ${n === 1 ? 'its' : 'their'} end devices`;
+    }
     case 'unused-field':
-      return `Not used on ${counted(entry.cellIds.length, 'cell')} that ${entry.cellIds.length === 1 ? 'is not an edge' : 'are not edges'}`;
+      return `Link setting "${entry.field}" has no effect on ${counted(entry.cellIds.length, 'cell')}`;
   }
+}
+
+/** The short cause text of a grouped Match report row. */
+export function reportGroupLine(group: ReportGroup): string {
+  const entry = group.entries[0];
+  return reportEntrySummary(entry, {
+    cls: group.cls,
+    shortPath: group.uses[0]?.label,
+    useLabel: group.uses.map((use) => use.label).join(', '),
+  });
+}
+
+/** The short line of a single report entry. */
+export function reportLine(entry: ReportEntry): string {
+  return reportEntrySummary(entry);
 }

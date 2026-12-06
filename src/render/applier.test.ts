@@ -129,6 +129,10 @@ describe('applyPatches', () => {
     let prev = applyPatches(index, patches);
     expect((n1.shape as SVGElement).style.fill).toMatch(GREY);
     expect(n1.group.getAttribute('data-dmap-status')).toBe('unavailable');
+    expect(n1.group.getAttribute('data-dmap-reason')).toBe('No data');
+    expect(n1.group.getAttribute('aria-label')).toBe('rtr-a: unavailable. No data');
+    // In panel edit the unavailable reason is shown.
+    prev = applyPatches(index, patches, prev, undefined, { theme: createTheme(), osDark: false, editing: true });
     expect(n1.group.getAttribute('data-dmap-reason')).toBe('Pattern X is not applied');
     expect(n1.group.getAttribute('aria-label')).toBe('rtr-a: unavailable. Pattern X is not applied');
     expect(e1.line!.style.stroke).toMatch(GREY);
@@ -1075,6 +1079,44 @@ describe('applyKey and the v4 status (Astra R1)', () => {
     const p: CellPatch = { ...patch('n3', {}), statusView: view };
     expect(applyKey(p, true)).toBe(applyKey({ ...p, statusView: { ...view, conditionKey: 'other' } }, true));
     expect(applyKey(p, true)).not.toBe(applyKey({ ...p, statusView: { ...view, reason: 'Other' } }, true));
+    expect(applyKey(p, true, 'n3', false)).not.toBe(applyKey(p, true, 'n3', true));
+  });
+  it('hides setup reasons in aria-label and data-dmap-reason in view mode and uses the new status texts', () => {
+    const index = build();
+    const setupPatch = v4({
+      state: 'missing',
+      severity: 'missing',
+      text: '–',
+      reason: 'Missing attribute host',
+      statusKind: 'missing-attr',
+      missingAttr: 'host',
+    });
+    const stalePatch = v4({
+      state: 'stale',
+      severity: 'stale',
+      text: '–',
+      reason: 'Sample is stale',
+      statusKind: 'stale',
+    });
+    const prev = applyPatches(
+      index,
+      new Map([
+        ['n3', setupPatch],
+        ['n4', stalePatch],
+      ]),
+      undefined,
+      undefined,
+      { ...ctx, editing: false }
+    );
+    expect(index.get('n3')!.group.getAttribute('aria-label')).toContain('missing. No data');
+    expect(index.get('n3')!.group.getAttribute('data-dmap-reason')).toBe('No data');
+    expect(index.get('n4')!.group.getAttribute('aria-label')).toContain('stale. Old data');
+    expect(index.get('n4')!.group.getAttribute('data-dmap-reason')).toBe('Old data');
+
+    // Switching to panel edit repaints and reveals the setup detail.
+    applyPatches(index, new Map([['n3', setupPatch]]), prev, undefined, { ...ctx, editing: true });
+    expect(index.get('n3')!.group.getAttribute('aria-label')).toContain('missing. No attribute "host"');
+    expect(index.get('n3')!.group.getAttribute('data-dmap-reason')).toBe('No attribute "host"');
   });
   it('repaints green → blue with the same state and text; blue → transparent removes the paint', () => {
     const index = build();

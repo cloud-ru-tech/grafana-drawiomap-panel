@@ -91,25 +91,26 @@ The link already has colours. With `cap`, the thresholds of the panel read the l
 
 1. At the end of the options, select **Add field override** and **Fields returned by query**. Select the query `up`.
 2. Select **Add override property** and **Thresholds**. Delete the step 60. Change the step 85 to `1` and set its colour to green. Set the colour of **Base** to red.
-3. Select **Add override property** and **Standard options > Unit**. Select **Misc** > **Number**. Without this, the status band shows `0 b/s`.
+3. Select **Add override property** and **Standard options > Unit**. Select **Misc** > **Number**. Without this, the hover card and problem list show `0 b/s`.
 
 See [How colours and thresholds work](colours.md#how-colours-and-thresholds-work).
 
 ## 6. Check and save
 
-1. In the refresh picker, select `10s`. A cell turns stale when its data is older than three query intervals. The card then says "Sample is stale".
-2. Look at the panel. The node `rtr-a` is green. The node `lte` is red. The status band says `0 · up: 1 cell`. The link is green. The half from `rtr-a` is thicker, because it carries more load.
+1. In the refresh picker, select `10s`. A cell turns stale when its data is older than three query intervals. The card then says "Old data".
+2. Look at the panel. The node `rtr-a` is green. The node `lte` is red. The problem icon shows 1 problem (`1 cell is critical: query up (<datasource name>)`). The link is green. The half from `rtr-a` is thicker, because it carries more load.
 3. Move the pointer over the link. The card shows the label `isp-a`, the row **Traffic** and the two loads as a percent of 100 Mb/s.
 
    ![The hover card of the link](images/first-diagram-card.png)
 
-4. The badge **1 warning** says that a label is HTML text. You can ignore it. To remove it, clear **Formatted Text** on the labels in draw.io.
+4. If the **Diagram** options note that labels use HTML text, you can ignore it, or clear **Formatted Text** on the labels in draw.io for smaller native text.
 5. Select **Save**. Enter a title. Select **Update default refresh value** and save.
 
 ## Next steps
 
 - [Bindings](bindings.md): match, templates, rows, the match report.
-- [Colours, status and legend](colours.md): colour schemes, status band, legend.
+- [Colours, status and legend](colours.md): colour schemes, status paint, legend.
+- [Problems](problems.md): the problem icon, data and setup problems.
 - [Links](links.md): capacity from a series, arrow styles, value labels.
 - [Hover card](hover-card.md): which cells open a card.
 - `handDrawnConfigV4` in `src/fixtures/demo-config.ts`: the config of the demo panel.

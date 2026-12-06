@@ -59,7 +59,7 @@ const matcher = union<string | string[]>(matcherText, array(matcherText, true));
 const match: Check<MatchV4> = refine(
   record(ident, matcher),
   (m) => Object.keys(m).length > 0,
-  'match must not be empty'
+  'Add at least one label rule to match.'
 );
 
 const show = {

@@ -167,7 +167,7 @@ export const Legend = React.forwardRef<HTMLElement, Props>(function Legend(
   }
   // The place after a move, in px from the top-left of the parent; null: the corner.
   const [pos, setPos] = useState<Point | null>(null);
-  // The most height of the legend at its corner, so that the corner offset (the reset button, the status band) never
+  // The most height of the legend at its corner, so that the corner offset (the reset button and problem icon) never
   // pushes it out of a small panel; it scrolls inside. Null when the place is set by a move.
   const [cornerFit, setCornerFit] = useState<{ maxHeight: number; top: number | null } | null>(null);
   const [wasCorner, setWasCorner] = useState(corner);
@@ -216,7 +216,7 @@ export const Legend = React.forwardRef<HTMLElement, Props>(function Legend(
         0,
         Math.min(m.area.height - 8, Math.max(24, Math.min(m.area.height / 2, m.area.height - (top ?? 4) - 4)))
       );
-      // the top offset (the reset button, the status band) never pushes the legend out of a short panel
+      // the top offset (the reset button and problem icon) never pushes the legend out of a short panel
       const height = Math.min(Math.max(m.box.height, rootRef.current?.scrollHeight ?? 0), maxHeight);
       const fitTop = top === null ? null : Math.max(0, Math.min(top, m.area.height - height));
       setCornerFit((c) => (c?.maxHeight === maxHeight && c.top === fitTop ? c : { maxHeight, top: fitTop }));

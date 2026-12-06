@@ -29,14 +29,12 @@ type Rule<T> = (value: T) => string | undefined;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The type name of a value in a message, as zod names it. */
-const received = (data: unknown): string =>
-  data === null ? 'null' : Array.isArray(data) ? 'array' : Number.isNaN(data) ? 'nan' : typeof data;
-
+/** The message for a missing value or a value of the wrong type. */
 const wrongType = (ctx: Ctx, path: PathPart[], expected: string, data: unknown): typeof INVALID => {
+  const article = /^[aeiou]/i.test(expected) ? 'an' : 'a';
   ctx.issues.push({
     path,
-    message: data === undefined ? 'Required' : `Expected ${expected}, received ${received(data)}`,
+    message: data === undefined ? 'This setting is necessary: add it.' : `Use ${article} ${expected} value here.`,
   });
   return INVALID;
 };
@@ -70,8 +68,7 @@ export const regex =
   (re: RegExp, message: string): Rule<string> =>
   (value) =>
     re.test(value) ? undefined : message;
-export const notEmpty: Rule<string> = (value) =>
-  value.length > 0 ? undefined : 'String must contain at least 1 character(s)';
+export const notEmpty: Rule<string> = (value) => (value.length > 0 ? undefined : 'Write at least one character.');
 export const finite: Rule<number> = (value) => (Number.isFinite(value) ? undefined : 'Number must be finite');
 export const int: Rule<number> = (value) => (Number.isInteger(value) ? undefined : 'Expected integer, received float');
 export const min =
@@ -93,16 +90,17 @@ export const literal =
     return INVALID;
   };
 
-const quoted = (values: readonly string[]) => values.map((value) => `'${value}'`).join(' | ');
+const allowed = (values: readonly string[]) => values.join(', ');
 
 export const oneOf =
   <const T extends string>(values: readonly T[]): Check<T> =>
   (data, path, ctx) => {
-    if (typeof data !== 'string') {
-      return wrongType(ctx, path, quoted(values), data);
+    if (data === undefined) {
+      ctx.issues.push({ path, message: 'This setting is necessary: add it.' });
+      return INVALID;
     }
-    if (!values.includes(data as T)) {
-      ctx.issues.push({ path, message: `Invalid enum value. Expected ${quoted(values)}, received '${data}'` });
+    if (typeof data !== 'string' || !values.includes(data as T)) {
+      ctx.issues.push({ path, message: `Use one of: ${allowed(values)}.` });
       return INVALID;
     }
     return data as T;
@@ -131,7 +129,7 @@ export const array =
       return wrongType(ctx, path, 'array', data);
     }
     if (atLeastOne && data.length === 0) {
-      ctx.issues.push({ path, message: 'Array must contain at least 1 element(s)' });
+      ctx.issues.push({ path, message: 'Add at least one item to this list.' });
     }
     const out: T[] = [];
     let invalid = false;
@@ -166,7 +164,7 @@ export const union =
       ctx.issues.push(...kept.issues);
       return kept.value;
     }
-    ctx.issues.push({ path, message: 'Invalid input' });
+    ctx.issues.push({ path, message: 'This value does not match an allowed form.' });
     return INVALID;
   };
 
@@ -235,7 +233,7 @@ export const object = <S extends Shape>(shape: S): Check<Infer<S>> => {
     }
     for (const key of Object.keys(data)) {
       if (!keys.includes(key)) {
-        ctx.issues.push({ path: [...path, key], message: `Unknown key "${key}".` });
+        ctx.issues.push({ path: [...path, key], message: `The panel does not know the key "${key}": remove it.` });
       }
     }
     return invalid ? INVALID : (out as Infer<S>);
@@ -253,7 +251,7 @@ export const discriminated =
     if (typeof kind !== 'string' || !Object.hasOwn(options, kind)) {
       ctx.issues.push({
         path: [...path, 'kind'],
-        message: `Invalid discriminator value. Expected ${quoted(Object.keys(options))}`,
+        message: `Use one of: ${allowed(Object.keys(options))}.`,
       });
       return INVALID;
     }

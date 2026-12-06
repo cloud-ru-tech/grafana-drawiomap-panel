@@ -3,7 +3,7 @@ import type { ConfigV4 } from '../src/model/v4';
 import { expect, test } from './authoring-fixtures';
 
 /**
- * The legend, the last data timestamp and the warning badge stay in the part of the panel that the page shows. The
+ * The legend, the last data timestamp and the problem icon stay in the part of the panel that the page shows. The
  * scroll container and the bars over it differ between Grafana versions (an inner scroll element below sticky
  * controls in 13, the page below a fixed header in 12), so this spec runs in the matrix: @matrix.
  */
@@ -36,11 +36,12 @@ test('@matrix the legend and the timestamp stay in view when the bottom of the p
   await shown(panel.getByTestId('dmap-last-data'));
 });
 
-/** A copy of the demo dashboard with one tall map panel that has a warning (an override of a cell the diagram lacks). */
-async function tallWarningDashboard(request: APIRequestContext, uid: string) {
+/** A copy of the demo dashboard with one tall map panel that has a data problem (two nodes with no data). */
+async function tallProblemDashboard(request: APIRequestContext, uid: string) {
   const demo = await (await request.get('/api/dashboards/uid/drawiomap-demo')).json();
   const panel = demo.dashboard.panels.find((p: { id: number }) => p.id === 1);
   const config: ConfigV4 = panel.options.config;
+  const noData = { match: { key: 'job="${key}-no-data"' } };
   const dashboard = {
     ...demo.dashboard,
     id: null,
@@ -52,7 +53,10 @@ async function tallWarningDashboard(request: APIRequestContext, uid: string) {
         ...panel,
         title: 'tall',
         gridPos: { x: 0, y: 0, w: 24, h: 26 },
-        options: { ...panel.options, config: { ...config, overrides: { ...config.overrides, 'pg-node~gone': {} } } },
+        options: {
+          ...panel.options,
+          config: { ...config, overrides: { ...config.overrides, 'pg-node~net-a': noData } },
+        },
       },
     ],
   };
@@ -60,25 +64,25 @@ async function tallWarningDashboard(request: APIRequestContext, uid: string) {
   expect(response.ok(), await response.text()).toBe(true);
 }
 
-test('@matrix the warning badge stays in view when the top of the panel is scrolled out of view', async ({
+test('@matrix the problem icon stays in view when the top of the panel is scrolled out of view', async ({
   gotoDashboardPage,
   page,
   request,
 }, testInfo) => {
   const uid = `follow-${testInfo.workerIndex}-${Date.now()}`;
-  await tallWarningDashboard(request, uid);
+  await tallProblemDashboard(request, uid);
   try {
     await gotoDashboardPage({ uid });
     const wrapper = page.getByTestId('dmap-panel');
-    const badge = wrapper.getByTestId('dmap-warning-badge');
-    await expect(badge).toBeVisible();
+    const icon = wrapper.getByTestId('dmap-problem-icon');
+    await expect(icon).toBeVisible();
     const top = () => wrapper.evaluate((el) => el.getBoundingClientRect().top);
     const start = await top();
     await page.mouse.move(640, 400);
     await page.mouse.wheel(0, 300);
-    // the top of the panel and its badge place are now above the visible area (below the Grafana bars)
+    // the top of the panel and its problem icon place are now above the visible area (below the Grafana bars)
     await expect.poll(top).toBeLessThan(start - 250);
-    await shown(badge);
+    await shown(icon);
   } finally {
     await request.delete(`/api/dashboards/uid/${uid}`);
   }

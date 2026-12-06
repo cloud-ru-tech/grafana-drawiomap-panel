@@ -134,7 +134,13 @@ export function DiagramStage({
   }, []);
 
   // The draft patches, the overlay and the value labels: the preview shows the label mode while the user edits it.
-  useStagePaint(stage, patches, { theme, linkWidth: linkWidth ?? DEFAULT_OPTIONS.linkWidth, xml, staleColor });
+  useStagePaint(stage, patches, {
+    theme,
+    linkWidth: linkWidth ?? DEFAULT_OPTIONS.linkWidth,
+    xml,
+    staleColor,
+    editing: true,
+  });
 
   // Fit the diagram into the pane. A pane with no size yet keeps the layout.
   useStageLayout(stage, FIT, size.width && size.height ? size : undefined, view, stageRef);

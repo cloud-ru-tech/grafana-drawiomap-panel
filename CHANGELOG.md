@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Replaced the status band above the diagram and the "N warnings" text badge with one floating **problem icon** (warning triangle with count) in the top-left corner. The icon floats over the panel so the diagram never moves when data or problems change, and it stays above a dragged legend. Its colour follows the worst severity in the list (theme error red, theme warning orange, or the panel **Stale colour** for stale only). Hover or focus shows the short lines; click, tap, or Enter pins the **problem list** with a cause-and-fix disclosure on each item and cell highlighting on hover or focus. See [Problems](docs/guide/problems.md).
+- Split problems into **data problems** (shown to every viewer) and **setup problems** (shown only in panel edit). Setup-blocked cells no longer expose setup internals on hover cards in view mode. Rewrote problem and hover card texts into plain sentences with consistent wording (`Old data`, `Incomplete data`, live stale sample age at render time, merged query-failure rows with cell counts, grouped cell problems with up to 3 examples). Moved the HTML labels note (`foreignObject`) to the **Diagram** options editor.
+- Changed the empty panel state in view mode to `This panel has no diagram.` while panel edit keeps the author instruction.
+- Replaced the **Status summary rows** (`summary.maxRows`) option with **Show problems** (`problems.show`, View group, default on). Off hides data problems while panel edit still shows setup problems. Saved panels with `summary.maxRows: 0` read as off; any other saved value reads as on.
+
 ## 1.9.0
 
 - Added the option **Draw before data** (View group, on by default). Grafana keeps the panel body empty until the first query result arrives. With the option on, the panel draws the diagram while the first query runs: bound cells show in the grey loading state, hover cards show **Loading data**, and a status binding with `missing: down` stays grey, not red, until a real result arrives. Then the cells take their data colours. Turn it off for a panel in the **View** group, or with `"drawBeforeData": false`. See [Draw before data](docs/guide/zoom.md#draw-before-data).

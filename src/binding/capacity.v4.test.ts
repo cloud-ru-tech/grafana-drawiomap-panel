@@ -31,7 +31,13 @@ const chain = (i: CapacityV4Input) => {
   const r = capacityV4(i);
   return { a2b: r.a2b.amount, b2a: r.b2a.amount, report: r.report };
 };
-const fallback = (reason: string) => ({ kind: 'capacity-fallback', cls: 'uplink', reason, cellIds: ['e1'] });
+const fallback = (reason: string, refId = 'S') => ({
+  kind: 'capacity-fallback',
+  cls: 'uplink',
+  reason,
+  refId,
+  cellIds: ['e1'],
+});
 
 describe('capacityV4: the chain of spec 3.8.4', () => {
   it('gives the source of each direction: series, then attr, then none (M1)', () => {
@@ -91,7 +97,7 @@ describe('capacityV4: the chain of spec 3.8.4', () => {
         series: queries({ A: ready(speed([1e9])) }),
       })
     );
-    expect(r).toEqual({ a2b: 1e9, b2a: 10e6, report: [fallback('no series')] });
+    expect(r).toEqual({ a2b: 1e9, b2a: 10e6, report: [fallback('no series', 'B')] });
   });
 });
 

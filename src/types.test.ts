@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIONS, migrateOptions, withDefaults, type Options } from './types';
 
 describe('withDefaults', () => {
-  it('loads old saved options without summary, hover and legend', () => {
+  it('loads old saved options without problems, hover and legend', () => {
     // An older version saved only these keys, and some removed ones.
     const saved = {
       diagram: { xml: '<mxfile/>', svg: '<svg/>', hash: 'h', updatedAt: '' },
@@ -12,7 +12,7 @@ describe('withDefaults', () => {
       rules: [],
     } as Options;
     const opts = withDefaults(saved);
-    expect(opts.summary).toEqual(DEFAULT_OPTIONS.summary);
+    expect(opts.problems).toEqual(DEFAULT_OPTIONS.problems);
     expect(opts.hover).toEqual(DEFAULT_OPTIONS.hover);
     expect(opts.legend).toEqual(DEFAULT_OPTIONS.legend);
     // the saved groups win; a key the old version did not save takes its default
@@ -33,7 +33,13 @@ describe('withDefaults', () => {
       hover: { kinds: ['canvas'] },
     });
     expect(opts.legend).toEqual({ ...DEFAULT_OPTIONS.legend, corner: 'top-left' });
-    expect(opts.summary.maxRows).toBe(0);
+    // saved summary.maxRows 0 reads as problems.show false; any other value reads as true
+    expect(opts.problems.show).toBe(false);
+    expect(withDefaults({ summary: { maxRows: 3 } } as Options).problems.show).toBe(true);
+    expect(withDefaults({ summary: { maxRows: 1 } } as Options).problems.show).toBe(true);
+    // explicit problems.show wins over saved summary.maxRows
+    expect(withDefaults({ summary: { maxRows: 0 }, problems: { show: true } } as Options).problems.show).toBe(true);
+    expect(withDefaults({ summary: { maxRows: 3 }, problems: { show: false } } as Options).problems.show).toBe(false);
     expect(opts.hover.kinds).toEqual(['canvas']);
     // the hover focus is on unless a saved panel turns it off
     expect(opts.hover.focus).toBe('on');
@@ -47,6 +53,9 @@ describe('withDefaults', () => {
       focus: 'off',
     });
     expect(migrateOptions({ hover: { kinds: ['link'], focus: 'shift' } } as Options).hover?.focus).toBe('off');
+    // migrateOptions turns saved summary.maxRows into problems.show
+    expect(migrateOptions({ summary: { maxRows: 0 } } as Options)).toEqual({ problems: { show: false } });
+    expect(migrateOptions({ summary: { maxRows: 3 } } as Options)).toEqual({ problems: { show: true } });
     const saved = { hover: { kinds: ['link'], focus: 'off' } } as Options;
     expect(migrateOptions(saved)).toBe(saved);
     expect(migrateOptions(undefined)).toEqual({});

@@ -14,7 +14,7 @@ exports[`parseConfig over the config table > capacity: a direction not a string 
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.capacity",
         },
       ],
@@ -24,7 +24,7 @@ exports[`parseConfig over the config table > capacity: a direction not a string 
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.capacity",
     },
   ],
@@ -45,7 +45,7 @@ exports[`parseConfig over the config table > capacity: a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.capacity",
         },
       ],
@@ -55,7 +55,7 @@ exports[`parseConfig over the config table > capacity: a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.capacity",
     },
   ],
@@ -76,7 +76,7 @@ exports[`parseConfig over the config table > capacity: a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.capacity",
         },
       ],
@@ -86,7 +86,7 @@ exports[`parseConfig over the config table > capacity: a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.capacity",
     },
   ],
@@ -107,7 +107,7 @@ exports[`parseConfig over the config table > capacity: an empty direction 1`] = 
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.capacity.a2b",
         },
       ],
@@ -117,7 +117,7 @@ exports[`parseConfig over the config table > capacity: an empty direction 1`] = 
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.capacity.a2b",
     },
   ],
@@ -138,7 +138,7 @@ exports[`parseConfig over the config table > capacity: an empty object 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.capacity",
         },
       ],
@@ -148,7 +148,7 @@ exports[`parseConfig over the config table > capacity: an empty object 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.capacity",
     },
   ],
@@ -169,7 +169,7 @@ exports[`parseConfig over the config table > capacity: an object with an unknown
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.capacity",
         },
       ],
@@ -179,7 +179,7 @@ exports[`parseConfig over the config table > capacity: an object with an unknown
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.capacity",
     },
   ],
@@ -200,7 +200,7 @@ exports[`parseConfig over the config table > capacity: both directions and an un
       [
         {
           "kind": "schema",
-          "message": "Unknown key "up".",
+          "message": "The panel does not know the key "up": remove it.",
           "path": "classes.a.capacity.up",
         },
       ],
@@ -210,7 +210,7 @@ exports[`parseConfig over the config table > capacity: both directions and an un
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "up".",
+      "message": "The panel does not know the key "up": remove it.",
       "path": "classes.a.capacity.up",
     },
   ],
@@ -231,7 +231,7 @@ exports[`parseConfig over the config table > capacity: empty string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.capacity",
         },
       ],
@@ -241,7 +241,7 @@ exports[`parseConfig over the config table > capacity: empty string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.capacity",
     },
   ],
@@ -262,7 +262,7 @@ exports[`parseConfig over the config table > capacity: null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.capacity",
         },
       ],
@@ -272,7 +272,7 @@ exports[`parseConfig over the config table > capacity: null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.capacity",
     },
   ],
@@ -293,7 +293,7 @@ exports[`parseConfig over the config table > capacity: one direction only 1`] = 
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.capacity",
         },
       ],
@@ -303,7 +303,7 @@ exports[`parseConfig over the config table > capacity: one direction only 1`] = 
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.capacity",
     },
   ],
@@ -324,17 +324,17 @@ exports[`parseConfig over the config table > capacity: two empty directions and 
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.capacity.a2b",
         },
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.capacity.b2a",
         },
         {
           "kind": "schema",
-          "message": "Unknown key "c".",
+          "message": "The panel does not know the key "c": remove it.",
           "path": "classes.a.capacity.c",
         },
       ],
@@ -344,17 +344,17 @@ exports[`parseConfig over the config table > capacity: two empty directions and 
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.capacity.a2b",
     },
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.capacity.b2a",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "c".",
+      "message": "The panel does not know the key "c": remove it.",
       "path": "classes.a.capacity.c",
     },
   ],
@@ -626,7 +626,7 @@ exports[`parseConfig over the config table > chain: a grandchild of an invalid p
       [
         {
           "kind": "schema",
-          "message": "Unknown key "colour".",
+          "message": "The panel does not know the key "colour": remove it.",
           "path": "classes.bad.colour",
         },
       ],
@@ -654,7 +654,7 @@ exports[`parseConfig over the config table > chain: a grandchild of an invalid p
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "colour".",
+      "message": "The panel does not know the key "colour": remove it.",
       "path": "classes.bad.colour",
     },
     {
@@ -720,7 +720,7 @@ exports[`parseConfig over the config table > chain: an invalid parent 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Unknown key "colour".",
+          "message": "The panel does not know the key "colour": remove it.",
           "path": "classes.bad.colour",
         },
       ],
@@ -739,7 +739,7 @@ exports[`parseConfig over the config table > chain: an invalid parent 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "colour".",
+      "message": "The panel does not know the key "colour": remove it.",
       "path": "classes.bad.colour",
     },
     {
@@ -768,7 +768,7 @@ exports[`parseConfig over the config table > chain: items first, then the chain 
       [
         {
           "kind": "schema",
-          "message": "Unknown key "colour".",
+          "message": "The panel does not know the key "colour": remove it.",
           "path": "classes.bad.colour",
         },
       ],
@@ -789,7 +789,7 @@ exports[`parseConfig over the config table > chain: items first, then the chain 
       [
         {
           "kind": "schema",
-          "message": "Unknown key "colour".",
+          "message": "The panel does not know the key "colour": remove it.",
           "path": "overrides.o.colour",
         },
       ],
@@ -798,12 +798,12 @@ exports[`parseConfig over the config table > chain: items first, then the chain 
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "colour".",
+      "message": "The panel does not know the key "colour": remove it.",
       "path": "classes.bad.colour",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "colour".",
+      "message": "The panel does not know the key "colour": remove it.",
       "path": "overrides.o.colour",
     },
     {
@@ -859,7 +859,7 @@ exports[`parseConfig over the config table > chart history: match a string 1`] =
       [
         {
           "kind": "schema",
-          "message": "Expected object, received string",
+          "message": "Use an object value here.",
           "path": "classes.a.chart.match",
         },
       ],
@@ -869,7 +869,7 @@ exports[`parseConfig over the config table > chart history: match a string 1`] =
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "classes.a.chart.match",
     },
   ],
@@ -890,12 +890,12 @@ exports[`parseConfig over the config table > chart history: min a string and max
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.chart.min",
         },
         {
           "kind": "schema",
-          "message": "Expected number, received string",
+          "message": "Use a number value here.",
           "path": "classes.a.chart.max",
         },
       ],
@@ -905,12 +905,12 @@ exports[`parseConfig over the config table > chart history: min a string and max
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.chart.min",
     },
     {
       "kind": "schema",
-      "message": "Expected number, received string",
+      "message": "Use a number value here.",
       "path": "classes.a.chart.max",
     },
   ],
@@ -972,7 +972,7 @@ exports[`parseConfig over the config table > chart updown: down empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.chart.down",
         },
       ],
@@ -982,7 +982,7 @@ exports[`parseConfig over the config table > chart updown: down empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.chart.down",
     },
   ],
@@ -1003,7 +1003,7 @@ exports[`parseConfig over the config table > chart updown: min is an unknown key
       [
         {
           "kind": "schema",
-          "message": "Unknown key "min".",
+          "message": "The panel does not know the key "min": remove it.",
           "path": "classes.a.chart.min",
         },
       ],
@@ -1013,7 +1013,7 @@ exports[`parseConfig over the config table > chart updown: min is an unknown key
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "min".",
+      "message": "The panel does not know the key "min": remove it.",
       "path": "classes.a.chart.min",
     },
   ],
@@ -1034,12 +1034,12 @@ exports[`parseConfig over the config table > chart updown: unit a list and decim
       [
         {
           "kind": "schema",
-          "message": "Expected string, received array",
+          "message": "Use a string value here.",
           "path": "classes.a.chart.unit",
         },
         {
           "kind": "schema",
-          "message": "Expected number, received string",
+          "message": "Use a number value here.",
           "path": "classes.a.chart.decimals",
         },
       ],
@@ -1049,12 +1049,12 @@ exports[`parseConfig over the config table > chart updown: unit a list and decim
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received array",
+      "message": "Use a string value here.",
       "path": "classes.a.chart.unit",
     },
     {
       "kind": "schema",
-      "message": "Expected number, received string",
+      "message": "Use a number value here.",
       "path": "classes.a.chart.decimals",
     },
   ],
@@ -1075,7 +1075,7 @@ exports[`parseConfig over the config table > chart updown: up missing 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.chart.up",
         },
       ],
@@ -1085,7 +1085,7 @@ exports[`parseConfig over the config table > chart updown: up missing 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.chart.up",
     },
   ],
@@ -1106,12 +1106,12 @@ exports[`parseConfig over the config table > chart value: label a number and red
       [
         {
           "kind": "schema",
-          "message": "Expected 'sum' | 'max' | 'mean', received number",
+          "message": "Use one of: sum, max, mean.",
           "path": "classes.a.chart.reduce",
         },
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.chart.label",
         },
       ],
@@ -1121,12 +1121,12 @@ exports[`parseConfig over the config table > chart value: label a number and red
   "report": [
     {
       "kind": "schema",
-      "message": "Expected 'sum' | 'max' | 'mean', received number",
+      "message": "Use one of: sum, max, mean.",
       "path": "classes.a.chart.reduce",
     },
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.chart.label",
     },
   ],
@@ -1147,7 +1147,7 @@ exports[`parseConfig over the config table > chart value: match empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "match must not be empty",
+          "message": "Add at least one label rule to match.",
           "path": "classes.a.chart.match",
         },
       ],
@@ -1157,7 +1157,7 @@ exports[`parseConfig over the config table > chart value: match empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "match must not be empty",
+      "message": "Add at least one label rule to match.",
       "path": "classes.a.chart.match",
     },
   ],
@@ -1178,7 +1178,7 @@ exports[`parseConfig over the config table > chart value: query empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.chart.query",
         },
       ],
@@ -1188,7 +1188,7 @@ exports[`parseConfig over the config table > chart value: query empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.chart.query",
     },
   ],
@@ -1209,7 +1209,7 @@ exports[`parseConfig over the config table > chart value: query missing 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.chart.query",
         },
       ],
@@ -1219,7 +1219,7 @@ exports[`parseConfig over the config table > chart value: query missing 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.chart.query",
     },
   ],
@@ -1240,7 +1240,7 @@ exports[`parseConfig over the config table > chart: a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received array",
+          "message": "Use an object value here.",
           "path": "classes.a.chart",
         },
       ],
@@ -1250,7 +1250,7 @@ exports[`parseConfig over the config table > chart: a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received array",
+      "message": "Use an object value here.",
       "path": "classes.a.chart",
     },
   ],
@@ -1271,7 +1271,7 @@ exports[`parseConfig over the config table > chart: history with an unknown key 
       [
         {
           "kind": "schema",
-          "message": "Unknown key "colour".",
+          "message": "The panel does not know the key "colour": remove it.",
           "path": "classes.a.chart.colour",
         },
       ],
@@ -1281,7 +1281,7 @@ exports[`parseConfig over the config table > chart: history with an unknown key 
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "colour".",
+      "message": "The panel does not know the key "colour": remove it.",
       "path": "classes.a.chart.colour",
     },
   ],
@@ -1302,7 +1302,7 @@ exports[`parseConfig over the config table > chart: history with no query 1`] = 
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.chart.query",
         },
       ],
@@ -1312,7 +1312,7 @@ exports[`parseConfig over the config table > chart: history with no query 1`] = 
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.chart.query",
     },
   ],
@@ -1333,7 +1333,7 @@ exports[`parseConfig over the config table > chart: kind a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+          "message": "Use one of: history, value, updown.",
           "path": "classes.a.chart.kind",
         },
       ],
@@ -1343,7 +1343,7 @@ exports[`parseConfig over the config table > chart: kind a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+      "message": "Use one of: history, value, updown.",
       "path": "classes.a.chart.kind",
     },
   ],
@@ -1364,7 +1364,7 @@ exports[`parseConfig over the config table > chart: kind drilldown is not a char
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+          "message": "Use one of: history, value, updown.",
           "path": "classes.a.chart.kind",
         },
       ],
@@ -1374,7 +1374,7 @@ exports[`parseConfig over the config table > chart: kind drilldown is not a char
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+      "message": "Use one of: history, value, updown.",
       "path": "classes.a.chart.kind",
     },
   ],
@@ -1395,7 +1395,7 @@ exports[`parseConfig over the config table > chart: kind metadata is not a chart
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+          "message": "Use one of: history, value, updown.",
           "path": "classes.a.chart.kind",
         },
       ],
@@ -1405,7 +1405,7 @@ exports[`parseConfig over the config table > chart: kind metadata is not a chart
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+      "message": "Use one of: history, value, updown.",
       "path": "classes.a.chart.kind",
     },
   ],
@@ -1426,7 +1426,7 @@ exports[`parseConfig over the config table > chart: kind missing 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+          "message": "Use one of: history, value, updown.",
           "path": "classes.a.chart.kind",
         },
       ],
@@ -1436,7 +1436,7 @@ exports[`parseConfig over the config table > chart: kind missing 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+      "message": "Use one of: history, value, updown.",
       "path": "classes.a.chart.kind",
     },
   ],
@@ -1457,7 +1457,7 @@ exports[`parseConfig over the config table > chart: not an object 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received string",
+          "message": "Use an object value here.",
           "path": "classes.a.chart",
         },
       ],
@@ -1467,7 +1467,7 @@ exports[`parseConfig over the config table > chart: not an object 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "classes.a.chart",
     },
   ],
@@ -1488,7 +1488,7 @@ exports[`parseConfig over the config table > chart: null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received null",
+          "message": "Use an object value here.",
           "path": "classes.a.chart",
         },
       ],
@@ -1498,7 +1498,7 @@ exports[`parseConfig over the config table > chart: null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received null",
+      "message": "Use an object value here.",
       "path": "classes.a.chart",
     },
   ],
@@ -1519,7 +1519,7 @@ exports[`parseConfig over the config table > chart: updown with a bad reduce 1`]
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'sum' | 'max' | 'mean', received 'avg'",
+          "message": "Use one of: sum, max, mean.",
           "path": "classes.a.chart.reduce",
         },
       ],
@@ -1529,7 +1529,7 @@ exports[`parseConfig over the config table > chart: updown with a bad reduce 1`]
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'sum' | 'max' | 'mean', received 'avg'",
+      "message": "Use one of: sum, max, mean.",
       "path": "classes.a.chart.reduce",
     },
   ],
@@ -1581,7 +1581,7 @@ exports[`parseConfig over the config table > class: a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received array",
+          "message": "Use an object value here.",
           "path": "classes.a",
         },
       ],
@@ -1591,7 +1591,7 @@ exports[`parseConfig over the config table > class: a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received array",
+      "message": "Use an object value here.",
       "path": "classes.a",
     },
   ],
@@ -1612,7 +1612,7 @@ exports[`parseConfig over the config table > class: a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received number",
+          "message": "Use an object value here.",
           "path": "classes.a",
         },
       ],
@@ -1622,7 +1622,7 @@ exports[`parseConfig over the config table > class: a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received number",
+      "message": "Use an object value here.",
       "path": "classes.a",
     },
   ],
@@ -1643,7 +1643,7 @@ exports[`parseConfig over the config table > class: a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received string",
+          "message": "Use an object value here.",
           "path": "classes.a",
         },
       ],
@@ -1653,7 +1653,7 @@ exports[`parseConfig over the config table > class: a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "classes.a",
     },
   ],
@@ -1674,7 +1674,7 @@ exports[`parseConfig over the config table > class: an unknown key 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Unknown key "colour".",
+          "message": "The panel does not know the key "colour": remove it.",
           "path": "classes.a.colour",
         },
       ],
@@ -1684,7 +1684,7 @@ exports[`parseConfig over the config table > class: an unknown key 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "colour".",
+      "message": "The panel does not know the key "colour": remove it.",
       "path": "classes.a.colour",
     },
   ],
@@ -1705,7 +1705,7 @@ exports[`parseConfig over the config table > class: arrow a boolean 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected 'point' | 'triangle' | 'none', received boolean",
+          "message": "Use one of: point, triangle, none.",
           "path": "classes.a.arrow",
         },
       ],
@@ -1715,7 +1715,7 @@ exports[`parseConfig over the config table > class: arrow a boolean 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected 'point' | 'triangle' | 'none', received boolean",
+      "message": "Use one of: point, triangle, none.",
       "path": "classes.a.arrow",
     },
   ],
@@ -1736,7 +1736,7 @@ exports[`parseConfig over the config table > class: arrow a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected 'point' | 'triangle' | 'none', received number",
+          "message": "Use one of: point, triangle, none.",
           "path": "classes.a.arrow",
         },
       ],
@@ -1746,7 +1746,7 @@ exports[`parseConfig over the config table > class: arrow a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected 'point' | 'triangle' | 'none', received number",
+      "message": "Use one of: point, triangle, none.",
       "path": "classes.a.arrow",
     },
   ],
@@ -1767,7 +1767,7 @@ exports[`parseConfig over the config table > class: arrow an object 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected 'point' | 'triangle' | 'none', received object",
+          "message": "Use one of: point, triangle, none.",
           "path": "classes.a.arrow",
         },
       ],
@@ -1777,7 +1777,7 @@ exports[`parseConfig over the config table > class: arrow an object 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected 'point' | 'triangle' | 'none', received object",
+      "message": "Use one of: point, triangle, none.",
       "path": "classes.a.arrow",
     },
   ],
@@ -1798,7 +1798,7 @@ exports[`parseConfig over the config table > class: arrow empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received ''",
+          "message": "Use one of: point, triangle, none.",
           "path": "classes.a.arrow",
         },
       ],
@@ -1808,7 +1808,7 @@ exports[`parseConfig over the config table > class: arrow empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received ''",
+      "message": "Use one of: point, triangle, none.",
       "path": "classes.a.arrow",
     },
   ],
@@ -1829,7 +1829,7 @@ exports[`parseConfig over the config table > class: arrow null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected 'point' | 'triangle' | 'none', received null",
+          "message": "Use one of: point, triangle, none.",
           "path": "classes.a.arrow",
         },
       ],
@@ -1839,7 +1839,7 @@ exports[`parseConfig over the config table > class: arrow null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected 'point' | 'triangle' | 'none', received null",
+      "message": "Use one of: point, triangle, none.",
       "path": "classes.a.arrow",
     },
   ],
@@ -1860,7 +1860,7 @@ exports[`parseConfig over the config table > class: arrow with a wrong value 1`]
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received 'wings'",
+          "message": "Use one of: point, triangle, none.",
           "path": "classes.a.arrow",
         },
       ],
@@ -1870,7 +1870,7 @@ exports[`parseConfig over the config table > class: arrow with a wrong value 1`]
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received 'wings'",
+      "message": "Use one of: point, triangle, none.",
       "path": "classes.a.arrow",
     },
   ],
@@ -1953,7 +1953,7 @@ exports[`parseConfig over the config table > class: extends not a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.extends",
         },
       ],
@@ -1963,7 +1963,7 @@ exports[`parseConfig over the config table > class: extends not a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.extends",
     },
   ],
@@ -2020,7 +2020,7 @@ exports[`parseConfig over the config table > class: extends with a bad name and 
         },
         {
           "kind": "schema",
-          "message": "Unknown key "colour".",
+          "message": "The panel does not know the key "colour": remove it.",
           "path": "classes.a.colour",
         },
       ],
@@ -2035,7 +2035,7 @@ exports[`parseConfig over the config table > class: extends with a bad name and 
     },
     {
       "kind": "schema",
-      "message": "Unknown key "colour".",
+      "message": "The panel does not know the key "colour": remove it.",
       "path": "classes.a.colour",
     },
   ],
@@ -2087,7 +2087,7 @@ exports[`parseConfig over the config table > class: freshness not a string 1`] =
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.freshness",
         },
       ],
@@ -2097,7 +2097,7 @@ exports[`parseConfig over the config table > class: freshness not a string 1`] =
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.freshness",
     },
   ],
@@ -2118,7 +2118,7 @@ exports[`parseConfig over the config table > class: linkLabel with a wrong value
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'none' | 'value' | 'percent', received 'both'",
+          "message": "Use one of: none, value, percent.",
           "path": "classes.a.linkLabel",
         },
       ],
@@ -2128,7 +2128,7 @@ exports[`parseConfig over the config table > class: linkLabel with a wrong value
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'none' | 'value' | 'percent', received 'both'",
+      "message": "Use one of: none, value, percent.",
       "path": "classes.a.linkLabel",
     },
   ],
@@ -2149,7 +2149,7 @@ exports[`parseConfig over the config table > class: missing not a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected 'nodata' | 'down', received number",
+          "message": "Use one of: nodata, down.",
           "path": "classes.a.missing",
         },
       ],
@@ -2159,7 +2159,7 @@ exports[`parseConfig over the config table > class: missing not a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected 'nodata' | 'down', received number",
+      "message": "Use one of: nodata, down.",
       "path": "classes.a.missing",
     },
   ],
@@ -2180,7 +2180,7 @@ exports[`parseConfig over the config table > class: missing with a wrong value 1
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'nodata' | 'down', received 'gone'",
+          "message": "Use one of: nodata, down.",
           "path": "classes.a.missing",
         },
       ],
@@ -2190,7 +2190,7 @@ exports[`parseConfig over the config table > class: missing with a wrong value 1
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'nodata' | 'down', received 'gone'",
+      "message": "Use one of: nodata, down.",
       "path": "classes.a.missing",
     },
   ],
@@ -2211,7 +2211,7 @@ exports[`parseConfig over the config table > class: null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received null",
+          "message": "Use an object value here.",
           "path": "classes.a",
         },
       ],
@@ -2221,7 +2221,7 @@ exports[`parseConfig over the config table > class: null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received null",
+      "message": "Use an object value here.",
       "path": "classes.a",
     },
   ],
@@ -2242,7 +2242,7 @@ exports[`parseConfig over the config table > class: rows a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected array, received string",
+          "message": "Use an array value here.",
           "path": "classes.a.rows",
         },
       ],
@@ -2252,7 +2252,7 @@ exports[`parseConfig over the config table > class: rows a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected array, received string",
+      "message": "Use an array value here.",
       "path": "classes.a.rows",
     },
   ],
@@ -2273,7 +2273,7 @@ exports[`parseConfig over the config table > class: rows not a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected array, received object",
+          "message": "Use an array value here.",
           "path": "classes.a.rows",
         },
       ],
@@ -2283,7 +2283,7 @@ exports[`parseConfig over the config table > class: rows not a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected array, received object",
+      "message": "Use an array value here.",
       "path": "classes.a.rows",
     },
   ],
@@ -2304,17 +2304,17 @@ exports[`parseConfig over the config table > class: several unknown keys, in inp
       [
         {
           "kind": "schema",
-          "message": "Unknown key "zeta".",
+          "message": "The panel does not know the key "zeta": remove it.",
           "path": "classes.a.zeta",
         },
         {
           "kind": "schema",
-          "message": "Unknown key "alpha".",
+          "message": "The panel does not know the key "alpha": remove it.",
           "path": "classes.a.alpha",
         },
         {
           "kind": "schema",
-          "message": "Unknown key "mid".",
+          "message": "The panel does not know the key "mid": remove it.",
           "path": "classes.a.mid",
         },
       ],
@@ -2324,17 +2324,17 @@ exports[`parseConfig over the config table > class: several unknown keys, in inp
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "zeta".",
+      "message": "The panel does not know the key "zeta": remove it.",
       "path": "classes.a.zeta",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "alpha".",
+      "message": "The panel does not know the key "alpha": remove it.",
       "path": "classes.a.alpha",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "mid".",
+      "message": "The panel does not know the key "mid": remove it.",
       "path": "classes.a.mid",
     },
   ],
@@ -2355,7 +2355,7 @@ exports[`parseConfig over the config table > class: status empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.status",
         },
       ],
@@ -2365,7 +2365,7 @@ exports[`parseConfig over the config table > class: status empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.status",
     },
   ],
@@ -2386,7 +2386,7 @@ exports[`parseConfig over the config table > class: status not a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received boolean",
+          "message": "Use a string value here.",
           "path": "classes.a.status",
         },
       ],
@@ -2396,7 +2396,7 @@ exports[`parseConfig over the config table > class: status not a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received boolean",
+      "message": "Use a string value here.",
       "path": "classes.a.status",
     },
   ],
@@ -2417,7 +2417,7 @@ exports[`parseConfig over the config table > class: status null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received null",
+          "message": "Use a string value here.",
           "path": "classes.a.status",
         },
       ],
@@ -2427,7 +2427,7 @@ exports[`parseConfig over the config table > class: status null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received null",
+      "message": "Use a string value here.",
       "path": "classes.a.status",
     },
   ],
@@ -2448,7 +2448,7 @@ exports[`parseConfig over the config table > class: the key __proto__ is unknown
       [
         {
           "kind": "schema",
-          "message": "Unknown key "__proto__".",
+          "message": "The panel does not know the key "__proto__": remove it.",
           "path": "classes.a.__proto__",
         },
       ],
@@ -2458,7 +2458,7 @@ exports[`parseConfig over the config table > class: the key __proto__ is unknown
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "__proto__".",
+      "message": "The panel does not know the key "__proto__": remove it.",
       "path": "classes.a.__proto__",
     },
   ],
@@ -2484,12 +2484,12 @@ exports[`parseConfig over the config table > class: three bad fields, in shape o
         },
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.status",
         },
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received 'x'",
+          "message": "Use one of: point, triangle, none.",
           "path": "classes.a.arrow",
         },
       ],
@@ -2504,12 +2504,12 @@ exports[`parseConfig over the config table > class: three bad fields, in shape o
     },
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.status",
     },
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received 'x'",
+      "message": "Use one of: point, triangle, none.",
       "path": "classes.a.arrow",
     },
   ],
@@ -2530,12 +2530,12 @@ exports[`parseConfig over the config table > class: up and down not strings 1`] 
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.up",
         },
         {
           "kind": "schema",
-          "message": "Expected string, received object",
+          "message": "Use a string value here.",
           "path": "classes.a.down",
         },
       ],
@@ -2545,12 +2545,12 @@ exports[`parseConfig over the config table > class: up and down not strings 1`] 
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.up",
     },
     {
       "kind": "schema",
-      "message": "Expected string, received object",
+      "message": "Use a string value here.",
       "path": "classes.a.down",
     },
   ],
@@ -2571,7 +2571,7 @@ exports[`parseConfig over the config table > class: up empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.up",
         },
       ],
@@ -2581,7 +2581,7 @@ exports[`parseConfig over the config table > class: up empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.up",
     },
   ],
@@ -2602,7 +2602,7 @@ exports[`parseConfig over the config table > class: url not a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.url",
         },
       ],
@@ -2612,7 +2612,7 @@ exports[`parseConfig over the config table > class: url not a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.url",
     },
   ],
@@ -2633,7 +2633,7 @@ exports[`parseConfig over the config table > class: urlTitle not a string 1`] = 
       [
         {
           "kind": "schema",
-          "message": "Expected string, received array",
+          "message": "Use a string value here.",
           "path": "classes.a.urlTitle",
         },
       ],
@@ -2643,7 +2643,7 @@ exports[`parseConfig over the config table > class: urlTitle not a string 1`] = 
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received array",
+      "message": "Use a string value here.",
       "path": "classes.a.urlTitle",
     },
   ],
@@ -2783,7 +2783,7 @@ exports[`parseConfig over the config table > match: a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received array",
+          "message": "Use an object value here.",
           "path": "classes.a.match",
         },
       ],
@@ -2793,7 +2793,7 @@ exports[`parseConfig over the config table > match: a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received array",
+      "message": "Use an object value here.",
       "path": "classes.a.match",
     },
   ],
@@ -2845,7 +2845,7 @@ exports[`parseConfig over the config table > match: a list with a bad matcher an
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.key",
         },
       ],
@@ -2855,7 +2855,7 @@ exports[`parseConfig over the config table > match: a list with a bad matcher an
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.key",
     },
   ],
@@ -2876,7 +2876,7 @@ exports[`parseConfig over the config table > match: a list with a nested list 1`
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.key",
         },
       ],
@@ -2886,7 +2886,7 @@ exports[`parseConfig over the config table > match: a list with a nested list 1`
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.key",
     },
   ],
@@ -2907,7 +2907,7 @@ exports[`parseConfig over the config table > match: a list with a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.key",
         },
       ],
@@ -2917,7 +2917,7 @@ exports[`parseConfig over the config table > match: a list with a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.key",
     },
   ],
@@ -2979,7 +2979,7 @@ exports[`parseConfig over the config table > match: a matcher a boolean 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.key",
         },
       ],
@@ -2989,7 +2989,7 @@ exports[`parseConfig over the config table > match: a matcher a boolean 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.key",
     },
   ],
@@ -3010,7 +3010,7 @@ exports[`parseConfig over the config table > match: a matcher a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.key",
         },
       ],
@@ -3020,7 +3020,7 @@ exports[`parseConfig over the config table > match: a matcher a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.key",
     },
   ],
@@ -3041,7 +3041,7 @@ exports[`parseConfig over the config table > match: a matcher an object 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.key",
         },
       ],
@@ -3051,7 +3051,7 @@ exports[`parseConfig over the config table > match: a matcher an object 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.key",
     },
   ],
@@ -3103,7 +3103,7 @@ exports[`parseConfig over the config table > match: a matcher null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.key",
         },
       ],
@@ -3113,7 +3113,7 @@ exports[`parseConfig over the config table > match: a matcher null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.key",
     },
   ],
@@ -3227,7 +3227,7 @@ exports[`parseConfig over the config table > match: a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received string",
+          "message": "Use an object value here.",
           "path": "classes.a.match",
         },
       ],
@@ -3237,7 +3237,7 @@ exports[`parseConfig over the config table > match: a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "classes.a.match",
     },
   ],
@@ -3289,7 +3289,7 @@ exports[`parseConfig over the config table > match: an empty list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Array must contain at least 1 element(s)",
+          "message": "Add at least one item to this list.",
           "path": "classes.a.match.key",
         },
       ],
@@ -3299,7 +3299,7 @@ exports[`parseConfig over the config table > match: an empty list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Array must contain at least 1 element(s)",
+      "message": "Add at least one item to this list.",
       "path": "classes.a.match.key",
     },
   ],
@@ -3320,7 +3320,7 @@ exports[`parseConfig over the config table > match: empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "match must not be empty",
+          "message": "Add at least one label rule to match.",
           "path": "classes.a.match",
         },
       ],
@@ -3330,7 +3330,7 @@ exports[`parseConfig over the config table > match: empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "match must not be empty",
+      "message": "Add at least one label rule to match.",
       "path": "classes.a.match",
     },
   ],
@@ -3351,12 +3351,12 @@ exports[`parseConfig over the config table > match: in text, chart, a history ro
       [
         {
           "kind": "schema",
-          "message": "match must not be empty",
+          "message": "Add at least one label rule to match.",
           "path": "classes.a.text.match",
         },
         {
           "kind": "schema",
-          "message": "Expected object, received string",
+          "message": "Use an object value here.",
           "path": "classes.a.rows[0].match",
         },
         {
@@ -3366,7 +3366,7 @@ exports[`parseConfig over the config table > match: in text, chart, a history ro
         },
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.chart.match.a",
         },
       ],
@@ -3376,12 +3376,12 @@ exports[`parseConfig over the config table > match: in text, chart, a history ro
   "report": [
     {
       "kind": "schema",
-      "message": "match must not be empty",
+      "message": "Add at least one label rule to match.",
       "path": "classes.a.text.match",
     },
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "classes.a.rows[0].match",
     },
     {
@@ -3391,7 +3391,7 @@ exports[`parseConfig over the config table > match: in text, chart, a history ro
     },
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.chart.match.a",
     },
   ],
@@ -3412,7 +3412,7 @@ exports[`parseConfig over the config table > match: null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received null",
+          "message": "Use an object value here.",
           "path": "classes.a.match",
         },
       ],
@@ -3422,7 +3422,7 @@ exports[`parseConfig over the config table > match: null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received null",
+      "message": "Use an object value here.",
       "path": "classes.a.match",
     },
   ],
@@ -3448,7 +3448,7 @@ exports[`parseConfig over the config table > match: the attribute name __proto__
         },
         {
           "kind": "schema",
-          "message": "match must not be empty",
+          "message": "Add at least one label rule to match.",
           "path": "classes.a.match",
         },
       ],
@@ -3463,7 +3463,7 @@ exports[`parseConfig over the config table > match: the attribute name __proto__
     },
     {
       "kind": "schema",
-      "message": "match must not be empty",
+      "message": "Add at least one label rule to match.",
       "path": "classes.a.match",
     },
   ],
@@ -3515,7 +3515,7 @@ exports[`parseConfig over the config table > match: two bad keys, in input order
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.z",
         },
         {
@@ -3530,7 +3530,7 @@ exports[`parseConfig over the config table > match: two bad keys, in input order
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.z",
     },
     {
@@ -3556,7 +3556,7 @@ exports[`parseConfig over the config table > metadata: label not a string 1`] = 
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.rows[0].label",
         },
       ],
@@ -3566,7 +3566,7 @@ exports[`parseConfig over the config table > metadata: label not a string 1`] = 
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.rows[0].label",
     },
   ],
@@ -3587,7 +3587,7 @@ exports[`parseConfig over the config table > metadata: label null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received null",
+          "message": "Use a string value here.",
           "path": "classes.a.rows[0].label",
         },
       ],
@@ -3597,7 +3597,7 @@ exports[`parseConfig over the config table > metadata: label null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received null",
+      "message": "Use a string value here.",
       "path": "classes.a.rows[0].label",
     },
   ],
@@ -3618,7 +3618,7 @@ exports[`parseConfig over the config table > non-plain: a Date as a chart 1`] = 
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+          "message": "Use one of: history, value, updown.",
           "path": "classes.a.chart.kind",
         },
       ],
@@ -3628,7 +3628,7 @@ exports[`parseConfig over the config table > non-plain: a Date as a chart 1`] = 
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+      "message": "Use one of: history, value, updown.",
       "path": "classes.a.chart.kind",
     },
   ],
@@ -3681,7 +3681,7 @@ exports[`parseConfig over the config table > non-plain: a Set as text reads as a
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.text.query",
         },
       ],
@@ -3691,7 +3691,7 @@ exports[`parseConfig over the config table > non-plain: a Set as text reads as a
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.text.query",
     },
   ],
@@ -3712,7 +3712,7 @@ exports[`parseConfig over the config table > non-plain: a boxed number as rows 1
       [
         {
           "kind": "schema",
-          "message": "Expected array, received object",
+          "message": "Use an array value here.",
           "path": "classes.a.rows",
         },
       ],
@@ -3722,7 +3722,7 @@ exports[`parseConfig over the config table > non-plain: a boxed number as rows 1
   "report": [
     {
       "kind": "schema",
-      "message": "Expected array, received object",
+      "message": "Use an array value here.",
       "path": "classes.a.rows",
     },
   ],
@@ -3743,7 +3743,7 @@ exports[`parseConfig over the config table > non-plain: a boxed string as a matc
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.job",
         },
       ],
@@ -3753,7 +3753,7 @@ exports[`parseConfig over the config table > non-plain: a boxed string as a matc
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.job",
     },
   ],
@@ -3792,7 +3792,7 @@ exports[`parseConfig over the config table > non-plain: a class with a null prot
       [
         {
           "kind": "schema",
-          "message": "Unknown key "colour".",
+          "message": "The panel does not know the key "colour": remove it.",
           "path": "classes.a.colour",
         },
       ],
@@ -3802,7 +3802,7 @@ exports[`parseConfig over the config table > non-plain: a class with a null prot
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "colour".",
+      "message": "The panel does not know the key "colour": remove it.",
       "path": "classes.a.colour",
     },
   ],
@@ -3840,7 +3840,7 @@ exports[`parseConfig over the config table > override: a bad arrow on an id with
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received 'x'",
+          "message": "Use one of: point, triangle, none.",
           "path": "overrides["a\\"b"].arrow",
         },
       ],
@@ -3849,7 +3849,7 @@ exports[`parseConfig over the config table > override: a bad arrow on an id with
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received 'x'",
+      "message": "Use one of: point, triangle, none.",
       "path": "overrides["a\\"b"].arrow",
     },
   ],
@@ -3871,7 +3871,7 @@ exports[`parseConfig over the config table > override: a bad match 1`] = `
       [
         {
           "kind": "schema",
-          "message": "match must not be empty",
+          "message": "Add at least one label rule to match.",
           "path": "overrides.o.match",
         },
       ],
@@ -3880,7 +3880,7 @@ exports[`parseConfig over the config table > override: a bad match 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "match must not be empty",
+      "message": "Add at least one label rule to match.",
       "path": "overrides.o.match",
     },
   ],
@@ -3902,7 +3902,7 @@ exports[`parseConfig over the config table > override: a bad row 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "overrides.o.rows[0].query",
         },
       ],
@@ -3911,7 +3911,7 @@ exports[`parseConfig over the config table > override: a bad row 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "overrides.o.rows[0].query",
     },
   ],
@@ -3933,7 +3933,7 @@ exports[`parseConfig over the config table > override: an unknown key on an id w
       [
         {
           "kind": "schema",
-          "message": "Unknown key "colour".",
+          "message": "The panel does not know the key "colour": remove it.",
           "path": "overrides["edge.1"].colour",
         },
       ],
@@ -3942,7 +3942,7 @@ exports[`parseConfig over the config table > override: an unknown key on an id w
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "colour".",
+      "message": "The panel does not know the key "colour": remove it.",
       "path": "overrides["edge.1"].colour",
     },
   ],
@@ -3964,7 +3964,7 @@ exports[`parseConfig over the config table > override: arrow a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected 'point' | 'triangle' | 'none', received number",
+          "message": "Use one of: point, triangle, none.",
           "path": "overrides.o.arrow",
         },
       ],
@@ -3973,7 +3973,7 @@ exports[`parseConfig over the config table > override: arrow a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected 'point' | 'triangle' | 'none', received number",
+      "message": "Use one of: point, triangle, none.",
       "path": "overrides.o.arrow",
     },
   ],
@@ -3995,7 +3995,7 @@ exports[`parseConfig over the config table > override: capacity empty string 1`]
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "overrides.o.capacity",
         },
       ],
@@ -4004,7 +4004,7 @@ exports[`parseConfig over the config table > override: capacity empty string 1`]
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "overrides.o.capacity",
     },
   ],
@@ -4026,7 +4026,7 @@ exports[`parseConfig over the config table > override: capacity with an unknown 
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "overrides.o.capacity",
         },
       ],
@@ -4035,7 +4035,7 @@ exports[`parseConfig over the config table > override: capacity with an unknown 
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "overrides.o.capacity",
     },
   ],
@@ -4057,7 +4057,7 @@ exports[`parseConfig over the config table > override: chart kind missing 1`] = 
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+          "message": "Use one of: history, value, updown.",
           "path": "overrides.o.chart.kind",
         },
       ],
@@ -4066,7 +4066,7 @@ exports[`parseConfig over the config table > override: chart kind missing 1`] = 
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown'",
+      "message": "Use one of: history, value, updown.",
       "path": "overrides.o.chart.kind",
     },
   ],
@@ -4088,7 +4088,7 @@ exports[`parseConfig over the config table > override: extends is an unknown key
       [
         {
           "kind": "schema",
-          "message": "Unknown key "extends".",
+          "message": "The panel does not know the key "extends": remove it.",
           "path": "overrides.cell-1.extends",
         },
       ],
@@ -4097,7 +4097,7 @@ exports[`parseConfig over the config table > override: extends is an unknown key
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "extends".",
+      "message": "The panel does not know the key "extends": remove it.",
       "path": "overrides.cell-1.extends",
     },
   ],
@@ -4150,7 +4150,7 @@ exports[`parseConfig over the config table > override: linkLabel wrong 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'none' | 'value' | 'percent', received 'both'",
+          "message": "Use one of: none, value, percent.",
           "path": "overrides.o.linkLabel",
         },
       ],
@@ -4159,7 +4159,7 @@ exports[`parseConfig over the config table > override: linkLabel wrong 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'none' | 'value' | 'percent', received 'both'",
+      "message": "Use one of: none, value, percent.",
       "path": "overrides.o.linkLabel",
     },
   ],
@@ -4181,7 +4181,7 @@ exports[`parseConfig over the config table > override: match a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received array",
+          "message": "Use an object value here.",
           "path": "overrides.o.match",
         },
       ],
@@ -4190,7 +4190,7 @@ exports[`parseConfig over the config table > override: match a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received array",
+      "message": "Use an object value here.",
       "path": "overrides.o.match",
     },
   ],
@@ -4212,7 +4212,7 @@ exports[`parseConfig over the config table > override: missing wrong 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'nodata' | 'down', received 'gone'",
+          "message": "Use one of: nodata, down.",
           "path": "overrides.o.missing",
         },
       ],
@@ -4221,7 +4221,7 @@ exports[`parseConfig over the config table > override: missing wrong 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'nodata' | 'down', received 'gone'",
+      "message": "Use one of: nodata, down.",
       "path": "overrides.o.missing",
     },
   ],
@@ -4243,7 +4243,7 @@ exports[`parseConfig over the config table > override: not an object 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received string",
+          "message": "Use an object value here.",
           "path": "overrides.cell-1",
         },
       ],
@@ -4252,7 +4252,7 @@ exports[`parseConfig over the config table > override: not an object 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "overrides.cell-1",
     },
   ],
@@ -4274,7 +4274,7 @@ exports[`parseConfig over the config table > override: null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received null",
+          "message": "Use an object value here.",
           "path": "overrides.cell-1",
         },
       ],
@@ -4283,7 +4283,7 @@ exports[`parseConfig over the config table > override: null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received null",
+      "message": "Use an object value here.",
       "path": "overrides.cell-1",
     },
   ],
@@ -4309,7 +4309,7 @@ exports[`parseConfig over the config table > override: one good, one bad 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "overrides.bad.status",
         },
       ],
@@ -4318,7 +4318,7 @@ exports[`parseConfig over the config table > override: one good, one bad 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "overrides.bad.status",
     },
   ],
@@ -4340,7 +4340,7 @@ exports[`parseConfig over the config table > override: rows not a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected array, received string",
+          "message": "Use an array value here.",
           "path": "overrides.o.rows",
         },
       ],
@@ -4349,7 +4349,7 @@ exports[`parseConfig over the config table > override: rows not a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected array, received string",
+      "message": "Use an array value here.",
       "path": "overrides.o.rows",
     },
   ],
@@ -4371,22 +4371,22 @@ exports[`parseConfig over the config table > override: several bad fields, in sh
       [
         {
           "kind": "schema",
-          "message": "match must not be empty",
+          "message": "Add at least one label rule to match.",
           "path": "overrides.o.match",
         },
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "overrides.o.status",
         },
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received 'x'",
+          "message": "Use one of: point, triangle, none.",
           "path": "overrides.o.arrow",
         },
         {
           "kind": "schema",
-          "message": "Unknown key "zeta".",
+          "message": "The panel does not know the key "zeta": remove it.",
           "path": "overrides.o.zeta",
         },
       ],
@@ -4395,22 +4395,22 @@ exports[`parseConfig over the config table > override: several bad fields, in sh
   "report": [
     {
       "kind": "schema",
-      "message": "match must not be empty",
+      "message": "Add at least one label rule to match.",
       "path": "overrides.o.match",
     },
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "overrides.o.status",
     },
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'point' | 'triangle' | 'none', received 'x'",
+      "message": "Use one of: point, triangle, none.",
       "path": "overrides.o.arrow",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "zeta".",
+      "message": "The panel does not know the key "zeta": remove it.",
       "path": "overrides.o.zeta",
     },
   ],
@@ -4432,7 +4432,7 @@ exports[`parseConfig over the config table > override: status empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "overrides.o.status",
         },
       ],
@@ -4441,7 +4441,7 @@ exports[`parseConfig over the config table > override: status empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "overrides.o.status",
     },
   ],
@@ -4494,7 +4494,7 @@ exports[`parseConfig over the config table > override: text query missing 1`] = 
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "overrides.o.text.query",
         },
       ],
@@ -4503,7 +4503,7 @@ exports[`parseConfig over the config table > override: text query missing 1`] = 
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "overrides.o.text.query",
     },
   ],
@@ -4525,12 +4525,12 @@ exports[`parseConfig over the config table > override: up and down empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "overrides.o.up",
         },
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "overrides.o.down",
         },
       ],
@@ -4539,12 +4539,12 @@ exports[`parseConfig over the config table > override: up and down empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "overrides.o.up",
     },
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "overrides.o.down",
     },
   ],
@@ -4566,12 +4566,12 @@ exports[`parseConfig over the config table > override: url and urlTitle not stri
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "overrides.o.url",
         },
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "overrides.o.urlTitle",
         },
       ],
@@ -4580,12 +4580,12 @@ exports[`parseConfig over the config table > override: url and urlTitle not stri
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "overrides.o.url",
     },
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "overrides.o.urlTitle",
     },
   ],
@@ -4606,7 +4606,7 @@ exports[`parseConfig over the config table > proto-name: constructor is an unkno
       [
         {
           "kind": "schema",
-          "message": "Unknown key "constructor".",
+          "message": "The panel does not know the key "constructor": remove it.",
           "path": "classes.a.chart.constructor",
         },
       ],
@@ -4616,7 +4616,7 @@ exports[`parseConfig over the config table > proto-name: constructor is an unkno
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "constructor".",
+      "message": "The panel does not know the key "constructor": remove it.",
       "path": "classes.a.chart.constructor",
     },
   ],
@@ -4637,7 +4637,7 @@ exports[`parseConfig over the config table > proto-name: constructor is an unkno
       [
         {
           "kind": "schema",
-          "message": "Unknown key "constructor".",
+          "message": "The panel does not know the key "constructor": remove it.",
           "path": "classes.a.constructor",
         },
       ],
@@ -4647,7 +4647,7 @@ exports[`parseConfig over the config table > proto-name: constructor is an unkno
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "constructor".",
+      "message": "The panel does not know the key "constructor": remove it.",
       "path": "classes.a.constructor",
     },
   ],
@@ -4668,7 +4668,7 @@ exports[`parseConfig over the config table > proto-name: constructor is an unkno
       [
         {
           "kind": "schema",
-          "message": "Unknown key "constructor".",
+          "message": "The panel does not know the key "constructor": remove it.",
           "path": "classes.a.text.constructor",
         },
       ],
@@ -4678,7 +4678,7 @@ exports[`parseConfig over the config table > proto-name: constructor is an unkno
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "constructor".",
+      "message": "The panel does not know the key "constructor": remove it.",
       "path": "classes.a.text.constructor",
     },
   ],
@@ -4726,7 +4726,7 @@ exports[`parseConfig over the config table > proto-name: hasOwnProperty is an un
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "hasOwnProperty".",
+      "message": "The panel does not know the key "hasOwnProperty": remove it.",
       "path": "hasOwnProperty",
     },
   ],
@@ -4748,7 +4748,7 @@ exports[`parseConfig over the config table > proto-name: prototype is an unknown
       [
         {
           "kind": "schema",
-          "message": "Unknown key "prototype".",
+          "message": "The panel does not know the key "prototype": remove it.",
           "path": "overrides.o.prototype",
         },
       ],
@@ -4757,7 +4757,7 @@ exports[`parseConfig over the config table > proto-name: prototype is an unknown
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "prototype".",
+      "message": "The panel does not know the key "prototype": remove it.",
       "path": "overrides.o.prototype",
     },
   ],
@@ -4778,7 +4778,7 @@ exports[`parseConfig over the config table > proto-name: prototype is an unknown
       [
         {
           "kind": "schema",
-          "message": "Unknown key "prototype".",
+          "message": "The panel does not know the key "prototype": remove it.",
           "path": "classes.a.rows[0].prototype",
         },
       ],
@@ -4788,7 +4788,7 @@ exports[`parseConfig over the config table > proto-name: prototype is an unknown
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "prototype".",
+      "message": "The panel does not know the key "prototype": remove it.",
       "path": "classes.a.rows[0].prototype",
     },
   ],
@@ -4866,7 +4866,7 @@ exports[`parseConfig over the config table > proto-name: toString is an unknown 
       [
         {
           "kind": "schema",
-          "message": "Unknown key "toString".",
+          "message": "The panel does not know the key "toString": remove it.",
           "path": "classes.a.capacity.toString",
         },
       ],
@@ -4876,7 +4876,7 @@ exports[`parseConfig over the config table > proto-name: toString is an unknown 
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "toString".",
+      "message": "The panel does not know the key "toString": remove it.",
       "path": "classes.a.capacity.toString",
     },
   ],
@@ -4891,7 +4891,7 @@ exports[`parseConfig over the config table > root: a boolean 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received boolean",
+      "message": "Use an object value here.",
       "path": "",
     },
   ],
@@ -4956,7 +4956,7 @@ exports[`parseConfig over the config table > root: a date 1`] = `
     },
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes",
     },
   ],
@@ -4985,7 +4985,7 @@ exports[`parseConfig over the config table > root: a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received array",
+      "message": "Use an object value here.",
       "path": "",
     },
   ],
@@ -5000,7 +5000,7 @@ exports[`parseConfig over the config table > root: a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received number",
+      "message": "Use an object value here.",
       "path": "",
     },
   ],
@@ -5015,7 +5015,7 @@ exports[`parseConfig over the config table > root: a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "",
     },
   ],
@@ -5035,12 +5035,12 @@ exports[`parseConfig over the config table > root: a version that is not a numbe
     },
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "freshness",
     },
     {
       "kind": "schema",
-      "message": "Expected object, received number",
+      "message": "Use an object value here.",
       "path": "classes",
     },
   ],
@@ -5075,7 +5075,7 @@ exports[`parseConfig over the config table > root: an empty object (no version, 
     },
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes",
     },
   ],
@@ -5090,7 +5090,7 @@ exports[`parseConfig over the config table > root: an empty override id 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "overrides[""]",
     },
   ],
@@ -5105,17 +5105,17 @@ exports[`parseConfig over the config table > root: an integer-like unknown key s
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "2".",
+      "message": "The panel does not know the key "2": remove it.",
       "path": "2",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "10".",
+      "message": "The panel does not know the key "10": remove it.",
       "path": "10",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "b".",
+      "message": "The panel does not know the key "b": remove it.",
       "path": "b",
     },
   ],
@@ -5130,7 +5130,7 @@ exports[`parseConfig over the config table > root: an unknown key 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "colours".",
+      "message": "The panel does not know the key "colours": remove it.",
       "path": "colours",
     },
   ],
@@ -5145,7 +5145,7 @@ exports[`parseConfig over the config table > root: classes as a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received array",
+      "message": "Use an object value here.",
       "path": "classes",
     },
   ],
@@ -5160,7 +5160,7 @@ exports[`parseConfig over the config table > root: classes as a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "classes",
     },
   ],
@@ -5175,7 +5175,7 @@ exports[`parseConfig over the config table > root: classes missing 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes",
     },
   ],
@@ -5190,7 +5190,7 @@ exports[`parseConfig over the config table > root: classes null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received null",
+      "message": "Use an object value here.",
       "path": "classes",
     },
   ],
@@ -5295,7 +5295,7 @@ exports[`parseConfig over the config table > root: freshness not a string 1`] = 
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "freshness",
     },
   ],
@@ -5310,7 +5310,7 @@ exports[`parseConfig over the config table > root: null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received null",
+      "message": "Use an object value here.",
       "path": "",
     },
   ],
@@ -5325,7 +5325,7 @@ exports[`parseConfig over the config table > root: overrides as a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received array",
+      "message": "Use an object value here.",
       "path": "overrides",
     },
   ],
@@ -5340,7 +5340,7 @@ exports[`parseConfig over the config table > root: overrides as a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "overrides",
     },
   ],
@@ -5355,7 +5355,7 @@ exports[`parseConfig over the config table > root: overrides null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received null",
+      "message": "Use an object value here.",
       "path": "overrides",
     },
   ],
@@ -5370,22 +5370,22 @@ exports[`parseConfig over the config table > root: several envelope problems at 
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "freshness",
     },
     {
       "kind": "schema",
-      "message": "Expected object, received number",
+      "message": "Use an object value here.",
       "path": "classes",
     },
     {
       "kind": "schema",
-      "message": "Expected object, received number",
+      "message": "Use an object value here.",
       "path": "overrides",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "extra".",
+      "message": "The panel does not know the key "extra": remove it.",
       "path": "extra",
     },
   ],
@@ -5455,12 +5455,12 @@ exports[`parseConfig over the config table > root: two unknown keys and a bad fr
     },
     {
       "kind": "schema",
-      "message": "Unknown key "zeta".",
+      "message": "The panel does not know the key "zeta": remove it.",
       "path": "zeta",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "alpha".",
+      "message": "The panel does not know the key "alpha": remove it.",
       "path": "alpha",
     },
   ],
@@ -5475,7 +5475,7 @@ exports[`parseConfig over the config table > root: undefined 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "",
     },
   ],
@@ -5629,12 +5629,12 @@ exports[`parseConfig over the config table > row updown: down missing and up emp
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.rows[0].up",
         },
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0].down",
         },
       ],
@@ -5644,12 +5644,12 @@ exports[`parseConfig over the config table > row updown: down missing and up emp
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.rows[0].up",
     },
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0].down",
     },
   ],
@@ -5670,7 +5670,7 @@ exports[`parseConfig over the config table > row updown: match empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "match must not be empty",
+          "message": "Add at least one label rule to match.",
           "path": "classes.a.rows[0].match",
         },
       ],
@@ -5680,7 +5680,7 @@ exports[`parseConfig over the config table > row updown: match empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "match must not be empty",
+      "message": "Add at least one label rule to match.",
       "path": "classes.a.rows[0].match",
     },
   ],
@@ -5701,7 +5701,7 @@ exports[`parseConfig over the config table > row updown: reduce a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected 'sum' | 'max' | 'mean', received number",
+          "message": "Use one of: sum, max, mean.",
           "path": "classes.a.rows[0].reduce",
         },
       ],
@@ -5711,7 +5711,7 @@ exports[`parseConfig over the config table > row updown: reduce a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected 'sum' | 'max' | 'mean', received number",
+      "message": "Use one of: sum, max, mean.",
       "path": "classes.a.rows[0].reduce",
     },
   ],
@@ -5763,7 +5763,7 @@ exports[`parseConfig over the config table > row value: label a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received array",
+          "message": "Use a string value here.",
           "path": "classes.a.rows[0].label",
         },
       ],
@@ -5773,7 +5773,7 @@ exports[`parseConfig over the config table > row value: label a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received array",
+      "message": "Use a string value here.",
       "path": "classes.a.rows[0].label",
     },
   ],
@@ -5794,7 +5794,7 @@ exports[`parseConfig over the config table > row value: match a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received number",
+          "message": "Use an object value here.",
           "path": "classes.a.rows[0].match",
         },
       ],
@@ -5804,7 +5804,7 @@ exports[`parseConfig over the config table > row value: match a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received number",
+      "message": "Use an object value here.",
       "path": "classes.a.rows[0].match",
     },
   ],
@@ -5825,7 +5825,7 @@ exports[`parseConfig over the config table > row value: query empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.rows[0].query",
         },
       ],
@@ -5835,7 +5835,7 @@ exports[`parseConfig over the config table > row value: query empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.rows[0].query",
     },
   ],
@@ -5858,7 +5858,7 @@ exports[`parseConfig over the config table > row: a deep path in the second clas
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.lan.rows[0].up",
         },
       ],
@@ -5868,7 +5868,7 @@ exports[`parseConfig over the config table > row: a deep path in the second clas
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.lan.rows[0].up",
     },
   ],
@@ -5889,7 +5889,7 @@ exports[`parseConfig over the config table > row: a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received array",
+          "message": "Use an object value here.",
           "path": "classes.a.rows[0]",
         },
       ],
@@ -5899,7 +5899,7 @@ exports[`parseConfig over the config table > row: a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received array",
+      "message": "Use an object value here.",
       "path": "classes.a.rows[0]",
     },
   ],
@@ -5920,7 +5920,7 @@ exports[`parseConfig over the config table > row: drilldown label a number 1`] =
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.rows[0].label",
         },
       ],
@@ -5930,7 +5930,7 @@ exports[`parseConfig over the config table > row: drilldown label a number 1`] =
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.rows[0].label",
     },
   ],
@@ -5951,7 +5951,7 @@ exports[`parseConfig over the config table > row: drilldown url a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.rows[0].url",
         },
       ],
@@ -5961,7 +5961,7 @@ exports[`parseConfig over the config table > row: drilldown url a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.rows[0].url",
     },
   ],
@@ -5982,7 +5982,7 @@ exports[`parseConfig over the config table > row: drilldown with no url 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0].url",
         },
       ],
@@ -5992,7 +5992,7 @@ exports[`parseConfig over the config table > row: drilldown with no url 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0].url",
     },
   ],
@@ -6044,7 +6044,7 @@ exports[`parseConfig over the config table > row: history max NaN 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected number, received nan",
+          "message": "Use a number value here.",
           "path": "classes.a.rows[0].max",
         },
       ],
@@ -6054,7 +6054,7 @@ exports[`parseConfig over the config table > row: history max NaN 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected number, received nan",
+      "message": "Use a number value here.",
       "path": "classes.a.rows[0].max",
     },
   ],
@@ -6075,7 +6075,7 @@ exports[`parseConfig over the config table > row: history max a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected number, received string",
+          "message": "Use a number value here.",
           "path": "classes.a.rows[0].max",
         },
       ],
@@ -6085,7 +6085,7 @@ exports[`parseConfig over the config table > row: history max a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected number, received string",
+      "message": "Use a number value here.",
       "path": "classes.a.rows[0].max",
     },
   ],
@@ -6137,7 +6137,7 @@ exports[`parseConfig over the config table > row: history min NaN 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.rows[0].min",
         },
       ],
@@ -6147,7 +6147,7 @@ exports[`parseConfig over the config table > row: history min NaN 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.rows[0].min",
     },
   ],
@@ -6168,7 +6168,7 @@ exports[`parseConfig over the config table > row: history min a boolean 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.rows[0].min",
         },
       ],
@@ -6178,7 +6178,7 @@ exports[`parseConfig over the config table > row: history min a boolean 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.rows[0].min",
     },
   ],
@@ -6199,7 +6199,7 @@ exports[`parseConfig over the config table > row: history min a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.rows[0].min",
         },
       ],
@@ -6209,7 +6209,7 @@ exports[`parseConfig over the config table > row: history min a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.rows[0].min",
     },
   ],
@@ -6261,7 +6261,7 @@ exports[`parseConfig over the config table > row: history min null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.rows[0].min",
         },
       ],
@@ -6271,7 +6271,7 @@ exports[`parseConfig over the config table > row: history min null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.rows[0].min",
     },
   ],
@@ -6292,7 +6292,7 @@ exports[`parseConfig over the config table > row: history with an empty query 1`
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.rows[0].query",
         },
       ],
@@ -6302,7 +6302,7 @@ exports[`parseConfig over the config table > row: history with an empty query 1`
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.rows[0].query",
     },
   ],
@@ -6323,7 +6323,7 @@ exports[`parseConfig over the config table > row: history with no query 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0].query",
         },
       ],
@@ -6333,7 +6333,7 @@ exports[`parseConfig over the config table > row: history with no query 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0].query",
     },
   ],
@@ -6354,7 +6354,7 @@ exports[`parseConfig over the config table > row: history with reduce is an unkn
       [
         {
           "kind": "schema",
-          "message": "Unknown key "reduce".",
+          "message": "The panel does not know the key "reduce": remove it.",
           "path": "classes.a.rows[0].reduce",
         },
       ],
@@ -6364,7 +6364,7 @@ exports[`parseConfig over the config table > row: history with reduce is an unkn
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "reduce".",
+      "message": "The panel does not know the key "reduce": remove it.",
       "path": "classes.a.rows[0].reduce",
     },
   ],
@@ -6385,7 +6385,7 @@ exports[`parseConfig over the config table > row: kind a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+          "message": "Use one of: history, value, updown, metadata, drilldown.",
           "path": "classes.a.rows[0].kind",
         },
       ],
@@ -6395,7 +6395,7 @@ exports[`parseConfig over the config table > row: kind a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+      "message": "Use one of: history, value, updown, metadata, drilldown.",
       "path": "classes.a.rows[0].kind",
     },
   ],
@@ -6416,7 +6416,7 @@ exports[`parseConfig over the config table > row: kind constructor is not a kind
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+          "message": "Use one of: history, value, updown, metadata, drilldown.",
           "path": "classes.a.rows[0].kind",
         },
       ],
@@ -6426,7 +6426,7 @@ exports[`parseConfig over the config table > row: kind constructor is not a kind
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+      "message": "Use one of: history, value, updown, metadata, drilldown.",
       "path": "classes.a.rows[0].kind",
     },
   ],
@@ -6447,7 +6447,7 @@ exports[`parseConfig over the config table > row: kind missing 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+          "message": "Use one of: history, value, updown, metadata, drilldown.",
           "path": "classes.a.rows[0].kind",
         },
       ],
@@ -6457,7 +6457,7 @@ exports[`parseConfig over the config table > row: kind missing 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+      "message": "Use one of: history, value, updown, metadata, drilldown.",
       "path": "classes.a.rows[0].kind",
     },
   ],
@@ -6478,7 +6478,7 @@ exports[`parseConfig over the config table > row: kind null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+          "message": "Use one of: history, value, updown, metadata, drilldown.",
           "path": "classes.a.rows[0].kind",
         },
       ],
@@ -6488,7 +6488,7 @@ exports[`parseConfig over the config table > row: kind null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+      "message": "Use one of: history, value, updown, metadata, drilldown.",
       "path": "classes.a.rows[0].kind",
     },
   ],
@@ -6509,7 +6509,7 @@ exports[`parseConfig over the config table > row: kind toString is not a kind 1`
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+          "message": "Use one of: history, value, updown, metadata, drilldown.",
           "path": "classes.a.rows[0].kind",
         },
       ],
@@ -6519,7 +6519,7 @@ exports[`parseConfig over the config table > row: kind toString is not a kind 1`
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+      "message": "Use one of: history, value, updown, metadata, drilldown.",
       "path": "classes.a.rows[0].kind",
     },
   ],
@@ -6540,7 +6540,7 @@ exports[`parseConfig over the config table > row: kind unknown 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+          "message": "Use one of: history, value, updown, metadata, drilldown.",
           "path": "classes.a.rows[0].kind",
         },
       ],
@@ -6550,7 +6550,7 @@ exports[`parseConfig over the config table > row: kind unknown 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+      "message": "Use one of: history, value, updown, metadata, drilldown.",
       "path": "classes.a.rows[0].kind",
     },
   ],
@@ -6571,7 +6571,7 @@ exports[`parseConfig over the config table > row: metadata text a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.rows[0].text",
         },
       ],
@@ -6581,7 +6581,7 @@ exports[`parseConfig over the config table > row: metadata text a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.rows[0].text",
     },
   ],
@@ -6602,7 +6602,7 @@ exports[`parseConfig over the config table > row: metadata with a query is an un
       [
         {
           "kind": "schema",
-          "message": "Unknown key "query".",
+          "message": "The panel does not know the key "query": remove it.",
           "path": "classes.a.rows[0].query",
         },
       ],
@@ -6612,7 +6612,7 @@ exports[`parseConfig over the config table > row: metadata with a query is an un
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "query".",
+      "message": "The panel does not know the key "query": remove it.",
       "path": "classes.a.rows[0].query",
     },
   ],
@@ -6633,12 +6633,12 @@ exports[`parseConfig over the config table > row: metadata with no label and no 
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0].label",
         },
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0].text",
         },
       ],
@@ -6648,12 +6648,12 @@ exports[`parseConfig over the config table > row: metadata with no label and no 
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0].label",
     },
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0].text",
     },
   ],
@@ -6674,7 +6674,7 @@ exports[`parseConfig over the config table > row: not an object 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received string",
+          "message": "Use an object value here.",
           "path": "classes.a.rows[0]",
         },
       ],
@@ -6684,7 +6684,7 @@ exports[`parseConfig over the config table > row: not an object 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "classes.a.rows[0]",
     },
   ],
@@ -6705,7 +6705,7 @@ exports[`parseConfig over the config table > row: null 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received null",
+          "message": "Use an object value here.",
           "path": "classes.a.rows[0]",
         },
       ],
@@ -6715,7 +6715,7 @@ exports[`parseConfig over the config table > row: null 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received null",
+      "message": "Use an object value here.",
       "path": "classes.a.rows[0]",
     },
   ],
@@ -6736,7 +6736,7 @@ exports[`parseConfig over the config table > row: the key __proto__ is unknown 1
       [
         {
           "kind": "schema",
-          "message": "Unknown key "__proto__".",
+          "message": "The panel does not know the key "__proto__": remove it.",
           "path": "classes.a.rows[0].__proto__",
         },
       ],
@@ -6746,7 +6746,7 @@ exports[`parseConfig over the config table > row: the key __proto__ is unknown 1
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "__proto__".",
+      "message": "The panel does not know the key "__proto__": remove it.",
       "path": "classes.a.rows[0].__proto__",
     },
   ],
@@ -6767,12 +6767,12 @@ exports[`parseConfig over the config table > row: the second row is bad 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[1].query",
         },
         {
           "kind": "schema",
-          "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+          "message": "Use one of: history, value, updown, metadata, drilldown.",
           "path": "classes.a.rows[2].kind",
         },
       ],
@@ -6782,12 +6782,12 @@ exports[`parseConfig over the config table > row: the second row is bad 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[1].query",
     },
     {
       "kind": "schema",
-      "message": "Invalid discriminator value. Expected 'history' | 'value' | 'updown' | 'metadata' | 'drilldown'",
+      "message": "Use one of: history, value, updown, metadata, drilldown.",
       "path": "classes.a.rows[2].kind",
     },
   ],
@@ -6808,7 +6808,7 @@ exports[`parseConfig over the config table > row: updown up a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.rows[0].up",
         },
       ],
@@ -6818,7 +6818,7 @@ exports[`parseConfig over the config table > row: updown up a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.rows[0].up",
     },
   ],
@@ -6839,7 +6839,7 @@ exports[`parseConfig over the config table > row: updown with a query is an unkn
       [
         {
           "kind": "schema",
-          "message": "Unknown key "query".",
+          "message": "The panel does not know the key "query": remove it.",
           "path": "classes.a.rows[0].query",
         },
       ],
@@ -6849,7 +6849,7 @@ exports[`parseConfig over the config table > row: updown with a query is an unkn
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "query".",
+      "message": "The panel does not know the key "query": remove it.",
       "path": "classes.a.rows[0].query",
     },
   ],
@@ -6870,12 +6870,12 @@ exports[`parseConfig over the config table > row: updown with no up and no down 
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0].up",
         },
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0].down",
         },
       ],
@@ -6885,12 +6885,12 @@ exports[`parseConfig over the config table > row: updown with no up and no down 
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0].up",
     },
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0].down",
     },
   ],
@@ -6911,7 +6911,7 @@ exports[`parseConfig over the config table > row: value reduce wrong 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'sum' | 'max' | 'mean', received 'min'",
+          "message": "Use one of: sum, max, mean.",
           "path": "classes.a.rows[0].reduce",
         },
       ],
@@ -6921,7 +6921,7 @@ exports[`parseConfig over the config table > row: value reduce wrong 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'sum' | 'max' | 'mean', received 'min'",
+      "message": "Use one of: sum, max, mean.",
       "path": "classes.a.rows[0].reduce",
     },
   ],
@@ -6942,12 +6942,12 @@ exports[`parseConfig over the config table > row: value with no query and an unk
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0].query",
         },
         {
           "kind": "schema",
-          "message": "Unknown key "min".",
+          "message": "The panel does not know the key "min": remove it.",
           "path": "classes.a.rows[0].min",
         },
       ],
@@ -6957,12 +6957,12 @@ exports[`parseConfig over the config table > row: value with no query and an unk
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0].query",
     },
     {
       "kind": "schema",
-      "message": "Unknown key "min".",
+      "message": "The panel does not know the key "min": remove it.",
       "path": "classes.a.rows[0].min",
     },
   ],
@@ -7012,7 +7012,7 @@ exports[`parseConfig over the config table > show: unit not a string on a row 1`
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.rows[0].unit",
         },
       ],
@@ -7022,7 +7022,7 @@ exports[`parseConfig over the config table > show: unit not a string on a row 1`
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.rows[0].unit",
     },
   ],
@@ -7043,7 +7043,7 @@ exports[`parseConfig over the config table > sparse: a match list of one hole 1`
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.job",
         },
       ],
@@ -7053,7 +7053,7 @@ exports[`parseConfig over the config table > sparse: a match list of one hole 1`
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.job",
     },
   ],
@@ -7074,7 +7074,7 @@ exports[`parseConfig over the config table > sparse: a match list with a hole af
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.job",
         },
       ],
@@ -7084,7 +7084,7 @@ exports[`parseConfig over the config table > sparse: a match list with a hole af
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.job",
     },
   ],
@@ -7105,7 +7105,7 @@ exports[`parseConfig over the config table > sparse: a match list with a hole be
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.job",
         },
       ],
@@ -7115,7 +7115,7 @@ exports[`parseConfig over the config table > sparse: a match list with a hole be
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.job",
     },
   ],
@@ -7136,7 +7136,7 @@ exports[`parseConfig over the config table > sparse: a match list with a hole be
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.match.job",
         },
       ],
@@ -7146,7 +7146,7 @@ exports[`parseConfig over the config table > sparse: a match list with a hole be
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.match.job",
     },
   ],
@@ -7167,7 +7167,7 @@ exports[`parseConfig over the config table > sparse: a row match list with a hol
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "classes.a.rows[0].match.job",
         },
       ],
@@ -7177,7 +7177,7 @@ exports[`parseConfig over the config table > sparse: a row match list with a hol
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "classes.a.rows[0].match.job",
     },
   ],
@@ -7199,7 +7199,7 @@ exports[`parseConfig over the config table > sparse: override match list with a 
       [
         {
           "kind": "schema",
-          "message": "Invalid input",
+          "message": "This value does not match an allowed form.",
           "path": "overrides.o.match.job",
         },
       ],
@@ -7208,7 +7208,7 @@ exports[`parseConfig over the config table > sparse: override match list with a 
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid input",
+      "message": "This value does not match an allowed form.",
       "path": "overrides.o.match.job",
     },
   ],
@@ -7230,7 +7230,7 @@ exports[`parseConfig over the config table > sparse: override rows with a hole 1
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "overrides.o.rows[0]",
         },
       ],
@@ -7239,7 +7239,7 @@ exports[`parseConfig over the config table > sparse: override rows with a hole 1
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "overrides.o.rows[0]",
     },
   ],
@@ -7260,7 +7260,7 @@ exports[`parseConfig over the config table > sparse: rows of one hole 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0]",
         },
       ],
@@ -7270,7 +7270,7 @@ exports[`parseConfig over the config table > sparse: rows of one hole 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0]",
     },
   ],
@@ -7291,12 +7291,12 @@ exports[`parseConfig over the config table > sparse: rows with a hole and a bad 
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0]",
         },
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[1].query",
         },
       ],
@@ -7306,12 +7306,12 @@ exports[`parseConfig over the config table > sparse: rows with a hole and a bad 
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0]",
     },
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[1].query",
     },
   ],
@@ -7332,7 +7332,7 @@ exports[`parseConfig over the config table > sparse: rows with a hole at the end
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[1]",
         },
       ],
@@ -7342,7 +7342,7 @@ exports[`parseConfig over the config table > sparse: rows with a hole at the end
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[1]",
     },
   ],
@@ -7363,7 +7363,7 @@ exports[`parseConfig over the config table > sparse: rows with a hole before a r
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[0]",
         },
       ],
@@ -7373,7 +7373,7 @@ exports[`parseConfig over the config table > sparse: rows with a hole before a r
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[0]",
     },
   ],
@@ -7394,7 +7394,7 @@ exports[`parseConfig over the config table > sparse: rows with a hole in the mid
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.rows[1]",
         },
       ],
@@ -7404,7 +7404,7 @@ exports[`parseConfig over the config table > sparse: rows with a hole in the mid
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.rows[1]",
     },
   ],
@@ -7425,7 +7425,7 @@ exports[`parseConfig over the config table > text: a list 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received array",
+          "message": "Use an object value here.",
           "path": "classes.a.text",
         },
       ],
@@ -7435,7 +7435,7 @@ exports[`parseConfig over the config table > text: a list 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received array",
+      "message": "Use an object value here.",
       "path": "classes.a.text",
     },
   ],
@@ -7456,7 +7456,7 @@ exports[`parseConfig over the config table > text: an unknown key 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Unknown key "kind".",
+          "message": "The panel does not know the key "kind": remove it.",
           "path": "classes.a.text.kind",
         },
       ],
@@ -7466,7 +7466,7 @@ exports[`parseConfig over the config table > text: an unknown key 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "kind".",
+      "message": "The panel does not know the key "kind": remove it.",
       "path": "classes.a.text.kind",
     },
   ],
@@ -7487,7 +7487,7 @@ exports[`parseConfig over the config table > text: decimals NaN 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected number, received nan",
+          "message": "Use a number value here.",
           "path": "classes.a.text.decimals",
         },
       ],
@@ -7497,7 +7497,7 @@ exports[`parseConfig over the config table > text: decimals NaN 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected number, received nan",
+      "message": "Use a number value here.",
       "path": "classes.a.text.decimals",
     },
   ],
@@ -7590,7 +7590,7 @@ exports[`parseConfig over the config table > text: decimals a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected number, received string",
+          "message": "Use a number value here.",
           "path": "classes.a.text.decimals",
         },
       ],
@@ -7600,7 +7600,7 @@ exports[`parseConfig over the config table > text: decimals a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected number, received string",
+      "message": "Use a number value here.",
       "path": "classes.a.text.decimals",
     },
   ],
@@ -7765,12 +7765,12 @@ exports[`parseConfig over the config table > text: label and unit not strings 1`
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.text.label",
         },
         {
           "kind": "schema",
-          "message": "Expected string, received null",
+          "message": "Use a string value here.",
           "path": "classes.a.text.unit",
         },
       ],
@@ -7780,12 +7780,12 @@ exports[`parseConfig over the config table > text: label and unit not strings 1`
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.text.label",
     },
     {
       "kind": "schema",
-      "message": "Expected string, received null",
+      "message": "Use a string value here.",
       "path": "classes.a.text.unit",
     },
   ],
@@ -7806,7 +7806,7 @@ exports[`parseConfig over the config table > text: not an object 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected object, received string",
+          "message": "Use an object value here.",
           "path": "classes.a.text",
         },
       ],
@@ -7816,7 +7816,7 @@ exports[`parseConfig over the config table > text: not an object 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected object, received string",
+      "message": "Use an object value here.",
       "path": "classes.a.text",
     },
   ],
@@ -7837,7 +7837,7 @@ exports[`parseConfig over the config table > text: query a number 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected string, received number",
+          "message": "Use a string value here.",
           "path": "classes.a.text.query",
         },
       ],
@@ -7847,7 +7847,7 @@ exports[`parseConfig over the config table > text: query a number 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected string, received number",
+      "message": "Use a string value here.",
       "path": "classes.a.text.query",
     },
   ],
@@ -7868,7 +7868,7 @@ exports[`parseConfig over the config table > text: query empty 1`] = `
       [
         {
           "kind": "schema",
-          "message": "String must contain at least 1 character(s)",
+          "message": "Write at least one character.",
           "path": "classes.a.text.query",
         },
       ],
@@ -7878,7 +7878,7 @@ exports[`parseConfig over the config table > text: query empty 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "String must contain at least 1 character(s)",
+      "message": "Write at least one character.",
       "path": "classes.a.text.query",
     },
   ],
@@ -7899,7 +7899,7 @@ exports[`parseConfig over the config table > text: query missing 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Required",
+          "message": "This setting is necessary: add it.",
           "path": "classes.a.text.query",
         },
       ],
@@ -7909,7 +7909,7 @@ exports[`parseConfig over the config table > text: query missing 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Required",
+      "message": "This setting is necessary: add it.",
       "path": "classes.a.text.query",
     },
   ],
@@ -7930,7 +7930,7 @@ exports[`parseConfig over the config table > text: reduce not a string 1`] = `
       [
         {
           "kind": "schema",
-          "message": "Expected 'sum' | 'max' | 'mean', received number",
+          "message": "Use one of: sum, max, mean.",
           "path": "classes.a.text.reduce",
         },
       ],
@@ -7940,7 +7940,7 @@ exports[`parseConfig over the config table > text: reduce not a string 1`] = `
   "report": [
     {
       "kind": "schema",
-      "message": "Expected 'sum' | 'max' | 'mean', received number",
+      "message": "Use one of: sum, max, mean.",
       "path": "classes.a.text.reduce",
     },
   ],
@@ -7961,7 +7961,7 @@ exports[`parseConfig over the config table > text: reduce with a wrong value 1`]
       [
         {
           "kind": "schema",
-          "message": "Invalid enum value. Expected 'sum' | 'max' | 'mean', received 'avg'",
+          "message": "Use one of: sum, max, mean.",
           "path": "classes.a.text.reduce",
         },
       ],
@@ -7971,7 +7971,7 @@ exports[`parseConfig over the config table > text: reduce with a wrong value 1`]
   "report": [
     {
       "kind": "schema",
-      "message": "Invalid enum value. Expected 'sum' | 'max' | 'mean', received 'avg'",
+      "message": "Use one of: sum, max, mean.",
       "path": "classes.a.text.reduce",
     },
   ],
@@ -7992,7 +7992,7 @@ exports[`parseConfig over the config table > text: the key __proto__ is unknown 
       [
         {
           "kind": "schema",
-          "message": "Unknown key "__proto__".",
+          "message": "The panel does not know the key "__proto__": remove it.",
           "path": "classes.a.text.__proto__",
         },
       ],
@@ -8002,7 +8002,7 @@ exports[`parseConfig over the config table > text: the key __proto__ is unknown 
   "report": [
     {
       "kind": "schema",
-      "message": "Unknown key "__proto__".",
+      "message": "The panel does not know the key "__proto__": remove it.",
       "path": "classes.a.text.__proto__",
     },
   ],

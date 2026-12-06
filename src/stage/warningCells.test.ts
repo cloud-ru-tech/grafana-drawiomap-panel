@@ -4,7 +4,7 @@ import type { Use } from '../binding/uses';
 import type { CellIndex } from '../types';
 import type { QueryFailure } from './queryFailures';
 import type { ReportGroup } from './reportView';
-import { cellsOfRefIds, failureCells, groupCells, inIndex, panelWarning } from './warningCells';
+import { cellsOfRefIds, failureCells, groupCells, inIndex } from './warningCells';
 
 const bindsTo = (refId: string, kind: Use['kind'] = 'status'): Use =>
   ({ kind, refId, match: {}, path: `x.${refId}` }) as Use;
@@ -41,7 +41,8 @@ describe('the cells of a warning', () => {
   it('a failed query: every cell that binds one of its queries (status, rows, link halves)', () => {
     const failure: QueryFailure = {
       datasource: 'VM',
-      cause: 'is not reachable',
+      datasourceKind: 'name',
+      causeKind: 'dns',
       details: '',
       queries: [{ refId: 'cpu' }, { refId: 'rx' }],
     };
@@ -61,11 +62,6 @@ describe('the cells of a warning', () => {
     ] as ReportEntry[]) {
       expect(groupCells(group(entry), uses), entry.kind).toEqual([]);
     }
-    expect(panelWarning('The panel ignores 1 rule', 'legacy-rules')).toEqual({
-      key: JSON.stringify(['panel', 'legacy-rules']),
-      text: 'The panel ignores 1 rule',
-      cells: [],
-    });
   });
 
   it('keeps only the cells of the diagram, each one time', () => {

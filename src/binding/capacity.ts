@@ -171,7 +171,7 @@ export function capacityV4(input: CapacityV4Input): {
     if (!speeds.has(refId)) {
       const r = speedOf(input.series(refId));
       if ('reason' in r && r.reason !== undefined) {
-        report.push({ kind: 'capacity-fallback', cls, reason: r.reason, cellIds });
+        report.push({ kind: 'capacity-fallback', cls, reason: r.reason, refId, cellIds });
       }
       speeds.set(refId, 'bits' in r ? r.bits : undefined);
     }

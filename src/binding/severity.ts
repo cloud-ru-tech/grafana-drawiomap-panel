@@ -2,7 +2,7 @@ import type { GrafanaTheme2 } from '@grafana/data';
 import { colorChannels } from './color';
 
 /**
- * The severity of a displayed value (spec 3.4). It decides only three things: the worst of N series, the status band
+ * The severity of a displayed value (spec 3.4). It decides only three things: the worst of N series, the problem list
  * and the legend. The cell paints the exact colour of the value.
  */
 export type Severity = 'down' | 'critical' | 'warning' | 'normal';

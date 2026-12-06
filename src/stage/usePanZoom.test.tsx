@@ -14,7 +14,7 @@ function mounted(): Stage {
   const container = document.createElement('div');
   container.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g data-cell-id="n1"/></svg>';
   const root = container.querySelector('svg') as SVGSVGElement;
-  return { index: buildCellIndex(root), root, base: readViewBox(root), warnings: [], pending: false };
+  return { index: buildCellIndex(root), root, base: readViewBox(root), pending: false };
 }
 
 /** The stage layout and the gesture hook wired as the panel wires them; `reset` is the reset button. */
