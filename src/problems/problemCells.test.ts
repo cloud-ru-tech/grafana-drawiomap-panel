@@ -21,7 +21,7 @@ const uses: CellUses = new Map(
 );
 const group = (...entries: ReportEntry[]): ReportGroup => ({ entries, uses: [] });
 
-describe('the cells of a warning', () => {
+describe('the cells of a problem', () => {
   it('a report group: the union of the cells of its entries', () => {
     expect(
       groupCells(
@@ -54,7 +54,7 @@ describe('the cells of a warning', () => {
     expect(cellsOfRefIds(uses, new Set(['tx']))).toEqual(['l']);
   });
 
-  it('a panel-level warning has no cells', () => {
+  it('a panel-level problem has no cells', () => {
     for (const entry of [
       { kind: 'schema', path: 'classes.n', message: 'bad' },
       { kind: 'yaml', line: 3, message: 'bad' },

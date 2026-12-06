@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { css, cx } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { IconButton, useStyles2, useTheme2 } from '@grafana/ui';
-import { formatProblemParts, problemColor, type ProblemDetailPart, type ProblemItem } from '../stage/problems';
+import { formatProblemParts, problemColor, type ProblemDetailPart, type ProblemItem } from '../problems/problems';
 import { useRowHighlight } from './rowHighlight';
 import type { ProblemHighlight } from '../legend/highlightStore';
 

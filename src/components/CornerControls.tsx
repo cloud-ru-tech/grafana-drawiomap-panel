@@ -14,7 +14,7 @@ import { SandboxPortal } from '../util/sandboxHost';
 import { inPortalControl, TooltipBox } from '../visuals/ChartHover';
 import { getTipStyles, useAnchoredTip } from './anchoredTip';
 import { ProblemList } from './ProblemList';
-import { problemColor, worstSeverity, type ProblemItem } from '../stage/problems';
+import { problemColor, worstSeverity, type ProblemItem } from '../problems/problems';
 import { followTop } from '../util/followViewport';
 import { CONTROL_OPEN_ATTR } from '../interact/useCardState';
 import { problemLit, type ProblemHighlight } from '../legend/highlightStore';

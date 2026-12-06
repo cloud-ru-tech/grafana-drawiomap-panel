@@ -6,9 +6,9 @@ import { CornerControls, LIST_FADED } from './CornerControls';
 import { CONTROL_OPEN_ATTR } from '../interact/useCardState';
 import { createHighlightStore, type ProblemHighlight } from '../legend/highlightStore';
 import { ProblemList } from './ProblemList';
-import type { ProblemItem, ProblemSeverity } from '../stage/problems';
-import { groupCells } from '../stage/problemCells';
-import { groupIdentity, groupReport } from '../stage/reportView';
+import type { ProblemItem, ProblemSeverity } from '../problems/problems';
+import { groupCells } from '../problems/problemCells';
+import { groupIdentity, groupReport } from '../problems/reportView';
 import type { ReportEntry } from '../binding/report';
 
 let currentTheme = createTheme();

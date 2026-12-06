@@ -14,10 +14,10 @@ import {
   reportUse,
   type ReportGroup,
   type ReportPick,
-} from '../../stage/reportView';
+} from '../../problems/reportView';
 import type { reportCounts, SeriesCounts } from '../split/reportCounts';
 
-export { classOfPath, entryTarget, type EntryTarget, type ReportPick } from '../../stage/reportView';
+export { classOfPath, entryTarget, type EntryTarget, type ReportPick } from '../../problems/reportView';
 
 const classPath = (cls: string, ...rest: string[]) => yamlPath(['classes', cls, ...rest]);
 

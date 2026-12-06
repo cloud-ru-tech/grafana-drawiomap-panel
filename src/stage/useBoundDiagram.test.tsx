@@ -19,8 +19,8 @@ import { buildCard } from '../interact/cardModel';
 import { REPORT_KINDS, type ReportEntry } from '../binding/report';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex } from '../types';
-import { buildProblems } from './problems';
-import { reportEntrySummary } from './reportView';
+import { buildProblems } from '../problems/problems';
+import { reportEntrySummary } from '../problems/reportView';
 import { useBoundDiagram, type BoundDiagramInputs } from './useBoundDiagram';
 
 vi.mock('../binding/bind', async (importOriginal) => {
