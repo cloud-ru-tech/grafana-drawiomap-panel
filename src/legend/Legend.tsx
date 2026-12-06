@@ -13,6 +13,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
   legend: css`
     position: absolute;
     z-index: 1;
+    /* the controls overlay around the legend takes no pointer */
+    pointer-events: auto;
     box-sizing: border-box;
     /* The size must not depend on the place: an absolute box shrinks near the right edge, and the clamp would loop. */
     width: max-content;
@@ -209,21 +211,30 @@ export const Legend = React.forwardRef<HTMLElement, Props>(function Legend(
     if (!m || (m.area.width === 0 && m.area.height === 0)) {
       return;
     }
+    const el = rootRef.current;
     const p = posRef.current;
     if (p === null) {
       const top = typeof style?.top === 'number' ? style.top : null;
+      const atBottom = typeof style?.bottom === 'number';
       const maxHeight = Math.max(
         0,
         Math.min(m.area.height - 8, Math.max(24, Math.min(m.area.height / 2, m.area.height - (top ?? 4) - 4)))
       );
+      // The height with the whole panel in view. A cap cuts the content (the cap of the corner, or of the visible part
+      // while the legend follows the view): the height of the content and the borders, at most the cap of the corner.
+      // These do not change in a scroll, as the drawn height does. With no cut it is the drawn height.
+      const cut = !!el && el.scrollHeight > el.clientHeight;
+      const height = Math.min(cut ? el.scrollHeight + el.offsetHeight - el.clientHeight : m.box.height, maxHeight);
       // the top offset (the reset button and problem icon) never pushes the legend out of a short panel
-      const height = Math.min(Math.max(m.box.height, rootRef.current?.scrollHeight ?? 0), maxHeight);
       const fitTop = top === null ? null : Math.max(0, Math.min(top, m.area.height - height));
       setCornerFit((c) => (c?.maxHeight === maxHeight && c.top === fitTop ? c : { maxHeight, top: fitTop }));
-      // the layout place, without the translate that follows the scroll: the timestamp moves by the same translate
-      const parent = rootRef.current?.parentElement;
-      const shift = parent ? followShift(parent, typeof style?.bottom === 'number') : 0;
-      onCornerBox?.({ ...m.origin, y: m.origin.y - shift, ...m.box });
+      // The box with the whole panel in view: the layout place, without the translate that follows the scroll, at the
+      // height above (a bottom legend keeps its bottom edge). A scroll of the page then reports the same box: the
+      // panel does not render in a scroll, and the timestamp, which moves by the same translate, keeps its place.
+      const parent = el?.parentElement;
+      const shift = parent ? followShift(parent, atBottom) : 0;
+      const y = m.origin.y - shift - (atBottom ? height - m.box.height : 0);
+      onCornerBox?.({ x: m.origin.x, y, width: m.box.width, height });
       return;
     }
     setCornerFit(null);

@@ -1,8 +1,9 @@
 import React, { createRef } from 'react';
 import { createTheme } from '@grafana/data';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { Legend } from './Legend';
+import { FOLLOW_BOTTOM, FOLLOW_TOP, FOLLOW_VISIBLE } from '../util/followViewport';
 
 /** The height limit of a legend at its corner, without the cap of the visible part (`followMaxHeight`). */
 const cornerCap = (legend: HTMLElement) =>
@@ -242,6 +243,8 @@ describe('Legend', () => {
     // The panel is 400 x 300. The legend is 100 x 40 and starts in the bottom-right corner (x 290, y 250).
     const PANEL = { w: 400, h: 300 };
     const SIZE = { w: 100, h: 40 };
+    // the legend follows the scroll of the page: drawn `dy` px from its layout place
+    const DRAWN = { dy: 0 };
     const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect');
     spy.mockImplementation(function (this: Element) {
       const rect = (x: number, y: number, w: number, h: number) =>
@@ -249,13 +252,15 @@ describe('Legend', () => {
       if (this instanceof HTMLElement && this.dataset.testid === 'dmap-legend') {
         const x = this.style.left ? parseFloat(this.style.left) : PANEL.w - SIZE.w - 10;
         const y = this.style.top ? parseFloat(this.style.top) : PANEL.h - SIZE.h - 10;
-        return rect(x, y, SIZE.w, SIZE.h);
+        return rect(x, y + DRAWN.dy, SIZE.w, SIZE.h);
       }
       return rect(0, 0, PANEL.w, PANEL.h);
     });
     afterEach(() => {
       spy.mockClear();
       PANEL.h = 300;
+      SIZE.h = 40;
+      DRAWN.dy = 0;
     });
     const at = (legend: HTMLElement) => ({ x: parseFloat(legend.style.left), y: parseFloat(legend.style.top) });
     const drag = (handle: HTMLElement, from: [number, number], to: [number, number]) => {
@@ -332,6 +337,70 @@ describe('Legend', () => {
       expect(onCornerBox.mock.calls.slice(calls).every(([b]) => b?.x === 290)).toBe(true);
       rerender(<Legend blocks={[]} collapsed onHighlight={onHighlight} onCornerBox={onCornerBox} />);
       expect(onCornerBox).toHaveBeenLastCalledWith(null);
+    });
+    it('a page scroll that moves the legend and cuts it to the visible part reports the same corner box', () => {
+      const resized: Array<() => void> = [];
+      class Observer {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      }
+      vi.stubGlobal('ResizeObserver', Observer);
+      try {
+        const onCornerBox = vi.fn();
+        const { legend } = view({
+          collapsed: false,
+          corner: 'bottom-right',
+          style: { right: 10, bottom: 10 },
+          onCornerBox,
+        });
+        const corner = { x: 290, y: 250, width: 100, height: 40 };
+        expect(onCornerBox).toHaveBeenLastCalledWith(corner);
+        const calls = onCornerBox.mock.calls.length;
+        // The bottom of the panel is 120 px below the view and 30 px of the panel show: the legend moves up by 120 px
+        // and is 22 px high (its bottom edge stays), 18 px of its content are cut.
+        legend.parentElement!.style.setProperty(FOLLOW_BOTTOM, '120px');
+        legend.parentElement!.style.setProperty(FOLLOW_VISIBLE, '30px');
+        SIZE.h = 22;
+        DRAWN.dy = -120;
+        Object.defineProperty(legend, 'scrollHeight', { configurable: true, value: 38 });
+        Object.defineProperty(legend, 'clientHeight', { configurable: true, value: 20 });
+        Object.defineProperty(legend, 'offsetHeight', { configurable: true, value: 22 });
+        act(() => resized.forEach((callback) => callback()));
+        expect(onCornerBox.mock.calls.length).toBeGreaterThan(calls);
+        // every report of the scroll is the box at the corner with the whole panel in view
+        expect(onCornerBox.mock.calls.slice(calls).every(([b]) => JSON.stringify(b) === JSON.stringify(corner))).toBe(
+          true
+        );
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+    it('a top legend that follows the scroll reports its layout place', () => {
+      const onCornerBox = vi.fn();
+      const { legend, rerender, onHighlight } = view({
+        collapsed: true,
+        corner: 'top-left',
+        style: { left: 4, top: 40 },
+        onCornerBox,
+      });
+      legend.parentElement!.style.setProperty(FOLLOW_TOP, '75px');
+      DRAWN.dy = 75;
+      // a new corner style measures again
+      rerender(
+        <Legend
+          blocks={blocks}
+          collapsed
+          onHighlight={onHighlight}
+          corner="top-left"
+          style={{ left: 4, top: 44 }}
+          onCornerBox={onCornerBox}
+        />
+      );
+      // drawn at 115 px, 75 px below its layout place
+      expect(onCornerBox).toHaveBeenLastCalledWith({ x: 4, y: 40, width: 100, height: 40 });
     });
     it('reports its box again when the corner changes between the bottom corners', () => {
       const onCornerBox = vi.fn();

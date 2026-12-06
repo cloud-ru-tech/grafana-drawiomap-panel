@@ -42,7 +42,7 @@ import { describeQueries } from '../stage/queryFailures';
 import { buildProblems } from '../stage/problems';
 import { ChartLayer, chartUsesV4 } from '../visuals/ChartLayer';
 import { inPortalControl } from '../visuals/ChartHover';
-import { useFollowViewport } from '../util/followViewport';
+import { FOLLOWING_ATTR, useFollowViewport } from '../util/followViewport';
 import { legendCorners } from './legendCorners';
 import { LastDataStamp } from './LastDataStamp';
 import { lastSampleTime } from '../query/frames';
@@ -146,6 +146,24 @@ const styles = {
     }
     & svg.${LEGEND_ACTIVE} .${LEGEND_MEMBER}:not(.${LEGEND_HIT}):not(:has(.${LEGEND_HIT})) {
       opacity: 0.2;
+    }
+  `,
+  /*
+   * The controls over the diagram: the corner row, the last data timestamp and the legend. They are in a box of their
+   * own beside the stage, not around it: the offsets that follow the scroll of the page (useFollowViewport) are
+   * inherited CSS variables of this box, so a scroll computes the style of these items only, never of the svg.
+   * The box takes no pointer (the items do) and is above the focus ring of a cell (z-index 1, later in the panel),
+   * below the cards (z-index 3). In it the timestamp and the legend (z-index 1) are below the corner row (z-index 2).
+   */
+  controls: css`
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    contain: layout style;
+    /* while the items follow the scroll, each one is a layer of its own: a move paints nothing again */
+    &[${FOLLOWING_ATTR}] > * {
+      will-change: transform;
     }
   `,
   empty: css`
@@ -261,6 +279,8 @@ function DrawioMapPanelView(props: ViewProps) {
     wrapperRef.current = element;
     setWrapperEl(element);
   }, []);
+  // the box of the controls: the corner row, the timestamp and the legend
+  const [controlsEl, setControlsEl] = useState<HTMLDivElement | null>(null);
   const zoomMode = opts.zoom.mode;
   const zoomPercent = opts.zoom.percent;
   const wheelZoom = opts.zoom.wheel;
@@ -352,8 +372,9 @@ function DrawioMapPanelView(props: ViewProps) {
     showProblems,
   ]);
 
-  // The corner row, the legend and the timestamp stay in the part of the panel that the page shows.
-  useFollowViewport(wrapperEl);
+  // The corner row, the legend and the timestamp stay in the part of the panel that the page shows. The offsets go
+  // on the box of the controls, not on the wrapper: the wrapper holds the svg.
+  useFollowViewport(wrapperEl, controlsEl);
   const stageHeight = Math.max(1, height);
 
   // The open card: the bindings or the diagram changed and its cell has no patch now. The card host renders in this
@@ -409,10 +430,14 @@ function DrawioMapPanelView(props: ViewProps) {
   const legendRef = useRef<HTMLElement>(null);
   // The last data timestamp shares the bottom row with the legend: it reads the box of the legend at its corner.
   const [legendBox, setLegendBox] = useState<Box | null>(null);
+  // A box less than 1 px from the last one is the last one, and the view does not render: the timestamp keeps 4 px
+  // from the legend and needs no finer place. While the page scrolls and cuts the legend to the visible part, the
+  // legend reports its height from whole px of its content, and its place in client px: the same box can then differ
+  // by a part of a px.
   const onLegendBox = useCallback(
     (b: Box | null) =>
       setLegendBox((old) =>
-        old && b && old.x === b.x && old.y === b.y && old.width === b.width && old.height === b.height ? old : b
+        old && b && (['x', 'y', 'width', 'height'] as const).every((k) => Math.abs(old[k] - b[k]) < 1) ? old : b
       ),
     []
   );
@@ -650,34 +675,36 @@ function DrawioMapPanelView(props: ViewProps) {
       ) : null}
       {stage.error ? <div className={styles.empty}>{stage.error}</div> : null}
       <CellFocusRing stage={stage} wrapperRef={wrapperRef} container={viewport} />
-      <CornerControls
-        ref={corner}
-        zoomed={panZoom.zoomed}
-        editing={editing}
-        width={width}
-        problems={problems}
-        staleColor={staleColor}
-        light={lightProblem}
-        onReset={resetView}
-        onRowHeight={setCornerRow}
-        fitRows={canFit ? fitRows : 0}
-        onFitHeight={() => fitGridHeight(props.id, fitRows)}
-        onEditBindings={() => {
-          dispatch({ type: 'close' });
-          props.onEditBindings();
-        }}
-      />
-      {lastTime === undefined ? null : (
-        <LastDataStamp
-          ref={stampRef}
-          time={lastTime}
-          timeZone={timeZone}
-          corner={legendCorner}
-          legend={legendOptions.show ? legendBox : null}
-          area={{ width, height }}
+      <div ref={setControlsEl} className={styles.controls} data-testid="dmap-controls">
+        <CornerControls
+          ref={corner}
+          zoomed={panZoom.zoomed}
+          editing={editing}
+          width={width}
+          problems={problems}
+          staleColor={staleColor}
+          light={lightProblem}
+          onReset={resetView}
+          onRowHeight={setCornerRow}
+          fitRows={canFit ? fitRows : 0}
+          onFitHeight={() => fitGridHeight(props.id, fitRows)}
+          onEditBindings={() => {
+            dispatch({ type: 'close' });
+            props.onEditBindings();
+          }}
         />
-      )}
-      {legend}
+        {lastTime === undefined ? null : (
+          <LastDataStamp
+            ref={stampRef}
+            time={lastTime}
+            timeZone={timeZone}
+            corner={legendCorner}
+            legend={legendOptions.show ? legendBox : null}
+            area={{ width, height }}
+          />
+        )}
+        {legend}
+      </div>
       <CardHost
         store={cardStore}
         cardRef={cards.cardRef}

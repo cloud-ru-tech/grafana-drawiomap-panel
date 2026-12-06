@@ -1,13 +1,50 @@
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  findBars,
   FOLLOW_BOTTOM,
   FOLLOW_TOP,
+  FOLLOW_VISIBLE,
+  FOLLOWING_ATTR,
   followMaxHeight,
   followOffsets,
   followShift,
   useFollowViewport,
+  visibleSpan,
 } from './followViewport';
+
+/** An element with a fixed box in client px. */
+function boxed(x: number, y: number, width: number, height: number, style = ''): HTMLElement {
+  const el = document.createElement('div');
+  el.style.cssText = style;
+  el.getBoundingClientRect = () => new DOMRect(x, y, width, height);
+  document.body.append(el);
+  return el;
+}
+
+/** `document.elementFromPoint` of the test: the first of `layers` (top first) whose box holds the point. */
+function hitTest(layers: () => HTMLElement[]) {
+  const hit = vi.fn((x: number, y: number) => {
+    for (const el of layers()) {
+      const r = el.getBoundingClientRect();
+      if (el.isConnected && r.left <= x && x < r.right && r.top <= y && y < r.bottom) {
+        return el;
+      }
+    }
+    return null;
+  });
+  // jsdom has no elementFromPoint
+  Object.defineProperty(document, 'elementFromPoint', { value: hit, configurable: true });
+  return hit;
+}
+
+afterEach(() => {
+  // the logic project shares one document: no test leaves a hit test, an observer or an element in it
+  delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
 
 describe('followOffsets', () => {
   const panel = { top: 100, bottom: 900 };
@@ -146,5 +183,202 @@ describe('useFollowViewport', () => {
     f.restore();
     first.remove();
     second.remove();
+  });
+  it('writes the offsets on the target and never on the panel', () => {
+    const panel = tallPanel();
+    const target = document.createElement('div');
+    panel.append(target);
+    const { unmount } = renderHook(() => useFollowViewport(panel, target));
+    expect(target.style.getPropertyValue(FOLLOW_TOP)).toBe('100px');
+    expect(target.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('52px');
+    expect(target.style.getPropertyValue(FOLLOW_VISIBLE)).toBe('768px');
+    expect(target.hasAttribute(FOLLOWING_ATTR)).toBe(true);
+    // the panel holds the diagram: a custom property on it would compute the style of the whole svg again
+    expect(panel.getAttribute('style') ?? '').toBe('');
+    expect(panel.hasAttribute(FOLLOWING_ATTR)).toBe(false);
+    unmount();
+    expect(target.getAttribute('style') ?? '').toBe('');
+    expect(target.hasAttribute(FOLLOWING_ATTR)).toBe(false);
+  });
+
+  it('has the following mark only while an offset is not 0', () => {
+    const panel = tallPanel();
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    expect(panel.hasAttribute(FOLLOWING_ATTR)).toBe(true);
+    // the whole panel shows
+    panel.getBoundingClientRect = () => new DOMRect(0, 10, 600, 500);
+    document.dispatchEvent(new Event('scroll'));
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('0px');
+    expect(panel.hasAttribute(FOLLOWING_ATTR)).toBe(false);
+    unmount();
+    f.restore();
+  });
+
+  it('a scroll of the page writes the offsets in the event, with no frame', () => {
+    const panel = tallPanel();
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    panel.getBoundingClientRect = () => new DOMRect(0, -140, 600, 920);
+    document.dispatchEvent(new Event('scroll'));
+    // no frame ran: the items move in the frame of the scroll
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('140px');
+    expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('12px');
+    // a scroll of an element around the panel counts too
+    panel.getBoundingClientRect = () => new DOMRect(0, -150, 600, 920);
+    document.body.dispatchEvent(new Event('scroll'));
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('150px');
+    unmount();
+    f.restore();
+  });
+
+  it('a scroll inside the panel or in another element writes nothing', () => {
+    const panel = tallPanel();
+    const inner = document.createElement('div');
+    panel.append(inner);
+    const other = document.createElement('div');
+    document.body.append(other);
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    panel.getBoundingClientRect = () => new DOMRect(0, -140, 600, 920);
+    // scroll does not bubble: the capture listener of the window sees each one
+    inner.dispatchEvent(new Event('scroll'));
+    other.dispatchEvent(new Event('scroll'));
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('100px');
+    expect(f.pending()).toBe(0);
+    unmount();
+    f.restore();
+  });
+
+  it('a scroll reads the boxes of the known bars; the hit tests run again at an interval and after the scroll', () => {
+    vi.useFakeTimers();
+    const header = boxed(0, 0, 1024, 80, 'position: fixed');
+    const panel = boxed(0, 200, 600, 920);
+    const hit = hitTest(() => [header, panel]);
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    // the header is not over the panel yet: it is known from the column above the panel
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('0px');
+    const atMount = hit.mock.calls.length;
+    expect(atMount).toBeGreaterThan(0);
+    for (const top of [100, 20, -60]) {
+      panel.getBoundingClientRect = () => new DOMRect(0, top, 600, 920);
+      document.dispatchEvent(new Event('scroll'));
+    }
+    // the top of the panel is 60 px above the view and the header covers 80 px more
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('140px');
+    expect(hit.mock.calls.length).toBe(atMount);
+    expect(f.pending()).toBe(0);
+    // the interval: one frame finds the bars again
+    vi.advanceTimersByTime(200);
+    expect(f.pending()).toBe(1);
+    f.run();
+    expect(hit.mock.calls.length).toBeGreaterThan(atMount);
+    const afterProbe = hit.mock.calls.length;
+    // no scroll since: the timer ends, and nothing runs while the page is still
+    vi.advanceTimersByTime(1000);
+    expect(f.pending()).toBe(0);
+    expect(hit.mock.calls.length).toBe(afterProbe);
+    expect(vi.getTimerCount()).toBe(0);
+    unmount();
+    f.restore();
+  });
+
+  it('a bar that left the page counts no more, and the next frame finds the bars again', () => {
+    const toast = boxed(0, 0, 1024, 80, 'position: fixed');
+    const panel = boxed(0, -60, 600, 920);
+    hitTest(() => [toast, panel]);
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('140px');
+    toast.remove();
+    toast.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+    document.dispatchEvent(new Event('scroll'));
+    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('60px');
+    expect(f.pending()).toBe(1);
+    unmount();
+    f.restore();
+  });
+
+  it('a resize of the window observes the content of the new scrolling ancestors', () => {
+    const observed: Element[][] = [];
+    class Observer {
+      private readonly list: Element[] = [];
+      constructor() {
+        observed.push(this.list);
+      }
+      observe(el: Element) {
+        this.list.push(el);
+      }
+      disconnect() {
+        this.list.length = 0;
+      }
+    }
+    vi.stubGlobal('ResizeObserver', Observer);
+    const scroller = document.createElement('div');
+    const content = document.createElement('div');
+    const panel = document.createElement('div');
+    panel.getBoundingClientRect = () => new DOMRect(0, -100, 600, 920);
+    content.append(panel);
+    scroller.append(content);
+    document.body.append(scroller);
+    const f = frames();
+    const { unmount } = renderHook(() => useFollowViewport(panel));
+    expect(observed[0]).toEqual([panel, document.body]);
+    // a narrow window: the element around the panel scrolls now
+    scroller.style.overflowY = 'auto';
+    window.dispatchEvent(new Event('resize'));
+    expect(observed[0]).toEqual([panel, content, document.body]);
+    scroller.style.overflowY = '';
+    window.dispatchEvent(new Event('resize'));
+    expect(observed[0]).toEqual([panel, document.body]);
+    unmount();
+    expect(observed[0]).toEqual([]);
+    f.restore();
+  });
+});
+
+describe('findBars and visibleSpan', () => {
+  it('finds the bars in the column of the panel from the top of the view, also before they are over the panel', () => {
+    const header = boxed(0, 0, 1024, 80, 'position: fixed');
+    const controls = boxed(0, 80, 1024, 64, 'position: sticky');
+    const panel = boxed(100, 200, 600, 920);
+    hitTest(() => [header, controls, panel]);
+    const bars = findBars(panel, []);
+    expect(bars).toEqual([header, controls]);
+    // no bar is over the panel
+    expect(visibleSpan(panel.getBoundingClientRect(), [], bars)).toEqual({ top: 200, bottom: 768 });
+    // the panel moved up below the two bars
+    expect(visibleSpan(new DOMRect(100, 20, 600, 920), [], bars)).toEqual({ top: 144, bottom: 768 });
+  });
+
+  it('finds a bar over the top of the panel that does not start at the top of the view', () => {
+    const content = boxed(0, 0, 1024, 60);
+    const bar = boxed(0, 60, 1024, 50, 'position: sticky');
+    const panel = boxed(0, 70, 600, 920);
+    hitTest(() => [bar, content, panel]);
+    // the column from the top of the view ends at the content: the bar is found at the top of the panel
+    expect(findBars(panel, [])).toEqual([bar]);
+  });
+
+  it('a dialog, an element around the panel and an element of the panel are no bars', () => {
+    const around = boxed(0, 0, 1024, 100, 'position: sticky');
+    const panel = boxed(0, 0, 600, 920);
+    around.append(panel);
+    const own = boxed(0, 0, 600, 30, 'position: sticky');
+    panel.append(own);
+    // higher than 40 % of the view (768 px)
+    const dialog = boxed(0, 0, 1024, 400, 'position: fixed');
+    const layers = [own, panel, around];
+    hitTest(() => layers);
+    expect(findBars(panel, [])).toEqual([]);
+    layers.unshift(dialog);
+    expect(findBars(panel, [])).toEqual([]);
+  });
+
+  it('cuts the span by the scrolling ancestors and ignores a bar beside the middle of the panel', () => {
+    const clip = boxed(0, 104, 1024, 456);
+    const side = boxed(700, 0, 324, 300, 'position: fixed');
+    expect(visibleSpan(new DOMRect(0, 20, 600, 920), [clip], [side])).toEqual({ top: 104, bottom: 560 });
   });
 });

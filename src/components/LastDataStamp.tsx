@@ -17,6 +17,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
   stamp: css`
     position: absolute;
     z-index: 1;
+    /* the controls overlay around the timestamp takes no pointer */
+    pointer-events: auto;
     box-sizing: border-box;
     width: max-content;
     padding: 5px ${theme.spacing(0.75)};

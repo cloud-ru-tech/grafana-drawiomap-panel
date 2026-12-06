@@ -7,6 +7,9 @@ export const FOLLOW_BOTTOM = '--dmap-follow-bottom';
 /** The height in px of the visible part of the panel, while the items follow it; absent when the whole panel shows. */
 export const FOLLOW_VISIBLE = '--dmap-follow-visible';
 
+/** The attribute of the element with the offsets while an offset is not 0: the items are on their own layers. */
+export const FOLLOWING_ATTR = 'data-dmap-following';
+
 /** The CSS `translate` of an item at the top of the panel. */
 export const followTop = `0 var(${FOLLOW_TOP}, 0px)`;
 /** The CSS `translate` of an item at the bottom of the panel. */
@@ -27,11 +30,11 @@ export const followMaxHeight = (px: number, inset: number) =>
   `min(${px}px, max(${Math.min(px, 24)}px, calc(var(${FOLLOW_VISIBLE}, ${px + inset}px) - ${inset}px)))`;
 
 /**
- * The px that an item in `panel` is moved by now (down > 0): the CSS variable that `useFollowViewport` wrote. The
- * layout place of the item is its drawn place less this.
+ * The px that an item in `target` is moved by now (down > 0): the CSS variable that `useFollowViewport` wrote on
+ * `target` (the parent of the item). The layout place of the item is its drawn place less this.
  */
-export function followShift(panel: HTMLElement, atBottom: boolean): number {
-  const value = parseFloat(panel.style.getPropertyValue(atBottom ? FOLLOW_BOTTOM : FOLLOW_TOP)) || 0;
+export function followShift(target: HTMLElement, atBottom: boolean): number {
+  const value = parseFloat(target.style.getPropertyValue(atBottom ? FOLLOW_BOTTOM : FOLLOW_TOP)) || 0;
   return atBottom ? -value : value;
 }
 
@@ -39,6 +42,12 @@ export function followShift(panel: HTMLElement, atBottom: boolean): number {
 export interface Span {
   top: number;
   bottom: number;
+}
+
+/** The edges of a box in client px (a `DOMRect` has them). */
+export interface Edges extends Span {
+  left: number;
+  right: number;
 }
 
 /** The scrolling ancestors of `el` (they clip it), read once: the layout of the page around a panel seldom changes. */
@@ -69,40 +78,98 @@ function barOf(hit: Element | null, panel: Element, viewHeight: number): Element
   return undefined;
 }
 
-/**
- * The part of `panel` that the user can see, in client px: the visual viewport, cut by the scrolling ancestors and by
- * the bars of the page over the top of the panel (the Grafana header and the dashboard controls). The bars are found
- * with a hit test, so the panel needs no knowledge of the Grafana layout. Grafana has no bar at the bottom: the bottom
- * is not hit-tested, so a sheet or a dialog there never counts.
- */
-export function visibleSpan(panel: Element, clips: readonly Element[], r = panel.getBoundingClientRect()): Span {
+/** The visual viewport, in client px. */
+function viewRect(): { top: number; height: number; left: number; width: number } {
   const viewport = window.visualViewport;
-  const viewTop = viewport?.offsetTop ?? 0;
-  const viewHeight = viewport?.height ?? window.innerHeight;
-  const viewLeft = viewport?.offsetLeft ?? 0;
-  const viewWidth = viewport?.width ?? window.innerWidth;
-  let top = Math.max(r.top, viewTop);
-  let bottom = Math.min(r.bottom, viewTop + viewHeight);
+  return {
+    top: viewport?.offsetTop ?? 0,
+    height: viewport?.height ?? window.innerHeight,
+    left: viewport?.offsetLeft ?? 0,
+    width: viewport?.width ?? window.innerWidth,
+  };
+}
+
+/** The part of the box `r` that the view and the scrolling ancestors show, and the x of the hit tests in it. */
+function clippedSpan(r: Edges, clips: readonly Element[]): Span & { x: number } {
+  const view = viewRect();
+  let top = Math.max(r.top, view.top);
+  let bottom = Math.min(r.bottom, view.top + view.height);
   for (const clip of clips) {
     const c = clip.getBoundingClientRect();
     top = Math.max(top, c.top);
     bottom = Math.min(bottom, c.bottom);
   }
-  if (typeof document.elementFromPoint !== 'function' || bottom <= top) {
-    return { top, bottom };
+  const left = Math.max(r.left, view.left);
+  const right = Math.min(r.right, view.left + view.width);
+  const x = Math.min(Math.max((left + right) / 2, view.left), view.left + view.width - 1);
+  return { top, bottom, x };
+}
+
+/** The most bars in one column: the Grafana header, the dashboard controls, and one more. */
+const MAX_BARS = 3;
+
+/**
+ * The bars of the page that are over the panel now, or that a scroll can bring over it: the fixed and sticky elements
+ * in the column of the panel. They are found with hit tests, so the panel needs no knowledge of the Grafana layout:
+ * from the top of the view down (the Grafana header, then the dashboard controls below it), and at the top of the
+ * visible part of the panel (a bar that the first column missed). Grafana has no bar at the bottom: the bottom is not
+ * hit-tested, so a sheet or a dialog there never counts.
+ *
+ * A hit test and the style reads of its ancestors cost much more than a box read: `useFollowViewport` keeps the bars,
+ * and a scroll reads only their boxes (`visibleSpan`).
+ */
+export function findBars(
+  panel: Element,
+  clips: readonly Element[],
+  r: Edges = panel.getBoundingClientRect()
+): Element[] {
+  if (typeof document.elementFromPoint !== 'function') {
+    return [];
   }
-  const left = Math.max(r.left, viewLeft);
-  const right = Math.min(r.right, viewLeft + viewWidth);
-  const x = Math.min(Math.max((left + right) / 2, viewLeft), viewLeft + viewWidth - 1);
+  const view = viewRect();
+  const span = clippedSpan(r, clips);
+  const bars: Element[] = [];
   // a bar can sit below another bar (the dashboard controls below the header): test again below each one
-  for (let i = 0; i < 3 && bottom > top; i++) {
-    const bar = barOf(document.elementFromPoint(x, top + 1), panel, viewHeight);
-    if (!bar) {
-      break;
+  const column = (from: number) => {
+    let y = from;
+    for (let i = 0; i < MAX_BARS; i++) {
+      const bar = barOf(document.elementFromPoint(span.x, y + 1), panel, view.height);
+      if (!bar) {
+        return;
+      }
+      if (!bars.includes(bar)) {
+        bars.push(bar);
+      }
+      y = Math.max(y + 1, bar.getBoundingClientRect().bottom);
     }
-    top = Math.max(top, bar.getBoundingClientRect().bottom);
+  };
+  column(view.top);
+  if (span.bottom > span.top) {
+    column(span.top);
   }
-  return { top, bottom };
+  return bars;
+}
+
+/**
+ * The part of the box `r` of the panel that the user can see, in client px: the visual viewport, cut by the scrolling
+ * ancestors (`clips`) and by the `bars` of the page over the top of the panel (`findBars`). It reads only boxes: a bar
+ * counts while its box is over the top of the visible part.
+ */
+export function visibleSpan(r: Edges, clips: readonly Element[], bars: readonly Element[]): Span {
+  const span = clippedSpan(r, clips);
+  let top = span.top;
+  if (bars.length && span.bottom > top) {
+    const boxes = bars.map((bar) => bar.getBoundingClientRect());
+    for (let i = 0; i < boxes.length && span.bottom > top; i++) {
+      const y = top + 1;
+      const over = boxes.find((b) => b.top <= y && y < b.bottom && b.left <= span.x && span.x < b.right);
+      if (!over) {
+        break;
+      }
+      top = Math.max(top, over.bottom);
+    }
+  }
+  return { top, bottom: span.bottom };
 }
 
 /**
@@ -122,27 +189,43 @@ export function followOffsets(panel: Span, visible: Span): { top: number; bottom
   return top || bottom ? { top, bottom, visible: Math.round(shown) } : { top: 0, bottom: 0 };
 }
 
+/** While the page scrolls, the bars are found again at this interval in ms, and once more after the last scroll. */
+const PROBE_MS = 200;
+
 /**
  * Keeps the corner row, the legend and the last data timestamp in the visible part of a panel that is taller than the
- * view or partly scrolled out of it. A scroll of the page (of an element around the panel), a resize, or a move of the
- * panel in the view computes the offsets once per frame and writes them as CSS variables on the panel element: the
- * items move with CSS `translate`, with no render. Nothing runs while the page is still, and nothing for a panel out
- * of view. A panel in an iframe (an embedded panel) follows only the scroll inside its own frame.
+ * view or partly scrolled out of it. The offsets are CSS variables on `target`, the element around these items (the
+ * controls overlay of the panel): the items move with CSS `translate`, with no render. `target` must not hold the
+ * diagram: a custom property is inherited, so a write on an ancestor of the svg computes the style of every node of
+ * the diagram again, on each frame of a scroll. `target` has `FOLLOWING_ATTR` while an offset is not 0.
+ *
+ * - A scroll of the page (or of an element around the panel) computes the offsets at once, in the scroll event: the
+ *   browser sends it once per frame, before the paint, so the items move in the frame of the scroll. It reads only
+ *   boxes: the bars of the page are kept from the last hit tests.
+ * - A resize, a move of the panel in the view (the observers) and the pointer on the panel find the bars again and
+ *   compute the offsets once per frame. A scroll does it too, every `PROBE_MS` and once after its end.
+ *
+ * Nothing runs while the page is still, and nothing for a panel out of view. A panel in an iframe (an embedded panel)
+ * follows only the scroll inside its own frame.
  *
  * The offsets are computed before the paint at the mount: the items never show at their place with no offset. Only
- * the unmount, or a new panel element, removes the offsets.
+ * the unmount, or a new element, removes the offsets.
  */
-export function useFollowViewport(panel: HTMLElement | null): void {
+export function useFollowViewport(panel: HTMLElement | null, target: HTMLElement | null = panel): void {
   useLayoutEffect(() => {
-    if (!panel) {
+    if (!panel || !target) {
       return;
     }
     // the pending frame; it is cancelled at the cleanup
     let frame: number | undefined;
-    // the cleanup ran (unmount, or a new panel element): a late callback writes nothing on this element
+    // the timer that finds the bars again while the page scrolls
+    let probeTimer: ReturnType<typeof setTimeout> | undefined;
+    let scrolled = false;
+    // the cleanup ran (unmount, or a new element): a late callback writes nothing on this element
     let disposed = false;
     let last = '';
     let clips = scrollingAncestors(panel);
+    let bars: Element[] = [];
     let inView = true;
     const write = (top: number, bottom: number, visible?: number) => {
       if (disposed) {
@@ -153,22 +236,31 @@ export function useFollowViewport(panel: HTMLElement | null): void {
         return;
       }
       last = key;
-      panel.style.setProperty(FOLLOW_TOP, `${top}px`);
-      panel.style.setProperty(FOLLOW_BOTTOM, `${bottom}px`);
+      target.style.setProperty(FOLLOW_TOP, `${top}px`);
+      target.style.setProperty(FOLLOW_BOTTOM, `${bottom}px`);
       if (visible === undefined) {
-        panel.style.removeProperty(FOLLOW_VISIBLE);
+        target.style.removeProperty(FOLLOW_VISIBLE);
       } else {
-        panel.style.setProperty(FOLLOW_VISIBLE, `${visible}px`);
+        target.style.setProperty(FOLLOW_VISIBLE, `${visible}px`);
       }
+      target.toggleAttribute(FOLLOWING_ATTR, top !== 0 || bottom !== 0);
     };
-    // computes the offsets now; it leaves a pending frame as it is (the cleanup cancels it)
-    const compute = () => {
+    // the offsets from the known bars: box reads only
+    const follow = () => {
       if (disposed || !inView) {
         return;
       }
       const r = panel.getBoundingClientRect();
-      const { top, bottom, visible } = followOffsets(r, visibleSpan(panel, clips, r));
+      const { top, bottom, visible } = followOffsets(r, visibleSpan(r, clips, bars));
       write(top, bottom, visible);
+    };
+    // finds the bars again, then the offsets; it leaves a pending frame as it is (the cleanup cancels it)
+    const compute = () => {
+      if (disposed || !inView) {
+        return;
+      }
+      bars = findBars(panel, clips);
+      follow();
     };
     const onFrame = () => {
       frame = undefined;
@@ -179,16 +271,52 @@ export function useFollowViewport(panel: HTMLElement | null): void {
         frame ??= requestAnimationFrame(onFrame);
       }
     };
+    const onProbe = () => {
+      probeTimer = undefined;
+      if (scrolled && !disposed) {
+        scrolled = false;
+        schedule();
+        probeTimer = setTimeout(onProbe, PROBE_MS);
+      }
+    };
+    const onViewScroll = () => {
+      if (disposed || !inView) {
+        return;
+      }
+      // a bar that left the page (a notification): its box is empty, and the next frame finds the bars again
+      if (bars.some((bar) => !bar.isConnected)) {
+        schedule();
+      }
+      follow();
+      scrolled = true;
+      probeTimer ??= setTimeout(onProbe, PROBE_MS);
+    };
     // only a scroll of the page or of an element around the panel moves it: not a scroll inside the legend, a card,
     // or a dialog
     const onScroll = (e: Event) => {
       const t = e.target;
       if (t === document || t === window || (t instanceof Node && t.contains(panel))) {
-        schedule();
+        onViewScroll();
       }
     };
+    // The size of the panel, and of the content of each scrolling ancestor: a row above the panel that opens or
+    // closes moves a tall panel that fills the view, and the intersection observer sees no change of the visible
+    // fraction.
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : undefined;
+    const observeSizes = () => {
+      ro?.disconnect();
+      ro?.observe(panel);
+      for (const clip of [...clips, document.body]) {
+        const content = clip === document.body ? clip : clip.firstElementChild;
+        if (content) {
+          ro?.observe(content);
+        }
+      }
+    };
+    // a new size of the window can give the page other scrolling ancestors (a layout for a narrow screen)
     const onResize = () => {
       clips = scrollingAncestors(panel);
+      observeSizes();
       schedule();
     };
     // A move of the panel with no scroll (a row above it opens or closes, the controls wrap) changes how much of it
@@ -213,35 +341,28 @@ export function useFollowViewport(panel: HTMLElement | null): void {
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('resize', schedule);
-    window.visualViewport?.addEventListener('scroll', schedule);
+    window.visualViewport?.addEventListener('scroll', onViewScroll);
     // the pointer comes back to the panel: a change that no event reported shows now at the latest
     panel.addEventListener('pointerenter', schedule);
-    // The size of the panel, and of the content of each scrolling ancestor: a row above the panel that opens or
-    // closes moves a tall panel that fills the view, and the observer above sees no change of the visible fraction.
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : undefined;
-    ro?.observe(panel);
-    for (const clip of [...clips, document.body]) {
-      const content = clip === document.body ? clip : clip.firstElementChild;
-      if (content) {
-        ro?.observe(content);
-      }
-    }
+    observeSizes();
     return () => {
       disposed = true;
       if (frame !== undefined) {
         cancelAnimationFrame(frame);
         frame = undefined;
       }
+      clearTimeout(probeTimer);
       io?.disconnect();
       ro?.disconnect();
       window.removeEventListener('scroll', onScroll, { capture: true });
       window.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('resize', schedule);
-      window.visualViewport?.removeEventListener('scroll', schedule);
+      window.visualViewport?.removeEventListener('scroll', onViewScroll);
       panel.removeEventListener('pointerenter', schedule);
-      panel.style.removeProperty(FOLLOW_TOP);
-      panel.style.removeProperty(FOLLOW_BOTTOM);
-      panel.style.removeProperty(FOLLOW_VISIBLE);
+      target.style.removeProperty(FOLLOW_TOP);
+      target.style.removeProperty(FOLLOW_BOTTOM);
+      target.style.removeProperty(FOLLOW_VISIBLE);
+      target.removeAttribute(FOLLOWING_ATTR);
     };
-  }, [panel]);
+  }, [panel, target]);
 }

@@ -1199,6 +1199,43 @@ describe('DrawioMapPanel live zoom', () => {
     await waitFor(() => expect(reset()).toBeNull());
   });
 
+  it('the controls are in a box beside the stage; the offsets of a page scroll go on it, and a scroll renders nothing', async () => {
+    // the panel is taller than the view (jsdom: 768 px): 100 px cut at the top, 52 px at the bottom
+    const bounds = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => new DOMRect(0, -100, 800, 920));
+    try {
+      const { wrapper, container } = await setup(withWarning());
+      const controls = screen.getByTestId('dmap-controls');
+      expect(controls.parentElement).toBe(wrapper);
+      for (const id of ['dmap-corner', 'dmap-legend', 'dmap-last-data']) {
+        expect(controls.contains(screen.getByTestId(id)), id).toBe(true);
+      }
+      // the diagram is not in the box: a write of an offset computes no style of the svg again
+      expect(controls.contains(screen.getByTestId('dmap-stage'))).toBe(false);
+      expect(controls.querySelector('svg[data-dmap-root], [data-cell-id]')).toBeNull();
+      expect(container.querySelector('[data-cell-id]')).not.toBeNull();
+      expect(controls.style.getPropertyValue('--dmap-follow-top')).toBe('100px');
+      expect(controls.style.getPropertyValue('--dmap-follow-bottom')).toBe('52px');
+      expect(controls.hasAttribute('data-dmap-following')).toBe(true);
+      expect(wrapper.getAttribute('style')).not.toContain('--dmap-follow');
+      expect(wrapper.hasAttribute('data-dmap-following')).toBe(false);
+      // the page scrolls: the offsets change in the event, and the view does not render
+      const renders = work.viewRenders;
+      bounds.mockImplementation(() => new DOMRect(0, -130, 800, 920));
+      document.dispatchEvent(new Event('scroll'));
+      expect(controls.style.getPropertyValue('--dmap-follow-top')).toBe('130px');
+      expect(controls.style.getPropertyValue('--dmap-follow-bottom')).toBe('22px');
+      expect(wrapper.getAttribute('style')).not.toContain('--dmap-follow');
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 50));
+      });
+      expect(work.viewRenders - renders).toBe(0);
+    } finally {
+      bounds.mockRestore();
+    }
+  });
+
   it('touch: one finger at the configured view does not pan; two fingers pinch; then one finger pans', async () => {
     const { wrapper, svgEl, base, half } = await setup();
     expect(wrapper.style.touchAction).toBe('pan-x pan-y');
