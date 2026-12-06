@@ -20,6 +20,17 @@ import { NEAR_CLASS, renderOverlay } from './overlay';
 const onCi = Boolean(process.env.CI) && !['false', '0'].includes(process.env.CI ?? '');
 const BUDGET_SCALE = Number(process.env.DMAP_BENCH_BUDGET_SCALE) || (onCi ? 6 : 1);
 const BUDGET_MS_PER_SWITCH = 15 * BUDGET_SCALE;
+/**
+ * The wall-clock caps run only in `npm run test:bench` (DMAP_BENCH set, as in src/query/history.bench.test.ts): on a
+ * loaded machine a time cap can fail with no regression. The work counts and the equal-output checks always run.
+ */
+const TIMED = Boolean(process.env.DMAP_BENCH);
+/** A wall-clock cap of the bench lane (see TIMED). */
+function withinBudget(ms: number, budget: number) {
+  if (TIMED) {
+    expect(ms).toBeLessThan(budget);
+  }
+}
 const NODES = 200;
 const LINKS = 565;
 const CORE_LINKS = 40;
@@ -224,7 +235,7 @@ describe('hover focus bench', { timeout: CASE_TIMEOUT_MS }, () => {
     );
     expect(copies).toBeGreaterThan(2 * CORE_LINKS);
     expect(forced).toBe(0);
-    expect(perSwitch).toBeLessThan(BUDGET_MS_PER_SWITCH);
+    withinBudget(perSwitch, BUDGET_MS_PER_SWITCH);
   });
 
   it('runs the hover sequence of the panel (the focus, then the near class) with no forced layout and no write of an unchanged root class', () => {
@@ -280,7 +291,7 @@ describe('hover focus bench', { timeout: CASE_TIMEOUT_MS }, () => {
     // the root class changes only at the first focus of a round and at its clear
     expect(rootWrites).toBe(2 * ROUNDS);
     expect(forced).toBe(0);
-    expect(perSwitch).toBeLessThan(BUDGET_MS_PER_SWITCH);
+    withinBudget(perSwitch, BUDGET_MS_PER_SWITCH);
   });
 
   it('keeps the copies of a pinned core node on each pan or zoom step, and copies again when the labels hide', () => {
@@ -314,7 +325,7 @@ describe('hover focus bench', { timeout: CASE_TIMEOUT_MS }, () => {
     expect(followView(root, 'node-0')).toBe(true);
     expect(labelCopies()).toBe(0);
     expect(followView(root, 'link-1')).toBe(false);
-    expect(followStep).toBeLessThan(copyStep / 10);
+    withinBudget(followStep, copyStep / 10);
     probe.stop();
   });
 });
