@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { localImports, sourceFiles, SRC } from './importGraph';
 
-// The layers import downwards only: a file cycle is a layer cycle. A type import counts, as in
+// layerOrder.test.ts checks directory direction separately. A type import counts toward a file cycle, as in
 // `madge --circular`: it ties the two files together for a reader even when the compiler drops it. A literal
 // `import()` counts too: a lazy chunk that imports its parent back is still a cycle.
 
