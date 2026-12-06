@@ -184,14 +184,19 @@ export function sanitizeSvgUncached(text: string): SanitizeResult {
 }
 
 /**
- * Names the sanitizer code that the cache key stands for: PURIFY_CONFIG, the attribute hook, the structural pass, the theme variable step
- * and the serialisation. Raise it when any of them changes. A test pins a digest of PURIFY_CONFIG.
+ * Names the version of the sanitizer code: PURIFY_CONFIG, the attribute hook, the structural pass, the theme variable
+ * step and the serialisation. Raise it when any of them changes. A test pins it next to a digest of PURIFY_CONFIG, so a
+ * change of the options shows up in review. The cache needs no version in its key: it lives in this module.
  */
 export const SANITIZER_VERSION = 's2-1';
 
 const MAX_ENTRIES = 8;
-/** 2 bytes per UTF-16 character of the key and of the output */
-const MAX_BYTES = 8 * 1024 * 1024;
+/**
+ * 2 bytes per UTF-16 character of the stored output. One diagram with up to 8 million characters of output fits. The
+ * input strings are the keys: they are not counted, because the panel options hold the same strings (no copy), and
+ * MAX_ENTRIES bounds how many old inputs the cache keeps alive.
+ */
+const MAX_BYTES = 16 * 1024 * 1024;
 
 interface CacheEntry {
   result: SanitizeResult;
@@ -200,6 +205,8 @@ interface CacheEntry {
 
 // Strings and numbers only, never a DOM node: every caller parses its own copy of `svg`.
 // The Map compares keys by full string equality, so no other input can reach this output.
+// The key is the input itself, with no SANITIZER_VERSION prefix: the cache lives in this module, so the code that
+// reads an entry is always the code (and the version) that stored it. A prefix would copy every input string.
 const cache = new Map<string, CacheEntry>();
 let cacheBytes = 0;
 let hits = 0;
@@ -212,23 +219,22 @@ const copyOf = (r: SanitizeResult): SanitizeResult => ({
 });
 
 /**
- * sanitizeSvgUncached with a bounded LRU cache keyed by the exact input string (and SANITIZER_VERSION).
+ * sanitizeSvgUncached with a bounded LRU cache keyed by the exact input string.
  * It returns what sanitizeSvgUncached returns for that input. An input that throws is not cached.
  */
 export function sanitizeSvg(text: string): SanitizeResult {
-  const key = `${SANITIZER_VERSION}\n${text}`;
-  const hit = cache.get(key);
+  const hit = cache.get(text);
   if (hit) {
     hits++;
-    cache.delete(key); // re-insert: the newest entry goes last
-    cache.set(key, hit);
+    cache.delete(text); // re-insert: the newest entry goes last
+    cache.set(text, hit);
     return copyOf(hit.result);
   }
   misses++;
   const result = sanitizeSvgUncached(text);
-  const bytes = 2 * (key.length + result.svg.length);
+  const bytes = 2 * result.svg.length;
   if (bytes <= MAX_BYTES) {
-    cache.set(key, { result: copyOf(result), bytes });
+    cache.set(text, { result: copyOf(result), bytes });
     cacheBytes += bytes;
     for (const [oldKey, old] of cache) {
       if (cache.size <= MAX_ENTRIES && cacheBytes <= MAX_BYTES) {
