@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LazyConfigYamlEditor } from './LazyConfigYamlEditor';
 import { currentAddress, subscribe } from '../editor/popup/popupBus';
 import type { Diagram, Options } from '../types';
@@ -21,8 +21,16 @@ vi.hoisted(() => {
     window.matchMedia ?? ((() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never);
 });
 
-// The YAML editor loads Monaco: a plain element stands in for it.
-vi.mock('./ConfigYamlEditor', () => ({ default: () => <div data-testid="yaml-editor" /> }));
+// The YAML editor loads Monaco: a plain element stands in for it. A test sets `chunk.error` to make it throw.
+const chunk = vi.hoisted(() => ({ error: undefined as Error | undefined }));
+vi.mock('./ConfigYamlEditor', () => ({
+  default: () => {
+    if (chunk.error) {
+      throw chunk.error;
+    }
+    return <div data-testid="yaml-editor" />;
+  },
+}));
 
 const diagram: Diagram = { xml: '<mxfile/>', svg: '<svg/>', hash: 'abc', updatedAt: '2026-10-17T00:00:00Z' };
 
@@ -66,5 +74,36 @@ describe('Bindings option: Edit bindings button', () => {
     unsubscribe();
     expect(open).toHaveBeenCalledWith();
     expect(screen.queryByText('Open the panel editor first')).toBeNull();
+  });
+});
+
+describe('Bindings option: the YAML editor chunk', () => {
+  afterEach(() => {
+    chunk.error = undefined;
+    vi.restoreAllMocks();
+  });
+
+  it('shows the error of the editor, not the network message, when the editor throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    chunk.error = new TypeError('doc.contents is undefined');
+    renderEditor({ diagram });
+    expect(await screen.findByText('The editor hit an error: doc.contents is undefined')).toBeTruthy();
+    expect(screen.getByText('The YAML editor stopped')).toBeTruthy();
+    expect(screen.queryByText('The YAML editor could not load')).toBeNull();
+    expect(screen.queryByText(/Check the network/)).toBeNull();
+    // the button above the editor stays, and Retry renders the editor again
+    expect(screen.getByTestId('dmap-edit-bindings-option')).toBeTruthy();
+    chunk.error = undefined;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByTestId('yaml-editor')).toBeTruthy();
+  });
+
+  it('shows the network message when the files of the chunk did not load', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    chunk.error = Object.assign(new Error('Loading chunk config-yaml-editor failed.'), { name: 'ChunkLoadError' });
+    renderEditor({ diagram });
+    expect(await screen.findByText('The YAML editor could not load')).toBeTruthy();
+    expect(screen.getByText(/Check the network/)).toBeTruthy();
+    expect(screen.queryByText(/The editor hit an error/)).toBeNull();
   });
 });

@@ -42,7 +42,7 @@ import { describeQueries } from '../stage/queryFailures';
 import { buildProblems } from '../stage/problems';
 import { ChartLayer, chartUsesV4 } from '../visuals/ChartLayer';
 import { inPortalControl } from '../visuals/ChartHover';
-import { useFollowViewport } from '../util/followViewport';
+import { FOLLOWING_ATTR, useFollowViewport } from '../util/followViewport';
 import { legendCorners } from './legendCorners';
 import { LastDataStamp } from './LastDataStamp';
 import { lastSampleTime } from '../query/frames';
@@ -146,6 +146,24 @@ const styles = {
     }
     & svg.${LEGEND_ACTIVE} .${LEGEND_MEMBER}:not(.${LEGEND_HIT}):not(:has(.${LEGEND_HIT})) {
       opacity: 0.2;
+    }
+  `,
+  /*
+   * The controls over the diagram: the corner row, the last data timestamp and the legend. They are in a box of their
+   * own beside the stage, not around it: the offsets that follow the scroll of the page (useFollowViewport) are
+   * inherited CSS variables of this box, so a scroll computes the style of these items only, never of the svg.
+   * The box takes no pointer (the items do) and is above the focus ring of a cell (z-index 1, later in the panel),
+   * below the cards (z-index 3). In it the timestamp and the legend (z-index 1) are below the corner row (z-index 2).
+   */
+  controls: css`
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    contain: layout style;
+    /* while the items follow the scroll, each one is a layer of its own: a move paints nothing again */
+    &[${FOLLOWING_ATTR}] > * {
+      will-change: transform;
     }
   `,
   empty: css`
@@ -261,6 +279,8 @@ function DrawioMapPanelView(props: ViewProps) {
     wrapperRef.current = element;
     setWrapperEl(element);
   }, []);
+  // the box of the controls: the corner row, the timestamp and the legend
+  const [controlsEl, setControlsEl] = useState<HTMLDivElement | null>(null);
   const zoomMode = opts.zoom.mode;
   const zoomPercent = opts.zoom.percent;
   const wheelZoom = opts.zoom.wheel;
@@ -278,11 +298,13 @@ function DrawioMapPanelView(props: ViewProps) {
     // transition, Suspense), the state is dropped already and the shown card stays until the next notify or render.
     cardStore.adjust({ type: 'diagram-changed' });
   }
-  // A new panel size or a new zoom option resets the live view to the configured view.
-  const viewKey = `${width}x${height}|${zoomMode}|${zoomPercent}|${align}|${minScale}`;
-  const [lastViewKey, setLastViewKey] = useState(viewKey);
-  if (lastViewKey !== viewKey) {
-    setLastViewKey(viewKey);
+  // A new zoom option resets the live view to the configured view. A new panel size does not: the live view is a
+  // part of the diagram (a view box), and the same part shows in the new box. A refresh that shows or hides a
+  // scrollbar of the page changes the width of the panel by some px: it must not reset the zoom.
+  const zoomOptionKey = `${zoomMode}|${zoomPercent}|${align}|${minScale}`;
+  const [lastZoomKey, setLastZoomKey] = useState(zoomOptionKey);
+  if (lastZoomKey !== zoomOptionKey) {
+    setLastZoomKey(zoomOptionKey);
     setView(null);
   }
 
@@ -352,8 +374,9 @@ function DrawioMapPanelView(props: ViewProps) {
     showProblems,
   ]);
 
-  // The corner row, the legend and the timestamp stay in the part of the panel that the page shows.
-  useFollowViewport(wrapperEl);
+  // The corner row, the legend and the timestamp stay in the part of the panel that the page shows. The offsets go
+  // on the box of the controls, not on the wrapper: the wrapper holds the svg.
+  useFollowViewport(wrapperEl, controlsEl);
   const stageHeight = Math.max(1, height);
 
   // The open card: the bindings or the diagram changed and its cell has no patch now. The card host renders in this
@@ -409,14 +432,21 @@ function DrawioMapPanelView(props: ViewProps) {
   const legendRef = useRef<HTMLElement>(null);
   // The last data timestamp shares the bottom row with the legend: it reads the box of the legend at its corner.
   const [legendBox, setLegendBox] = useState<Box | null>(null);
+  // A box less than 1 px from the last one is the last one, and the view does not render: the timestamp keeps 4 px
+  // from the legend and needs no finer place. While the page scrolls and cuts the legend to the visible part, the
+  // legend reports its height from whole px of its content, and its place in client px: the same box can then differ
+  // by a part of a px.
   const onLegendBox = useCallback(
     (b: Box | null) =>
       setLegendBox((old) =>
-        old && b && old.x === b.x && old.y === b.y && old.width === b.width && old.height === b.height ? old : b
+        old && b && (['x', 'y', 'width', 'height'] as const).every((k) => Math.abs(old[k] - b[k]) < 1) ? old : b
       ),
     []
   );
   const stampRef = useRef<HTMLElement>(null);
+  // The bottom row that a top legend keeps free for the timestamp while the two follow the view (LastDataStamp
+  // `onRow`); 0 with no timestamp. It follows the places with the whole panel in view: a scroll does not change it.
+  const [stampRow, setStampRow] = useState(0);
   const lastTime = useMemo(
     () => (legendOptions.timestamp === false ? undefined : lastSampleTime(data.series)),
     [legendOptions.timestamp, data.series]
@@ -600,6 +630,7 @@ function DrawioMapPanelView(props: ViewProps) {
       style={corners[legendCorner]}
       corner={legendCorner}
       onCornerBox={onLegendBox}
+      keepBelow={stampRow}
     />
   ) : null;
   // At the configured view one finger scrolls the page and the page does not pinch-zoom over the panel.
@@ -642,7 +673,8 @@ function DrawioMapPanelView(props: ViewProps) {
           root={stage.root}
           cells={stage.index}
           viewport={viewport}
-          revision={`${viewKey}|${stageHeight}${JSON.stringify(view)}`}
+          // a new size of the panel, a new zoom option or a new view moves the cells: the regions read again
+          revision={`${width}x${height}|${zoomOptionKey}|${stageHeight}${JSON.stringify(view)}`}
           charts={charts}
           bound={shown}
           ctx={cardContext}
@@ -650,34 +682,37 @@ function DrawioMapPanelView(props: ViewProps) {
       ) : null}
       {stage.error ? <div className={styles.empty}>{stage.error}</div> : null}
       <CellFocusRing stage={stage} wrapperRef={wrapperRef} container={viewport} />
-      <CornerControls
-        ref={corner}
-        zoomed={panZoom.zoomed}
-        editing={editing}
-        width={width}
-        problems={problems}
-        staleColor={staleColor}
-        light={lightProblem}
-        onReset={resetView}
-        onRowHeight={setCornerRow}
-        fitRows={canFit ? fitRows : 0}
-        onFitHeight={() => fitGridHeight(props.id, fitRows)}
-        onEditBindings={() => {
-          dispatch({ type: 'close' });
-          props.onEditBindings();
-        }}
-      />
-      {lastTime === undefined ? null : (
-        <LastDataStamp
-          ref={stampRef}
-          time={lastTime}
-          timeZone={timeZone}
-          corner={legendCorner}
-          legend={legendOptions.show ? legendBox : null}
-          area={{ width, height }}
+      <div ref={setControlsEl} className={styles.controls} data-testid="dmap-controls">
+        <CornerControls
+          ref={corner}
+          zoomed={panZoom.zoomed}
+          editing={editing}
+          width={width}
+          problems={problems}
+          staleColor={staleColor}
+          light={lightProblem}
+          onReset={resetView}
+          onRowHeight={setCornerRow}
+          fitRows={canFit ? fitRows : 0}
+          onFitHeight={() => fitGridHeight(props.id, fitRows)}
+          onEditBindings={() => {
+            dispatch({ type: 'close' });
+            props.onEditBindings();
+          }}
         />
-      )}
-      {legend}
+        {lastTime === undefined ? null : (
+          <LastDataStamp
+            ref={stampRef}
+            time={lastTime}
+            timeZone={timeZone}
+            corner={legendCorner}
+            legend={legendOptions.show ? legendBox : null}
+            area={{ width, height }}
+            onRow={setStampRow}
+          />
+        )}
+        {legend}
+      </div>
       <CardHost
         store={cardStore}
         cardRef={cards.cardRef}

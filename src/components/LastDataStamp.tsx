@@ -17,6 +17,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
   stamp: css`
     position: absolute;
     z-index: 1;
+    /* the controls overlay around the timestamp takes no pointer */
+    pointer-events: auto;
     box-sizing: border-box;
     width: max-content;
     padding: 5px ${theme.spacing(0.75)};
@@ -38,6 +40,9 @@ const getStyles = (theme: GrafanaTheme2) => ({
   `,
 });
 
+/** The space in px between the timestamp and a legend above it. */
+const GAP = 4;
+
 interface Props {
   /** The time of the newest sample, in ms. */
   time: number;
@@ -45,6 +50,17 @@ interface Props {
   corner: LegendCorner;
   legend: Box | null;
   area: Size;
+  /**
+   * The height in px of the bottom row that a legend at a top corner must keep free: the height of the timestamp and
+   * the gap, when the timestamp is below the legend (in its column); 0 when it is beside that column, hidden, or the
+   * legend is at a bottom corner (`stampCorner` then puts the timestamp beside or above the legend).
+   *
+   * In a panel that shows whole, a top legend ends above the bottom row. In a panel that the page shows only in part,
+   * the legend and the timestamp both move into the visible part, and a long legend would cover the timestamp: the
+   * legend takes this height off its own (`Legend`, `keepBelow`). The value depends on the places with the whole
+   * panel in view, so a scroll of the page does not change it.
+   */
+  onRow?: (px: number) => void;
 }
 
 /**
@@ -52,7 +68,7 @@ interface Props {
  * that says what the time is; a tap toggles it (a phone has no hover).
  */
 export const LastDataStamp = forwardRef<HTMLElement, Props>(function LastDataStamp(
-  { time, timeZone, corner, legend, area },
+  { time, timeZone, corner, legend, area, onRow },
   ref
 ) {
   const styles = useStyles2(getStyles);
@@ -61,6 +77,22 @@ export const LastDataStamp = forwardRef<HTMLElement, Props>(function LastDataSta
   const single = stampCorner(corner, legend, sizes.single, area);
   const wrap = single.visibility === 'hidden';
   const style = wrap ? stampCorner(corner, legend, sizes.wrapped, area) : single;
+  // the bottom row below a top legend: the timestamp is in the column of the legend
+  const size = wrap ? sizes.wrapped : sizes.single;
+  const left = typeof style.left === 'number' ? style.left : area.width - Number(style.right) - size.width;
+  const below =
+    !!legend &&
+    corner.startsWith('top') &&
+    style.visibility !== 'hidden' &&
+    size.height > 0 &&
+    left < legend.x + legend.width + GAP &&
+    legend.x < left + size.width + GAP;
+  const row = below ? size.height + GAP : 0;
+  useLayoutEffect(() => {
+    onRow?.(row);
+  }, [row, onRow]);
+  // no timestamp: no row
+  useLayoutEffect(() => () => onRow?.(0), [onRow]);
   const own = useRef<HTMLElement | null>(null);
   const setRef = useCallback(
     (node: HTMLElement | null) => {

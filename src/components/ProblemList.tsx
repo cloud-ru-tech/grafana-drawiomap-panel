@@ -81,6 +81,22 @@ const getStyles = (theme: GrafanaTheme2) => ({
   `,
 });
 
+/**
+ * Text for a screen reader only: the severity word of a problem. The dot beside it shows the severity as a colour,
+ * which is not enough alone.
+ */
+const srOnly = css`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+`;
+
 /** Renders inline backtick spans in plugin-written prose as React `<code>` elements without HTML injection. */
 function renderInlineCode(text: string): React.ReactNode {
   if (!text.includes('`')) {
@@ -177,7 +193,12 @@ export function ProblemList({
                   {shown ? '▾' : '▸'}
                 </span>
                 <span className={styles.dot} style={{ background: dotColor }} aria-hidden="true" />
-                <span>{problem.summary}</span>
+                <span>
+                  <span className={srOnly} data-testid="dmap-problem-severity">
+                    {problem.severity}:{' '}
+                  </span>
+                  {problem.summary}
+                </span>
               </button>
               {shown ? (
                 <div className={styles.details} data-testid="dmap-problem-details">

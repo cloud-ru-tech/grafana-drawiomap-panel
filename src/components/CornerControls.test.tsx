@@ -3,6 +3,7 @@ import { createTheme } from '@grafana/data';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CornerControls, LIST_FADED } from './CornerControls';
+import { CONTROL_OPEN_ATTR } from '../interact/useCardState';
 import { createHighlightStore } from '../legend/highlightStore';
 import { rowLight } from './rowHighlight';
 import { ProblemList } from './ProblemList';
@@ -91,7 +92,8 @@ describe('the problem icon and tooltip', () => {
   it('uses exclamation-triangle icon, accessible name, no native title, and worst severity colour', () => {
     const icon = setup();
     expect(icon.hasAttribute('title')).toBe(false);
-    expect(icon.getAttribute('aria-label')).toBe('2 problems');
+    // the name says the worst severity: the colour alone does not reach every reader
+    expect(icon.getAttribute('aria-label')).toBe('2 problems, worst: warning');
     expect(icon.getAttribute('data-dmap-severity')).toBe('warning');
     expect(icon.querySelector('[data-icon="exclamation-triangle"]')).not.toBeNull();
     expect(icon.textContent).toBe('2');
@@ -100,11 +102,12 @@ describe('the problem icon and tooltip', () => {
     for (const mode of ['light', 'dark'] as const) {
       currentTheme = createTheme({ colors: { mode } });
       icon.rerender(corner([FAILED_PROBLEM, SAMPLE_PROBLEMS[0]]));
+      expect(icon.getAttribute('aria-label')).toBe('2 problems, worst: error');
       expect(icon.getAttribute('data-dmap-severity')).toBe('error');
       expect(icon.style.color).toBeTruthy();
 
       icon.rerender(corner([SAMPLE_PROBLEMS[1]], 'rgb(120, 120, 120)'));
-      expect(icon.getAttribute('aria-label')).toBe('1 problem');
+      expect(icon.getAttribute('aria-label')).toBe('1 problem, worst: stale');
       expect(icon.getAttribute('data-dmap-severity')).toBe('stale');
       expect(icon.style.color).toBe('rgb(120, 120, 120)');
     }
@@ -228,6 +231,31 @@ describe('the problem icon and tooltip', () => {
     fireEvent.click(icon);
     fireEvent.pointerDown(document.body);
     expect(list()).toBeNull();
+  });
+
+  it('each row of the list says its severity in words for a screen reader, beside the coloured dot', () => {
+    const icon = setup([FAILED_PROBLEM, ...SAMPLE_PROBLEMS]);
+    fireEvent.click(icon);
+    const rows = screen.getAllByTestId('dmap-problem-item');
+    expect(rows.map((row) => row.querySelector('[data-testid="dmap-problem-severity"]')?.textContent)).toEqual([
+      'error: ',
+      'warning: ',
+      'stale: ',
+    ]);
+    // the word is part of the name of the row button, before the short line; the dot stays hidden from the reader
+    const toggle = rows[0].querySelector('button')!;
+    expect(toggle.textContent).toContain(`error: ${FAILED_PROBLEM.summary}`);
+    expect(toggle.querySelector('[aria-hidden="true"][style*="background"]')).not.toBeNull();
+  });
+
+  it('marks the corner while its list is pinned: the card of the panel knows that the open list is its own', () => {
+    const icon = setup();
+    const cornerEl = screen.getByTestId('dmap-corner');
+    expect(cornerEl.hasAttribute(CONTROL_OPEN_ATTR)).toBe(false);
+    fireEvent.click(icon);
+    expect(cornerEl.hasAttribute(CONTROL_OPEN_ATTR)).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(cornerEl.hasAttribute(CONTROL_OPEN_ATTR)).toBe(false);
   });
 
   it('computes stale sample age at render time when disclosed', () => {

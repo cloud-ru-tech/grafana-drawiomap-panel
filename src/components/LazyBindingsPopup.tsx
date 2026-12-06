@@ -20,7 +20,8 @@ function Shell({ onDismiss, children }: { onDismiss: () => void; children: React
 
 /**
  * The bindings popup in its own chunk: view mode never loads it. While the chunk loads, a modal shows a spinner. A
- * failed load shows a message with a Retry button. On close, the opener gets the focus back.
+ * failed load shows a message about the network with a Retry button; an error of the popup shows the error. On close,
+ * the opener gets the focus back.
  */
 export function LazyBindingsPopup(props: BindingsPopupProps) {
   // The element that opened the popup gets the focus back on close. The first render reads it, in the event that
@@ -48,11 +49,18 @@ export function LazyBindingsPopup(props: BindingsPopupProps) {
           </div>
         </Shell>
       }
-      failed={(retry) => (
+      failed={(retry, failure) => (
         <Shell onDismiss={props.onClose}>
-          <Alert title="The editor could not load" severity="error">
-            <p>The bindings editor files did not load. Check the network, then try again.</p>
-          </Alert>
+          {failure.load ? (
+            <Alert title="The editor could not load" severity="error">
+              <p>The bindings editor files did not load. Check the network, then try again.</p>
+            </Alert>
+          ) : (
+            // an error of the editor code: the network is not the cause, and the message helps a bug report
+            <Alert title="The editor stopped" severity="error">
+              <p>The editor hit an error: {failure.message || 'no message'}</p>
+            </Alert>
+          )}
           <div style={{ display: 'flex', gap: 8 }}>
             <Button variant="secondary" onClick={props.onClose}>
               Close

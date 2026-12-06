@@ -1,31 +1,56 @@
 import React, { Component, Suspense, useState, type ComponentType, type ReactNode } from 'react';
 
+/** Why a lazy component shows its error state. */
+export interface LazyFailure {
+  /** true: the files of the chunk did not load (the network, a missing file). false: the component threw an error. */
+  load: boolean;
+  /** The message of the error; empty when the thrown value has none. */
+  message: string;
+}
+
 export interface LazyChunkProps<P extends object> {
   /** Imports the chunk with the component. */
   load: () => Promise<{ default: ComponentType<P> }>;
   props: P;
   /** Shows while the chunk loads. */
   fallback: ReactNode;
-  /** Shows when the chunk did not load. retry loads it again. */
-  failed: (retry: () => void) => ReactNode;
+  /**
+   * Shows when the chunk did not load or the component threw an error. `failure` tells the two apart: only a failed
+   * load is a problem of the network. retry loads the chunk and renders the component again.
+   */
+  failed: (retry: () => void, failure: LazyFailure) => ReactNode;
 }
 
+/**
+ * True for the error of a chunk that did not load: webpack rejects the import with a `ChunkLoadError` ("Loading chunk
+ * … failed", "Loading CSS chunk … failed"). Any other error comes from the code of the chunk.
+ */
+export function isChunkLoadError(error: unknown): boolean {
+  return error instanceof Error && (error.name === 'ChunkLoadError' || /Loading (CSS )?chunk/i.test(error.message));
+}
+
+const failureOf = (error: unknown): LazyFailure => ({
+  load: isChunkLoadError(error),
+  message: error instanceof Error ? error.message : typeof error === 'string' ? error : '',
+});
+
 class LoadBoundary extends Component<
-  { children: ReactNode; failed: (retry: () => void) => ReactNode; onRetry: () => void },
-  { failed: boolean }
+  { children: ReactNode; failed: LazyChunkProps<object>['failed']; onRetry: () => void },
+  { failure: LazyFailure | null }
 > {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+  state = { failure: null };
+  static getDerivedStateFromError(error: unknown) {
+    return { failure: failureOf(error) };
   }
   render() {
-    if (!this.state.failed) {
+    const { failure } = this.state;
+    if (!failure) {
       return this.props.children;
     }
     return this.props.failed(() => {
-      this.setState({ failed: false });
+      this.setState({ failure: null });
       this.props.onRetry();
-    });
+    }, failure);
   }
 }
 

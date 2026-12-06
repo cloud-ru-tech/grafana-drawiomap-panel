@@ -1176,20 +1176,80 @@ describe('DrawioMapPanel live zoom', () => {
     });
   });
 
-  it('a new panel size or a new zoom option resets the view', async () => {
+  it('a new panel size keeps the zoomed view and the reset button; a new zoom option resets the view', async () => {
     const p = props();
     const { wrapper, svgEl, base, rerender } = await setup(p);
+    const settle = () =>
+      act(async () => {
+        await new Promise((done) => setTimeout(done, 50));
+      });
     wheel(wrapper, { deltaY: -10, ctrlKey: true });
     await screen.findByRole('button', { name: 'Reset zoom' });
-    rerender(<DrawioMapPanel {...p} width={700} />);
+    const zoomed = svgEl.getAttribute('viewBox');
+    expect(zoomed).not.toBe(base);
+    // a refresh shows a scrollbar of the page: the panel is 15 px narrower
+    rerender(<DrawioMapPanel {...p} width={785} />);
+    await settle();
+    expect(svgEl.getAttribute('viewBox')).toBe(zoomed);
+    expect(reset()).not.toBeNull();
+    // a new height keeps it too
+    rerender(<DrawioMapPanel {...p} width={785} height={520} />);
+    await settle();
+    expect(svgEl.getAttribute('viewBox')).toBe(zoomed);
+    expect(reset()).not.toBeNull();
+    // the reset button still goes back to the configured view
+    fireEvent.click(reset()!);
     await waitFor(() => expect(svgEl.getAttribute('viewBox')).toBe(base));
     expect(reset()).toBeNull();
     wheel(wrapper, { deltaY: -10, ctrlKey: true });
     await screen.findByRole('button', { name: 'Reset zoom' });
     rerender(
-      <DrawioMapPanel {...p} width={700} options={{ ...options, zoom: { ...options.zoom, mode: 'fit-width' } }} />
+      <DrawioMapPanel
+        {...p}
+        width={785}
+        height={520}
+        options={{ ...options, zoom: { ...options.zoom, mode: 'fit-width' } }}
+      />
     );
     await waitFor(() => expect(reset()).toBeNull());
+    expect(svgEl.getAttribute('viewBox')).toBe(base);
+  });
+
+  it('the controls are in a box beside the stage; the offsets of a page scroll go on it, and a scroll renders nothing', async () => {
+    // the panel is taller than the view (jsdom: 768 px): 100 px cut at the top, 52 px at the bottom
+    const bounds = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => new DOMRect(0, -100, 800, 920));
+    try {
+      const { wrapper, container } = await setup(withWarning());
+      const controls = screen.getByTestId('dmap-controls');
+      expect(controls.parentElement).toBe(wrapper);
+      for (const id of ['dmap-corner', 'dmap-legend', 'dmap-last-data']) {
+        expect(controls.contains(screen.getByTestId(id)), id).toBe(true);
+      }
+      // the diagram is not in the box: a write of an offset computes no style of the svg again
+      expect(controls.contains(screen.getByTestId('dmap-stage'))).toBe(false);
+      expect(controls.querySelector('svg[data-dmap-root], [data-cell-id]')).toBeNull();
+      expect(container.querySelector('[data-cell-id]')).not.toBeNull();
+      expect(controls.style.getPropertyValue('--dmap-follow-top')).toBe('100px');
+      expect(controls.style.getPropertyValue('--dmap-follow-bottom')).toBe('52px');
+      expect(controls.hasAttribute('data-dmap-following')).toBe(true);
+      expect(wrapper.getAttribute('style')).not.toContain('--dmap-follow');
+      expect(wrapper.hasAttribute('data-dmap-following')).toBe(false);
+      // the page scrolls: the offsets change in the event, and the view does not render
+      const renders = work.viewRenders;
+      bounds.mockImplementation(() => new DOMRect(0, -130, 800, 920));
+      document.dispatchEvent(new Event('scroll'));
+      expect(controls.style.getPropertyValue('--dmap-follow-top')).toBe('130px');
+      expect(controls.style.getPropertyValue('--dmap-follow-bottom')).toBe('22px');
+      expect(wrapper.getAttribute('style')).not.toContain('--dmap-follow');
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 50));
+      });
+      expect(work.viewRenders - renders).toBe(0);
+    } finally {
+      bounds.mockRestore();
+    }
   });
 
   it('touch: one finger at the configured view does not pan; two fingers pinch; then one finger pans', async () => {
@@ -1491,7 +1551,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
     view.unmount();
     render(<DrawioMapPanel {...p} data={placeholder} />);
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem, worst: warning');
     fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(screen.getByTestId('dmap-problem-tooltip').textContent).toBe('3 cells have no data: query q');
   });
@@ -1499,7 +1559,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
   it('merges 26 cells without data into one floating problem and gives the diagram the full panel height', async () => {
     render(<DrawioMapPanel {...statusPanel(26)} />);
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem, worst: warning');
     expect(icon.getAttribute('data-dmap-severity')).toBe('warning');
     fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(screen.getByTestId('dmap-problem-tooltip').textContent).toBe('26 cells have no data: query q');
@@ -1534,7 +1594,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
       />
     );
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem, worst: error');
     expect(icon.getAttribute('data-dmap-severity')).toBe('error');
     fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(screen.getByTestId('dmap-problem-tooltip').textContent).toBe(
@@ -1552,7 +1612,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
     const reasons = { 0: 'Power lost', 1: 'Power lost', 2: 'Link down', 3: 'Fan failed', 4: 'Disk failed' };
     render(<DrawioMapPanel {...statusPanel(8, reasons)} />);
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('2 problems');
+    expect(icon.getAttribute('aria-label')).toBe('2 problems, worst: error');
     fireEvent.click(icon);
     const items = problemRows();
     expect(items).toHaveLength(2);
@@ -1588,7 +1648,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
       />
     );
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem, worst: warning');
   });
 });
 
@@ -2291,6 +2351,133 @@ describe('DrawioMapPanel last data timestamp', () => {
     act(() => el.blur());
     act(() => el.focus());
     expect(tip()).not.toBeNull();
+  });
+
+  it('an open top-right legend ends above the timestamp in a narrow visible part; a scroll renders no view', async () => {
+    // The panel is 800 x 920 and the page shows only its last 170 px (jsdom view: 768 px): the legend moves down into
+    // this part, and the timestamp is at its bottom. jsdom has no layout: the boxes below follow the CSS of the items.
+    const PANEL = { top: -750, width: 800, height: 920 };
+    const NATURAL = 300;
+    const px = (value: string) => parseFloat(value) || 0;
+    const controlsVar = (name: string) => screen.getByTestId('dmap-controls').style.getPropertyValue(name);
+    /** The drawn height of the legend: its content, cut by its CSS max-height (`followMaxHeight`). */
+    const legendHeight = (el: HTMLElement) => {
+      const content = el.querySelector('[data-testid="dmap-legend-block"]') ? NATURAL : 28;
+      const m =
+        /^min\(([\d.]+)px, max\(([\d.]+)px, calc\(var\(--dmap-follow-visible, ([\d.]+)px\) - ([\d.]+)px\)\)\)$/.exec(
+          el.style.maxHeight
+        );
+      if (!m) {
+        return Math.min(content, PANEL.height / 2);
+      }
+      const [cap, least, whole, inset] = m.slice(1).map(Number);
+      const visible = controlsVar('--dmap-follow-visible');
+      return Math.min(content, cap, Math.max(least, (visible ? px(visible) : whole) - inset));
+    };
+    const box = (x: number, y: number, width: number, height: number) =>
+      ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON: () => ({}) }) as DOMRect;
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const el = this as HTMLElement;
+      const id = el.dataset?.testid;
+      if (id === 'dmap-legend') {
+        const y = PANEL.top + px(el.style.top) + px(controlsVar('--dmap-follow-top'));
+        return box(PANEL.width - 4 - 200, y, 200, legendHeight(el));
+      }
+      if (id === 'dmap-last-data') {
+        const x = el.style.left ? px(el.style.left) : PANEL.width - px(el.style.right) - 150;
+        const y = PANEL.top + PANEL.height - px(el.style.bottom) - 28 - px(controlsVar('--dmap-follow-bottom'));
+        return box(x, y, 150, 28);
+      }
+      return box(0, PANEL.top, PANEL.width, PANEL.height);
+    });
+    const isLegend = (el: HTMLElement) => el.dataset?.testid === 'dmap-legend';
+    const heights = [
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return isLegend(this) ? Math.max(legendHeight(this), this.querySelector('ul') ? NATURAL : 28) - 2 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return isLegend(this) ? legendHeight(this) - 2 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return isLegend(this) ? legendHeight(this) : 0;
+      }),
+    ];
+    // the size observers of the panel: `resized` calls them all, as the browser does after a layout
+    const observers: Array<() => void> = [];
+    class Observer {
+      constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+        observers.push(() => callback([]));
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', Observer);
+    onTestFinished(() => {
+      rect.mockRestore();
+      heights.forEach((spy) => spy.mockRestore());
+      vi.unstubAllGlobals();
+    });
+    const resized = () =>
+      act(async () => {
+        observers.forEach((report) => report());
+        await new Promise((done) => setTimeout(done, 30));
+      });
+
+    await setup(
+      withData({
+        height: PANEL.height,
+        options: { ...options, legend: { show: true, corner: 'top-right', collapsed: true } },
+      })
+    );
+    await resized();
+    const legend = screen.getByTestId('dmap-legend');
+    const handle = within(legend).getByRole('button', { name: 'Legend' });
+    expect(controlsVar('--dmap-follow-visible')).toBe('170px');
+    // the timestamp stays at the bottom-right corner, below the legend
+    expect(stamp()!.style.right).toBe('4px');
+    /** The legend ends at least 4 px above the timestamp, and both are in the visible part of the panel. */
+    const apart = () => {
+      const l = legend.getBoundingClientRect();
+      const t = stamp()!.getBoundingClientRect();
+      expect(l.top).toBeGreaterThanOrEqual(0);
+      expect(t.bottom).toBeLessThanOrEqual(PANEL.top + PANEL.height);
+      expect(t.top - l.bottom, `legend bottom ${l.bottom}, timestamp top ${t.top}`).toBeGreaterThanOrEqual(4);
+      return l.height;
+    };
+    expect(apart()).toBe(28);
+
+    // open while scrolled: the legend is cut above the row of the timestamp, and its entries scroll in it
+    fireEvent.click(handle, { detail: 1 });
+    await resized();
+    expect(handle.getAttribute('aria-expanded')).toBe('true');
+    expect(apart()).toBe(170 - 32 - 4 - 32);
+
+    // the page scrolls: more of the panel shows, then less. Nothing renders, and the two stay apart.
+    const renders = work.viewRenders;
+    for (const top of [-740, -720, -690, -730, -760, -790]) {
+      PANEL.top = top;
+      document.dispatchEvent(new Event('scroll'));
+      await resized();
+      expect(controlsVar('--dmap-follow-visible')).toBe(`${PANEL.height + top}px`);
+      expect(apart()).toBe(PANEL.height + top - 32 - 4 - 32);
+    }
+    expect(work.viewRenders - renders).toBe(0);
+
+    // close and open again while scrolled
+    fireEvent.click(handle, { detail: 1 });
+    await resized();
+    expect(apart()).toBe(28);
+    fireEvent.click(handle, { detail: 1 });
+    await resized();
+    expect(apart()).toBe(PANEL.height + PANEL.top - 32 - 4 - 32);
+
+    // with the whole panel in view the legend has the cap of its corner again: the timestamp is far below it
+    PANEL.top = 0;
+    PANEL.height = 700;
+    document.dispatchEvent(new Event('scroll'));
+    await resized();
+    expect(controlsVar('--dmap-follow-visible')).toBe('');
   });
 
   it('sits directly left of a bottom-right legend, in the same row', async () => {

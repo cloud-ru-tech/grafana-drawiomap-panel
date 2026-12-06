@@ -518,7 +518,7 @@ for (const theme of ['light', 'dark'] as const) {
             if (state === 'widespread outage') {
               await expect(panel.locator('.dmap-status-marker')).toHaveCount(0);
               const icon = panel.getByTestId('dmap-problem-icon');
-              await expect(icon).toHaveAttribute('aria-label', '1 problem');
+              await expect(icon).toHaveAttribute('aria-label', '1 problem, worst: error');
               await icon.hover();
               await expect(page.getByTestId('dmap-problem-tooltip')).toContainText(
                 '3 cells are critical: query health'

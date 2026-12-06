@@ -181,8 +181,7 @@ test('in panel edit the edit-bindings button joins the reset button and the prob
     // a narrow panel: the row wraps and every item stays inside the panel
     await page.setViewportSize({ width: 820, height: 900 });
     await expect.poll(async () => (await box(panel)).width).toBeLessThan(560);
-    // a new panel size resets the view: zoom again to show the reset button
-    await zoomIn(page, panel.getByTestId('dmap-stage'));
+    // a new panel size keeps the live zoom: the reset button stays, with no new zoom
     await expect(reset).toBeVisible();
     const narrow = await box(panel);
     for (const [name, item] of [

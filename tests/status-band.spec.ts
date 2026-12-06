@@ -39,7 +39,7 @@ test('stale cells get one stale problem row and the Stale legend entry, never th
   const icon = panel.getByTestId('dmap-problem-icon');
   await expect(icon).toBeVisible();
   await expect(icon).toHaveAttribute('data-dmap-severity', 'stale');
-  await expect(icon).toHaveAttribute('aria-label', '1 problem');
+  await expect(icon).toHaveAttribute('aria-label', '1 problem, worst: stale');
   await icon.click();
   const rows = page.getByTestId('dmap-problem-item');
   await expect(rows).toHaveCount(1);
@@ -74,7 +74,7 @@ for (const viewport of [{ name: 'narrow', width: 400, height: 800 }]) {
       await expect(panel.locator('[data-cell-id^="device-"][data-dmap-status="missing"]')).toHaveCount(COUNT);
       const icon = panel.getByTestId('dmap-problem-icon');
       await expect(icon).toBeVisible();
-      await expect(icon).toHaveAttribute('aria-label', '1 problem');
+      await expect(icon).toHaveAttribute('aria-label', '1 problem, worst: warning');
       await icon.click();
       const rows = page.getByTestId('dmap-problem-item');
       await expect(rows).toHaveCount(1);

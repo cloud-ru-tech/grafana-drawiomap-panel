@@ -346,4 +346,147 @@ describe('ChartLayer cost on the hot paths (10 chart regions)', () => {
     });
     expect(s.reads.bbox).toBe(CHARTS);
   });
+  /** requestAnimationFrame that keeps the callbacks until `run`; cancelAnimationFrame drops one. */
+  function frames() {
+    const queue = new Map<number, FrameRequestCallback>();
+    let id = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      queue.set(++id, cb);
+      return id;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((n) => void queue.delete(n));
+    return {
+      pending: () => queue.size,
+      run: async () => {
+        const list = [...queue.values()];
+        queue.clear();
+        await act(async () => list.forEach((cb) => cb(0)));
+      },
+    };
+  }
+
+  it('the scroll events of a frame run one region pass in the next frame, not one for each event', async () => {
+    const s = (open = mapStage());
+    const f = frames();
+    s.reads.bbox = 0;
+    // a wheel on the page: the document scrolls, and an element around the stage with it
+    for (let i = 0; i < 5; i++) {
+      document.dispatchEvent(new Event('scroll'));
+      document.body.dispatchEvent(new Event('scroll'));
+    }
+    expect(s.reads.bbox).toBe(0);
+    expect(f.pending()).toBe(1);
+    await f.run();
+    expect(s.reads.bbox).toBe(CHARTS);
+    // the stage scrolls (a diagram larger than the panel)
+    s.reads.bbox = 0;
+    s.host.dispatchEvent(new Event('scroll'));
+    expect(f.pending()).toBe(1);
+    await f.run();
+    expect(s.reads.bbox).toBe(CHARTS);
+  });
+
+  it('a scroll inside a card, the legend or another panel runs no region pass', async () => {
+    const s = (open = mapStage());
+    const f = frames();
+    const other = document.createElement('div');
+    document.body.append(other);
+    const inside = document.createElement('div');
+    s.host.append(inside);
+    s.reads.bbox = 0;
+    // scroll does not bubble: the capture listener of the window sees each one
+    other.dispatchEvent(new Event('scroll'));
+    inside.dispatchEvent(new Event('scroll'));
+    expect(f.pending()).toBe(0);
+    expect(s.reads.bbox).toBe(0);
+    other.remove();
+  });
+
+  it('a pending pass of a scroll does not run after the unmount', async () => {
+    const s = (open = mapStage());
+    const f = frames();
+    document.dispatchEvent(new Event('scroll'));
+    expect(f.pending()).toBe(1);
+    s.view.unmount();
+    expect(f.pending()).toBe(0);
+  });
+
+  it('a pass reads every region before it writes the first one', async () => {
+    const s = (open = mapStage());
+    const regions = [...s.host.querySelectorAll<HTMLElement>('[data-dmap-chart]')];
+    expect(regions).toHaveLength(CHARTS);
+    const log: string[] = [];
+    // every shape gets a new box: the pass writes the size of each region
+    for (let i = 0; i < CHARTS; i++) {
+      const shape = s.cells.get(`c${i}`)!.shape!;
+      Object.assign(shape, {
+        getBBox: () => {
+          log.push('read');
+          return { x: 0, y: 0, width: 60, height: 30 };
+        },
+        getBoundingClientRect: () => {
+          log.push('read');
+          return { left: 40, top: 50, right: 100, bottom: 80, width: 60, height: 30 };
+        },
+      });
+    }
+    const styles = new Set(regions.map((region) => region.style));
+    const setProperty = CSSStyleDeclaration.prototype.setProperty;
+    vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty').mockImplementation(function (
+      this: CSSStyleDeclaration,
+      ...args: Parameters<typeof setProperty>
+    ) {
+      if (styles.has(this)) {
+        log.push('write');
+      }
+      return setProperty.apply(this, args);
+    });
+    const f = frames();
+    document.dispatchEvent(new Event('scroll'));
+    await f.run();
+    const firstWrite = log.indexOf('write');
+    expect(log.filter((entry) => entry === 'read').length).toBeGreaterThanOrEqual(CHARTS);
+    expect(log.filter((entry) => entry === 'write').length).toBeGreaterThanOrEqual(CHARTS);
+    // a read after a write would force a layout for each region
+    expect(log.slice(firstWrite)).not.toContain('read');
+    expect(regions[0].style.width).toBe('60px');
+  });
+
+  it('an intersection entry runs only the region of its shape', async () => {
+    let report: IntersectionObserverCallback | undefined;
+    class Observer {
+      constructor(callback: IntersectionObserverCallback) {
+        report = callback;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      const s = (open = mapStage());
+      const entry = (id: string, isIntersecting: boolean) =>
+        ({ target: s.cells.get(id)!.shape!, isIntersecting }) as unknown as IntersectionObserverEntry;
+      const chart = (id: string) => s.host.querySelector(`[data-dmap-chart="${id}"] [data-testid="dmap-chart"]`);
+      // the browser reports every shape once after the observe
+      await act(async () =>
+        report!(
+          Array.from({ length: CHARTS }, (_, i) => entry(`c${i}`, true)),
+          {} as IntersectionObserver
+        )
+      );
+      expect(s.host.querySelectorAll('[data-testid="dmap-chart"]')).toHaveLength(CHARTS);
+      s.reads.bbox = 0;
+      await act(async () => report!([entry('c3', false)], {} as IntersectionObserver));
+      expect(s.reads.bbox).toBe(1);
+      expect(chart('c3')).toBeNull();
+      expect(chart('c4')).not.toBeNull();
+      s.reads.bbox = 0;
+      await act(async () => report!([entry('c3', true), entry('c7', true)], {} as IntersectionObserver));
+      expect(s.reads.bbox).toBe(2);
+      expect(chart('c3')).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
