@@ -1,8 +1,8 @@
 import React from 'react';
 import { vi } from 'vitest';
 
-// Test code only: no production module imports this file (src/layerOrder.test.ts skips the *testKit files and
-// src/viewChunk.test.ts follows only module.ts).
+// Test code only: no production module imports this file. src/layerOrder.test.ts skips the *testKit files, and
+// src/viewChunk.test.ts fails when module.ts reaches a file under editor/ with a static import.
 
 /** A position of Monaco: line and column from 1. */
 export interface Position {
