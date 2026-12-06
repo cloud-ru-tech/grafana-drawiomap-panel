@@ -5,6 +5,7 @@ import {
   dateTime,
   FieldType,
   LoadingState,
+  ThresholdsMode,
   type DataFrame,
   type DataQueryRequest,
   type PanelData,
@@ -13,7 +14,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bind, type BindResult } from '../binding/bind';
-import { bindContextFor } from '../binding/context';
+import { atClock } from '../binding/freshness';
 import { buildCard } from '../interact/cardModel';
 import { REPORT_KINDS, type ReportEntry } from '../binding/report';
 import { validateConfig } from '../model/validate';
@@ -26,18 +27,23 @@ vi.mock('../binding/bind', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../binding/bind')>();
   return { ...actual, bind: vi.fn(actual.bind) };
 });
+vi.mock('../binding/freshness', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../binding/freshness')>();
+  return { ...actual, atClock: vi.fn(actual.atClock) };
+});
 vi.mock('../model/validate', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../model/validate')>();
   return { ...actual, validateConfig: vi.fn(actual.validateConfig) };
 });
 
 const theme = createTheme();
-const bindContext = bindContextFor({
+/** The display inputs of the panel: the theme, the variables, the time zone and the Link width option. */
+const panel = {
   theme,
-  replaceVariables: (text) => text,
+  replaceVariables: (text: string) => text,
   timeZone: 'utc',
   linkWidth: { min: 2, max: 10 },
-});
+};
 
 /** A cell index as buildCellIndex gives it: the metas after the contract, no DOM. */
 function indexOf(): CellIndex {
@@ -75,12 +81,13 @@ function panelData(sampleAt: number, rawTo: TimeRange['raw']['to'] = dateTime(12
 const hostConfig = () => ({ version: 4, classes: { host: { match: { key: 'job' }, status: 'up' } } });
 
 function inputsOf(over: Partial<BoundDiagramInputs> = {}): BoundDiagramInputs {
-  return { index: indexOf(), xml: undefined, config: hostConfig(), data: panelData(60_000), bindContext, ...over };
+  return { index: indexOf(), xml: undefined, config: hostConfig(), data: panelData(60_000), ...panel, ...over };
 }
 
 beforeEach(() => {
   vi.mocked(bind).mockClear();
   vi.mocked(validateConfig).mockClear();
+  vi.mocked(atClock).mockClear();
 });
 
 describe('useBoundDiagram', () => {
@@ -144,6 +151,84 @@ describe('useBoundDiagram', () => {
     expect(result.current.bound).not.toBe(first.bound);
   });
 
+  it('binds nothing again for a new Link width object with the same widths, and binds again for a new width', () => {
+    const tiers = [{ min: 1e9, width: 4 }];
+    const fixed = inputsOf({ linkWidth: { min: 2, max: 10, mode: 'capacity', tiers } });
+    const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
+      initialProps: fixed,
+    });
+    expect(bind).toHaveBeenCalledTimes(1);
+    const first = result.current;
+
+    // a new options object of the panel: the same widths and the same tiers array
+    rerender({ ...fixed, linkWidth: { min: 2, max: 10, mode: 'capacity', tiers } });
+    expect(bind).toHaveBeenCalledTimes(1);
+    expect(result.current.bound).toBe(first.bound);
+    expect(result.current.patches).toBe(first.patches);
+    expect(result.current.charts).toBe(first.charts);
+    expect(result.current.linkWidth).toBe(first.linkWidth);
+
+    rerender({ ...fixed, linkWidth: { min: 3, max: 10, mode: 'capacity', tiers } });
+    expect(bind).toHaveBeenCalledTimes(2);
+    expect(result.current.bound).not.toBe(first.bound);
+    expect(result.current.linkWidth).toEqual({ min: 3, max: 10, mode: 'capacity', tiers });
+
+    // a new tiers array is a new option, also with the same tiers in it
+    rerender({ ...fixed, linkWidth: { min: 3, max: 10, mode: 'capacity', tiers: [...tiers] } });
+    expect(bind).toHaveBeenCalledTimes(3);
+  });
+
+  it('builds the bind context from the panel inputs: the theme, the thresholds, the variables and the widths', () => {
+    const replaceVariables = (text: string) => text.replace('$site', 'north');
+    const fieldThresholds = { mode: ThresholdsMode.Absolute, steps: [{ value: -Infinity, color: 'green' }] };
+    const inputs = inputsOf({ replaceVariables, fieldThresholds, linkWidth: { min: 1, max: 7 } });
+    const { result } = renderHook(() => useBoundDiagram(inputs));
+    const { ctx } = vi.mocked(bind).mock.calls[0][0];
+    expect(ctx.theme).toBe(theme);
+    expect(ctx.fieldThresholds).toBe(fieldThresholds);
+    expect(ctx.replaceVariables).toBe(replaceVariables);
+    expect(ctx.linkWidth).toEqual({ min: 1, max: 7, mode: undefined, tiers: undefined });
+    // the card reads the same display inputs, and the diagram
+    expect(result.current.cardContext).toEqual({
+      theme,
+      replaceVariables,
+      fieldThresholds,
+      index: inputs.index,
+      xml: undefined,
+      editing: false,
+    });
+  });
+
+  it('binds again for a new theme, new thresholds, new variables or a new time zone', () => {
+    const fixed = inputsOf();
+    const { rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), { initialProps: fixed });
+    expect(bind).toHaveBeenCalledTimes(1);
+    rerender({ ...fixed, theme: createTheme({ colors: { mode: 'light' } }) });
+    expect(bind).toHaveBeenCalledTimes(2);
+    rerender({ ...fixed, timeZone: 'browser' });
+    expect(bind).toHaveBeenCalledTimes(3);
+    rerender({ ...fixed, replaceVariables: (text: string) => text });
+    expect(bind).toHaveBeenCalledTimes(4);
+    rerender({ ...fixed, fieldThresholds: { mode: ThresholdsMode.Absolute, steps: [] } });
+    expect(bind).toHaveBeenCalledTimes(5);
+    // panel edit changes what a card shows, not what the bind gives
+    rerender({ ...fixed, fieldThresholds: undefined, editing: true });
+    expect(bind).toHaveBeenCalledTimes(6);
+    rerender({ ...fixed, fieldThresholds: undefined, editing: false });
+    expect(bind).toHaveBeenCalledTimes(6);
+  });
+
+  it('gives the chart regions of the bind', () => {
+    const config = {
+      version: 4,
+      classes: { host: { match: { key: 'job' }, status: 'up', chart: { kind: 'history', query: 'up' } } },
+    };
+    const { result } = renderHook(() => useBoundDiagram(inputsOf({ config })));
+    expect(result.current.charts).toEqual([
+      { cellId: 'node-rtr-a', path: 'classes.host.chart', chart: { kind: 'history', query: 'up' } },
+    ]);
+  });
+
   describe('on a relative time range', () => {
     beforeEach(() => {
       vi.useFakeTimers();
@@ -164,7 +249,9 @@ describe('useBoundDiagram', () => {
       expect(result.current.bound).toBe(atBind);
       // one timer, for the deadline of the bind
       expect(vi.getTimerCount()).toBe(1);
-      const patches = result.current.patches;
+      const { patches, charts } = result.current;
+      const passes = vi.mocked(atClock).mock.calls.length;
+      expect(passes).toBeGreaterThan(0);
 
       // at the deadline the sample is not yet past it
       act(() => {
@@ -186,7 +273,13 @@ describe('useBoundDiagram', () => {
       expect(result.current.bound.report).toBe(atBind.report);
       // the result of the bind stays as it was
       expect(atBind.cells.get('node-rtr-a')?.patch?.status).toMatchObject({ state: 'normal' });
+      // the tick of the clock ran the stale pass over the cells of the bind, and no bind
+      expect(vi.mocked(atClock).mock.calls.length).toBeGreaterThan(passes);
+      expect(vi.mocked(atClock).mock.calls.every(([cells]) => cells === atBind.cells)).toBe(true);
       expect(bind).toHaveBeenCalledTimes(1);
+      expect(validateConfig).toHaveBeenCalledTimes(1);
+      // the chart regions do not depend on the clock
+      expect(result.current.charts).toBe(charts);
       // the last deadline is past: no timer is left, and a render with no tick gives the same patches
       expect(vi.getTimerCount()).toBe(0);
       const shown = result.current.patches;
@@ -307,9 +400,7 @@ describe('useBoundDiagram', () => {
       const index = twoCellIndex();
       const config = twoQueryConfig();
       const partial = twoQueryData(LoadingState.Loading, [frameFor('A', 'node-a')]);
-      const { result } = renderHook(() =>
-        useBoundDiagram({ index, xml: undefined, config, data: partial, bindContext })
-      );
+      const { result } = renderHook(() => useBoundDiagram({ index, xml: undefined, config, data: partial, ...panel }));
 
       expect(result.current.patches.get('node-a')?.status).toMatchObject({ state: 'normal' });
       expect(result.current.patches.get('node-b')?.status).toMatchObject({
@@ -329,7 +420,7 @@ describe('useBoundDiagram', () => {
       const config = twoQueryConfig();
       const doneEmptyB = twoQueryData(LoadingState.Done, [frameFor('A', 'node-a')]);
       const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
-        initialProps: { index, xml: undefined, config, data: doneEmptyB, bindContext },
+        initialProps: { index, xml: undefined, config, data: doneEmptyB, ...panel },
       });
 
       expect(result.current.patches.get('node-b')?.status).toMatchObject({
@@ -342,7 +433,7 @@ describe('useBoundDiagram', () => {
 
       // Refresh starts: Grafana keeps A's last frame and sends no frame for B.
       const refreshWithA = twoQueryData(LoadingState.Loading, [frameFor('A', 'node-a')]);
-      rerender({ index, xml: undefined, config, data: refreshWithA, bindContext });
+      rerender({ index, xml: undefined, config, data: refreshWithA, ...panel });
 
       expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'down',
@@ -357,9 +448,9 @@ describe('useBoundDiagram', () => {
 
       // When every query was empty on Done (`data.series` is empty), a refresh with `series: []` keeps both settled problems.
       const doneAllEmpty = twoQueryData(LoadingState.Done, []);
-      rerender({ index, xml: undefined, config, data: doneAllEmpty, bindContext });
+      rerender({ index, xml: undefined, config, data: doneAllEmpty, ...panel });
       const refreshAllEmpty = twoQueryData(LoadingState.Loading, []);
-      rerender({ index, xml: undefined, config, data: refreshAllEmpty, bindContext });
+      rerender({ index, xml: undefined, config, data: refreshAllEmpty, ...panel });
       expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'down',
         kind: 'no-data-down',
@@ -375,7 +466,7 @@ describe('useBoundDiagram', () => {
       const config = twoQueryConfig();
       const initialDone = twoQueryData(LoadingState.Done, [frameFor('A', 'node-a'), frameFor('B', 'node-b')]);
       const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
-        initialProps: { index, xml: undefined, config, data: initialDone, bindContext },
+        initialProps: { index, xml: undefined, config, data: initialDone, ...panel },
       });
 
       expect(result.current.patches.get('node-b')?.status).toMatchObject({ state: 'normal' });
@@ -383,13 +474,13 @@ describe('useBoundDiagram', () => {
 
       // During refresh, cached frame of B keeps it normal.
       const refreshing = twoQueryData(LoadingState.Loading, [frameFor('A', 'node-a'), frameFor('B', 'node-b')]);
-      rerender({ index, xml: undefined, config, data: refreshing, bindContext });
+      rerender({ index, xml: undefined, config, data: refreshing, ...panel });
       expect(result.current.patches.get('node-b')?.status).toMatchObject({ state: 'normal' });
       expect(problemsOf(result.current, index, refreshing, false)).toEqual([]);
 
       // Refresh ends with no frames for B: no-data problem now appears.
       const doneNoB = twoQueryData(LoadingState.Done, [frameFor('A', 'node-a')]);
-      rerender({ index, xml: undefined, config, data: doneNoB, bindContext });
+      rerender({ index, xml: undefined, config, data: doneNoB, ...panel });
       expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'down',
         kind: 'no-data-down',
@@ -413,7 +504,7 @@ describe('useBoundDiagram', () => {
       // Initial Done with A and B settled (B empty).
       const initialDone = withTargets(LoadingState.Done, [frameFor('A', 'node-a')], ['A', 'B']);
       const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
-        initialProps: { index, xml: undefined, config, data: initialDone, bindContext },
+        initialProps: { index, xml: undefined, config, data: initialDone, ...panel },
       });
       expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'down',
@@ -422,11 +513,11 @@ describe('useBoundDiagram', () => {
 
       // Query B is removed from the panel request.
       const withoutB = withTargets(LoadingState.Done, [frameFor('A', 'node-a')], ['A']);
-      rerender({ index, xml: undefined, config, data: withoutB, bindContext });
+      rerender({ index, xml: undefined, config, data: withoutB, ...panel });
 
       // Query B is added back and starts its first load while A's cached frame is present.
       const readdedLoading = withTargets(LoadingState.Loading, [frameFor('A', 'node-a')], ['A', 'B']);
-      rerender({ index, xml: undefined, config, data: readdedLoading, bindContext });
+      rerender({ index, xml: undefined, config, data: readdedLoading, ...panel });
 
       expect(result.current.patches.get('node-b')?.status).toMatchObject({
         state: 'missing',

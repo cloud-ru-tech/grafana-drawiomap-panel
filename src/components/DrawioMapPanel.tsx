@@ -4,7 +4,6 @@ import type { Field, PanelProps } from '@grafana/data';
 import { getDataSourceSrv, locationService } from '@grafana/runtime';
 import type { DataSourceRef } from '@grafana/schema';
 import { useTheme2 } from '@grafana/ui';
-import { bindContextFor } from '../binding/context';
 import type { BindResult } from '../binding/bind';
 import { buildCard, opensCard } from '../interact/cardModel';
 import { CardHost, hasContent } from '../interact/CardHost';
@@ -24,14 +23,7 @@ import {
 import { endContextOf } from '../binding/edgeEnds';
 import { INTERACTIVE_ATTR, type Marked, markInteractive } from '../render/applier';
 import type { ViewBox } from '../render/zoom';
-import {
-  DEFAULT_OPTIONS,
-  Options,
-  withDefaults,
-  type CellPatch,
-  type LegendCorner,
-  type LinkWidthOptions,
-} from '../types';
+import { DEFAULT_OPTIONS, Options, withDefaults, type CellPatch, type LegendCorner } from '../types';
 import { usePanZoom } from '../stage/usePanZoom';
 import { CellFocusRing, FOCUSABLE_CELL } from '../stage/CellFocusRing';
 import { DEFER_ABOVE, useStage } from '../stage/useStage';
@@ -40,7 +32,7 @@ import { useStagePaint } from '../stage/useStagePaint';
 import { useBoundDiagram } from '../stage/useBoundDiagram';
 import { describeQueries } from '../stage/queryFailures';
 import { buildProblems } from '../stage/problems';
-import { ChartLayer, chartUses } from '../visuals/ChartLayer';
+import { ChartLayer } from '../visuals/ChartLayer';
 import { inPortalControl } from '../visuals/ChartHover';
 import { FOLLOWING_ATTR, useFollowViewport } from '../util/followViewport';
 import { legendCorners } from './legendCorners';
@@ -304,36 +296,20 @@ function DrawioMapPanelView(props: ViewProps) {
     setView(null);
   }
 
-  // the width options by value: a new options object with the same widths binds nothing again (the tiers array
-  // keeps its identity until the option changes)
-  const linkWidth = useMemo<LinkWidthOptions>(
-    () => ({
-      min: opts.linkWidth.min,
-      max: opts.linkWidth.max,
-      mode: opts.linkWidth.mode,
-      tiers: opts.linkWidth.tiers,
-    }),
-    [opts.linkWidth.min, opts.linkWidth.max, opts.linkWidth.mode, opts.linkWidth.tiers]
-  );
-  const bindingContext = useMemo(
-    () =>
-      bindContextFor({
-        theme,
-        fieldThresholds: fieldConfig.defaults.thresholds,
-        replaceVariables,
-        timeZone,
-        linkWidth,
-      }),
-    [theme, fieldConfig.defaults.thresholds, replaceVariables, timeZone, linkWidth]
-  );
   // The bind runs on new data, a new diagram or a new config; the clock runs only the stale pass (spec 3.5).
   // While the deferred build of a large diagram runs, the stage is empty: nothing of another diagram binds or shows.
-  const { validated, bound, patches, cardContext } = useBoundDiagram({
+  // `bound` is the bind result at the clock: the cards, the chart regions and the problems read it. `patches` are its
+  // patches for the painter and the legend; `charts` are its chart regions (spec 3.9).
+  const { validated, bound, patches, charts, cardContext, linkWidth } = useBoundDiagram({
     index: stage.index,
     xml: opts.diagram?.xml,
     config: options.config,
     data,
-    bindContext: bindingContext,
+    linkWidth: opts.linkWidth,
+    theme,
+    fieldThresholds: fieldConfig.defaults.thresholds,
+    replaceVariables,
+    timeZone,
     editing,
   });
   const showProblems = opts.problems.show;
@@ -397,8 +373,6 @@ function DrawioMapPanelView(props: ViewProps) {
       linkWidth,
     });
   }, [legendOptions.show, patches, bound, theme, fieldConfig.defaults.thresholds, staleColor, linkWidth]);
-  // The chart regions: one for each cell whose effective class has a `chart` (spec 3.9).
-  const charts = useMemo(() => chartUses(bound), [bound]);
   const legendMembers = useMemo(() => [...new Set(legendBlocks.flatMap((b) => b.cellIds))], [legendBlocks]);
   // The active entry of the panel legend and the marks of a legend row inside the diagram (portograph rows with a
   // symbol). They are not state: a hover writes the store, and only the highlight effect below reads it, so a hover
@@ -433,7 +407,7 @@ function DrawioMapPanelView(props: ViewProps) {
   // Apply patches, redraw the overlay and the value labels once per frame.
   useStagePaint(stage, patches, {
     theme,
-    linkWidth: linkWidthRange(opts.linkWidth),
+    linkWidth: linkWidthRange(linkWidth),
     interactive,
     xml: opts.diagram?.xml,
     staleColor,
