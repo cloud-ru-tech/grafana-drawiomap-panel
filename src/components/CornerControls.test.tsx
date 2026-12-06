@@ -249,11 +249,12 @@ describe('the problem icon and tooltip', () => {
   it('marks the corner while its list is pinned: the card of the panel knows that the open list is its own', () => {
     const icon = setup();
     const cornerEl = screen.getByTestId('dmap-corner');
-    expect(cornerEl.hasAttribute(CONTROL_OPEN_ATTR)).toBe(false);
+    const marked = () => cornerEl.querySelector(`[${CONTROL_OPEN_ATTR}]`);
+    expect(marked()).toBeNull();
     fireEvent.click(icon);
-    expect(cornerEl.hasAttribute(CONTROL_OPEN_ATTR)).toBe(true);
+    expect(marked()).toBe(icon);
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(cornerEl.hasAttribute(CONTROL_OPEN_ATTR)).toBe(false);
+    expect(marked()).toBeNull();
   });
 
   it('computes stale sample age at render time when disclosed', () => {
