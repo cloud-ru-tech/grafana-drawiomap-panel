@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createTheme } from '@grafana/data';
-import type { CellIndex, CellPatch, HalfState, PatchMap } from '../types';
+import type { CellIndex, CellPatch, HalfState, HalfValue, PatchMap } from '../types';
+import { okHalf } from '../binding/halfTestKit';
 import { cellAt, patchAt } from '../interact/hit';
 import { buildCellIndex } from './svgStage';
 import { renderOverlay } from './overlay';
@@ -43,17 +44,15 @@ function build(svg = SVG()): { root: SVGSVGElement; index: CellIndex } {
   const root = host.querySelector('svg') as SVGSVGElement;
   return { root, index: buildCellIndex(root) };
 }
-const half = (over: Partial<HalfState> = {}): HalfState => ({
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: '41 Mb/s · 41% of 100 Mb/s',
-  stepIndex: 0,
-  percent: 41,
-  percentDisplay: '41%',
-  display: { text: '41', suffix: ' Mb/s', numeric: 41 },
-  ...over,
-});
+const half = (over: Partial<HalfValue> = {}): HalfValue =>
+  okHalf({
+    width: 4,
+    label: '41 Mb/s · 41% of 100 Mb/s',
+    percent: 41,
+    percentDisplay: '41%',
+    display: { text: '41', suffix: ' Mb/s', numeric: 41 },
+    ...over,
+  });
 const nodata = (): HalfState => ({ status: 'nodata', color: '#888', width: 2, label: 'no data', stepIndex: -1 });
 const linkPatch = (cellId: string, link: CellPatch['link']): CellPatch => ({
   cellId,
@@ -260,8 +259,8 @@ describe('renderLinkLabels: the layer and its elements', () => {
 
 describe('renderLinkLabels: the refresh path', () => {
   const two = (
-    a: Partial<HalfState> = {},
-    b: Partial<HalfState> = {},
+    a: Partial<HalfValue> = {},
+    b: Partial<HalfValue> = {},
     mode: 'percent' | 'value' = 'percent'
   ): PatchMap => new Map([['e1', linkPatch('e1', { arrow: 'triangle', a2b: half(a), b2a: half(b), labelMode: mode })]]);
   it('a half that gets wide grows its head on a refresh; no label moves and the cuts stay', () => {
@@ -760,7 +759,7 @@ describe('renderLinkLabels: a refresh cuts only the links that changed', () => {
         `<g data-cell-id="b${i}"><g><rect x="360" y="${i * 60 - 20}" width="40" height="40"/></g></g>`
     )
     .join('')}</svg>`;
-  const value = (text: string, over: Partial<HalfState> = {}): HalfState =>
+  const value = (text: string, over: Partial<HalfValue> = {}): HalfState =>
     half({ display: { text, suffix: ' Mb/s', numeric: Number(text) }, ...over });
   type Link = { a2b: HalfState; b2a: HalfState };
   const patchesOf = (links: Link[]): PatchMap =>

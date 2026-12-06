@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { colorManipulator, createTheme } from '@grafana/data';
 import { cellMetaFromAttrs } from '../adapter/portograph';
 import { noDataColor, statusColor, tintFill } from '../binding/color';
-import type { CellIndex, CellPatch, HalfState, PatchMap, TextState } from '../types';
+import type { CellIndex, CellPatch, HalfState, HalfValue, PatchMap, TextState } from '../types';
+import { emptyHalf, okHalf } from '../binding/halfTestKit';
 import { applyKey, applyPatches, INTERACTIVE_ATTR, markInteractive } from './applier';
 import { clearOwnedAttrs, setOwnedAttrs } from './cellAttrs';
 import { sanitizeSvg } from './sanitize';
@@ -84,14 +85,7 @@ function build(): CellIndex {
   return index;
 }
 
-const ok = (over: Partial<HalfState> = {}): HalfState => ({
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: '41 Mb/s',
-  stepIndex: 1,
-  ...over,
-});
+const ok = (over: Partial<HalfValue> = {}): HalfValue => okHalf({ width: 4, stepIndex: 1, ...over });
 /** The value text of a cell: `text` with a value, or the no-data text. */
 const valueText = (text = '41 Mb/s', status: TextState['status'] = 'ok'): TextState =>
   status === 'ok' ? { status, text, value: 41, display: { text, numeric: 41 } } : { status, text };
@@ -241,9 +235,7 @@ describe('applyPatches', () => {
   });
   it('hides the original edge stroke when a link patch exists', () => {
     const index = build();
-    const patches: PatchMap = new Map([
-      ['e1', patch('e1', { link: { a2b: ok(), b2a: ok({ status: 'nodata', stepIndex: -1 }) } })],
-    ]);
+    const patches: PatchMap = new Map([['e1', patch('e1', { link: { a2b: ok(), b2a: emptyHalf() } })]]);
     applyPatches(index, patches);
     const e = index.get('e1')!;
     expect(e.line!.style.strokeOpacity).toBe('0');
@@ -253,9 +245,7 @@ describe('applyPatches', () => {
   });
   it('reports nodata when no half has data', () => {
     const index = build();
-    const patches: PatchMap = new Map([
-      ['e1', patch('e1', { link: { a2b: ok({ status: 'nodata', stepIndex: -1 }) } })],
-    ]);
+    const patches: PatchMap = new Map([['e1', patch('e1', { link: { a2b: emptyHalf() } })]]);
     applyPatches(index, patches);
     expect(index.get('e1')!.group.getAttribute('data-dmap-status')).toBe('nodata');
     expect(index.get('e1')!.group.getAttribute('data-dmap-step')).toBe('-1');

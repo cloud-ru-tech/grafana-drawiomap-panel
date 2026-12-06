@@ -260,30 +260,44 @@ export type CapacitySource = 'series' | 'attr' | 'none';
 
 /* ---------- binding output ---------- */
 
-/** unbound: the direction is configured but cannot bind for this cell (its query is unknown, skipped or unusable) */
-export type BindStatus = 'ok' | 'nodata' | 'unbound';
-
-export interface HalfState {
-  status: BindStatus;
+/** What a link half paints, with a value or without one. */
+interface HalfPaint {
   color: string;
   width: number;
-  /** "41 Mb/s · 41% of 100 Mb/s", "no data" or "unbound". The hover card shows it. */
+  /** "41 Mb/s · 41% of 100 Mb/s", "no data" or "unavailable". The hover card shows it. */
   label: string;
-  /** index into the threshold steps that produced the colour; -1 when no data */
+  /** index into the threshold steps that produced the colour; -1 for a half with no value */
   stepIndex: number;
-  value?: number;
-  percent?: number;
-  /** `percent` as text (`percentText`: "41%", "<1%", ">999%"); the card and the link labels show it */
-  percentDisplay?: string;
   /** the capacity in the canonical unit of the field (bit/s for a data rate), when the half has one */
   capacity?: number;
   capacitySource?: CapacitySource;
+}
+
+/** A link half with a value: the value, its display and its series are always there. */
+export interface HalfValue extends HalfPaint {
+  status: 'ok';
+  value: number;
+  display: DisplayValue;
+  series: SeriesInfo;
+  /** the load in percent of the capacity; a half with no capacity has none */
+  percent?: number;
+  /** `percent` as text (`percentText`: "41%", "<1%", ">999%"); the card and the link labels show it */
+  percentDisplay?: string;
   /** the capacity in the unit of the field, formatted once; the card and the labels show it.
    * Only its text is valid: its colour and percent do not follow the thresholds of the field. */
   capacityDisplay?: DisplayValue;
-  display?: DisplayValue;
-  series?: SeriesInfo;
 }
+
+/**
+ * A link half with no value. `nodata`: its query gives no value now. `unbound`: the direction is configured but
+ * cannot bind for this cell (its query is unknown, skipped or unusable).
+ */
+export interface HalfEmpty extends HalfPaint {
+  status: 'nodata' | 'unbound';
+}
+
+/** The state of a link half, by `status`: a half with a value, or a grey half with none. */
+export type HalfState = HalfValue | HalfEmpty;
 
 /**
  * The value text on a cell (the `text` of its class): the reduced value in the display of its field, or the no-data

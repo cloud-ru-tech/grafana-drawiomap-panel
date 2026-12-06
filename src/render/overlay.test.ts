@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createTheme } from '@grafana/data';
 import { cellMetaFromAttrs } from '../adapter/portograph';
-import type { CellIndex, CellPatch, HalfState, PatchMap } from '../types';
+import type { CellIndex, CellPatch, HalfState, HalfValue, PatchMap } from '../types';
+import { emptyHalf, okHalf } from '../binding/halfTestKit';
 import { ensureOverlay, headSize, linkSplit, renderOverlay, reservedHead, drawnWidth } from './overlay';
 import { statusColor } from '../binding/color';
 import { parsePathPoints, pointAt, polylineLength, slicePolyline, type Point } from './geometry';
@@ -57,14 +58,7 @@ function build(d?: string): { root: SVGSVGElement; index: CellIndex } {
   });
   return { root, index };
 }
-const half = (over: Partial<HalfState> = {}): HalfState => ({
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: '41 Mb/s · 41%',
-  stepIndex: 0,
-  ...over,
-});
+const half = (over: Partial<HalfValue> = {}): HalfValue => okHalf({ width: 4, label: '41 Mb/s · 41%', ...over });
 const patch = (cellId: string, p: Partial<CellPatch>): CellPatch => ({
   cellId,
   urls: [],
@@ -286,7 +280,12 @@ describe('status paint of the halves', () => {
       ['n1', { ...patch('n1', {}), statusView: view }],
       [
         'e1',
-        { ...patch('e1', { link: { a2b: half(), b2a: half({ status: 'nodata', stepIndex: -1 }) } }), statusView: view },
+        {
+          ...patch('e1', {
+            link: { a2b: half(), b2a: emptyHalf({ color: '#00ff00', width: 4, label: '41 Mb/s · 41%' }) },
+          }),
+          statusView: view,
+        },
       ],
     ]);
   const strokes = (root: SVGSVGElement) =>
@@ -490,7 +489,7 @@ describe('renderOverlay keeps its elements across refreshes', () => {
     coverage: { available: 1, expected: 1 },
   };
   /** Two links and a status cell; new objects on every call. */
-  const round = (a2b: Partial<HalfState> = {}, view: PatchStatus | null = statusView) =>
+  const round = (a2b: Partial<HalfValue> = {}, view: PatchStatus | null = statusView) =>
     new Map<string, CellPatch>([
       ['e1', patch('e1', { link: { a2b: half(a2b), b2a: half({ color: '#ff0000', stepIndex: 2 }) } })],
       ['e2', patch('e2', { link: { a2b: half() } })],

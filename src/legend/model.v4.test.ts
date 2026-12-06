@@ -14,10 +14,12 @@ import {
   DEFAULT_OPTIONS,
   type CellPatch,
   type HalfState,
+  type HalfValue,
   type PatchMap,
   type SeriesInfo,
   type StatusV4Fields,
 } from '../types';
+import { emptyHalf, okHalf } from '../binding/halfTestKit';
 import { buildLegendV4, type LegendContext } from './model';
 
 const theme = createTheme();
@@ -128,22 +130,15 @@ describe('buildLegendV4', () => {
       field: field({ thresholds }),
       frame: { fields: [], length: 0 },
     };
-    const half = (over: Partial<HalfState>): HalfState => ({
-      status: 'ok',
-      color: named('green'),
-      width: 2,
-      label: '',
-      stepIndex: 0,
-      series: s,
-      ...over,
-    });
+    const half = (over: Partial<HalfValue>): HalfValue =>
+      okHalf({ color: named('green'), label: '', series: s, ...over });
     const patches: PatchMap = new Map([
       offline('n1'),
       cell('e1', undefined, {
         a2b: half({ percent: 90, color: named('red'), stepIndex: 1 }),
         b2a: half({ percent: 5 }),
       }),
-      cell('e2', undefined, { a2b: half({ status: 'nodata', color: noDataColor(theme), stepIndex: -1 }) }),
+      cell('e2', undefined, { a2b: emptyHalf({ color: noDataColor(theme) }) }),
     ]);
     const blocks = buildLegendV4(patches, fields, ctx);
     expect(blocks.map((b) => b.title ?? b.key)).toEqual(['scrape_up', 'State', 'Link load %']);
@@ -155,15 +150,8 @@ describe('buildLegendV4', () => {
   });
 
   it('adds a Link speed block in capacity width mode: one line for each tier on the diagram, at the tier width', () => {
-    const half = (capacity: number | undefined): HalfState => ({
-      status: 'ok',
-      color: named('green'),
-      width: 2,
-      label: '',
-      stepIndex: 0,
-      percent: 5,
-      capacity,
-    });
+    const half = (capacity: number | undefined): HalfState =>
+      okHalf({ color: named('green'), label: '', percent: 5, capacity });
     const patches: PatchMap = new Map([
       cell('slow', undefined, { a2b: half(30e6), b2a: half(30e6) }),
       cell('cam1', undefined, { a2b: half(100e6) }),
@@ -195,14 +183,8 @@ describe('buildLegendV4', () => {
   });
 
   it('adds one line for each speed on the panel at its width in the automatic Link speed mode', () => {
-    const half = (capacity: number | undefined, width: number): HalfState => ({
-      status: 'ok',
-      color: named('green'),
-      width,
-      label: '',
-      stepIndex: 0,
-      capacity,
-    });
+    const half = (capacity: number | undefined, width: number): HalfState =>
+      okHalf({ color: named('green'), width, label: '', capacity });
     const patches: PatchMap = new Map([
       cell('a', undefined, { a2b: half(10e9, 1.5), b2a: half(10e9, 1.5) }),
       cell('b', undefined, { a2b: half(100e9, 5.5) }),
@@ -229,7 +211,7 @@ describe('buildLegendV4', () => {
       field: field({ thresholds }),
       frame: { fields: [], length: 0 },
     };
-    const a2b: HalfState = { status: 'ok', color: named('green'), width: 2, label: '', stepIndex: 0, series: s };
+    const a2b = okHalf({ color: named('green'), label: '', series: s });
     const withHalves: PatchMap = new Map([cell('e1', status('scrape_up', 'missing'), { a2b })]);
     expect(buildLegendV4(withHalves, fields, ctx).map((b) => b.key)).not.toContain('state');
   });
@@ -425,15 +407,7 @@ describe('buildLegendV4', () => {
         field: field({ thresholds }),
         frame: { fields: [], length: 0 },
       };
-      const half: HalfState = {
-        status: 'ok',
-        color: named('green'),
-        width: 2,
-        label: '',
-        stepIndex: 0,
-        series: s,
-        percent: 10,
-      };
+      const half = okHalf({ color: named('green'), label: '', series: s, percent: 10 });
       const patches: PatchMap = new Map([
         updown('n1', 'scrape_up', true),
         cell('n2', status('hik_up', 'stale')),
@@ -446,7 +420,7 @@ describe('buildLegendV4', () => {
       expect(blocks.map((b) => b.title)).toEqual(['scrape_up', 'CPU busy', 'State', 'Link load %']);
       expect(blocks.map((b) => b.bar !== undefined)).toEqual([false, false, false, true]);
       // two link load bars with the same steps from different queries are one block
-      const rx: HalfState = { ...half, series: { ...s, refId: 'rx' } };
+      const rx = okHalf({ ...half, series: { ...s, refId: 'rx' } });
       patches.set(...cell('e2', undefined, { a2b: rx }));
       const load = buildLegendV4(patches, own, ctx).at(-1)!;
       expect([load.title, load.cellIds]).toEqual(['Link load %', ['e1', 'e2']]);

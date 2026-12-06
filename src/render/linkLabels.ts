@@ -163,7 +163,7 @@ export function linkLabelText(state: HalfState, mode: LinkLabelMode): string | u
   if (mode === 'percent' && state.percentDisplay !== undefined) {
     return state.percentDisplay;
   }
-  const text = state.display ? formattedValueToString(state.display) : '';
+  const text = formattedValueToString(state.display);
   return text === '' ? undefined : text;
 }
 
@@ -334,7 +334,8 @@ function collectSlots(index: CellIndex, patches: PatchMap): Slot[] {
 
 /** The slot of a text: one fixed slot for every percent, the text's own width on the grain for a reading. */
 function slotOf(layout: LabelLayout, slot: Slot, text: string | undefined): number | undefined {
-  if (slot.mode === 'percent' && (text === undefined || slot.state.percentDisplay !== undefined)) {
+  const percent = slot.state.status === 'ok' && slot.state.percentDisplay !== undefined;
+  if (slot.mode === 'percent' && (text === undefined || percent)) {
     return grain(measure(layout, WIDEST_PERCENT));
   }
   return text === undefined ? undefined : grain(measure(layout, text));

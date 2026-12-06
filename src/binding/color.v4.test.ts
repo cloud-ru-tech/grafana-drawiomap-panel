@@ -10,6 +10,7 @@ import {
   statusPaintV4,
   statusPalette,
 } from './color';
+import { okHalf } from './halfTestKit';
 import type { StatusV4 } from './statusV4';
 
 const themes = [
@@ -67,7 +68,7 @@ describe('statusPaint and linkStatusPaint read a v4 status', () => {
   });
   it('a missing v4 status on a link with halves paints nothing; on a link with no halves it paints grey', () => {
     const missing = status({ state: 'missing', severity: 'missing', text: '–' });
-    const half = { status: 'ok' as const, color: '#00ff00', width: 2, label: '', stepIndex: 0 };
+    const half = okHalf();
     expect(linkStatusPaint({ link: { a2b: half }, statusView: missing }, theme)).toBeUndefined();
     expect(linkStatusPaint({ statusView: missing }, theme)).toBe(noDataColor(theme));
   });
@@ -75,14 +76,14 @@ describe('statusPaint and linkStatusPaint read a v4 status', () => {
     ['#ff00ff', 'Offline'],
     ['#73bf69', 'Up'],
   ])('a normal v4 status paints %s / %s over the halves', (color, text) => {
-    const half = { status: 'ok' as const, color: '#00ff00', width: 2, label: '', stepIndex: 0 };
+    const half = okHalf();
     const view = status({ color, text });
     expect(linkStatusPaint({ link: { a2b: half }, statusView: view }, theme)).toBe(color);
     expect(linkStatusPaint({ link: { b2a: half }, statusView: view }, theme)).toBe(color);
     expect(linkStatusPaint({ statusView: view }, theme)).toBe(color);
   });
   it('a transparent or a normal status with no colour leaves the halves; a critical status paints its colour', () => {
-    const half = { status: 'ok' as const, color: '#00ff00', width: 2, label: '', stepIndex: 0 };
+    const half = okHalf();
     expect(
       linkStatusPaint({ link: { a2b: half }, statusView: status({ color: 'transparent' }) }, theme)
     ).toBeUndefined();

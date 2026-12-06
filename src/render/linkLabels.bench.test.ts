@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTheme } from '@grafana/data';
 import type { CellPatch, HalfState, PatchMap } from '../types';
+import { okHalf } from '../binding/halfTestKit';
 import { buildCellIndex } from './svgStage';
 import { renderOverlay } from './overlay';
 import { LINK_LABEL_CLASS, renderLinkLabels, watchLinkLabelFonts } from './linkLabels';
@@ -41,14 +42,8 @@ function largeMap() {
   return { root, index: buildCellIndex(root) };
 }
 
-const half = (text: string): HalfState => ({
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: `${text} Mb/s`,
-  stepIndex: 0,
-  display: { text, suffix: ' Mb/s', numeric: Number(text) },
-});
+const half = (text: string): HalfState =>
+  okHalf({ width: 4, label: `${text} Mb/s`, display: { text, suffix: ' Mb/s', numeric: Number(text) } });
 /** the patches with link `changed` at `text` (the same slot as 41: one digit pair) */
 const patchesOf = (changed = -1, text = '41'): PatchMap =>
   new Map(

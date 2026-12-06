@@ -196,9 +196,9 @@ const number = (x: number | undefined) => (x === undefined ? undefined : Number(
 const half = (h: HalfState | undefined) =>
   h && {
     status: h.status,
-    value: number(h.value),
-    percent: number(h.percent),
-    percentDisplay: h.percentDisplay,
+    value: h.status === 'ok' ? number(h.value) : undefined,
+    percent: h.status === 'ok' ? number(h.percent) : undefined,
+    percentDisplay: h.status === 'ok' ? h.percentDisplay : undefined,
     capacity: number(h.capacity),
     capacitySource: h.capacitySource,
     label: h.label,

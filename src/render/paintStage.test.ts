@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTheme } from '@grafana/data';
-import type { CellPatch, HalfState, PatchMap } from '../types';
+import type { CellPatch, PatchMap } from '../types';
+import { okHalf } from '../binding/halfTestKit';
 import { buildCellIndex } from './svgStage';
 import { paintStage } from './paintStage';
 
@@ -9,15 +10,7 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200">
   <g data-cell-id="e1"><g><path d="M 40 100 L 360 100" fill="none" stroke="#333" pointer-events="stroke"/></g></g>
   <g data-cell-id="n2"><g><rect x="360" y="80" width="40" height="40"/></g></g>
 </svg>`;
-const half: HalfState = {
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: '41 Mb/s · 41% of 100 Mb/s',
-  stepIndex: 0,
-  percent: 41,
-  percentDisplay: '41%',
-};
+const half = okHalf({ width: 4, label: '41 Mb/s · 41% of 100 Mb/s', percent: 41, percentDisplay: '41%' });
 const patches: PatchMap = new Map<string, CellPatch>([
   [
     'n1',

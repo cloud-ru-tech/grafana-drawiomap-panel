@@ -7,7 +7,8 @@ import { createTheme, getDefaultTimeRange, LoadingState, type PanelProps, ThemeC
 import { DrawioMapPanel } from '../components/DrawioMapPanel';
 import { DiagramStage, type StageSelection } from '../editor/popup/DiagramStage';
 import { useStage } from './useStage';
-import type { CellPatch, HalfState, Options, PatchMap } from '../types';
+import type { CellPatch, HalfState, HalfValue, Options, PatchMap } from '../types';
+import { okHalf } from '../binding/halfTestKit';
 
 /**
  * The panel and the popup stage paint the same patches in the same way. The panel binds through a stub: it shows
@@ -56,17 +57,15 @@ const svgFor = (hash: string) => (hash === 'h1' ? svg : svg.replace('</svg>', `<
 const LINK_WIDTH = { min: 2, max: 10 };
 const NONE: StageSelection = { selected: [], affected: [], highlight: [] };
 
-const half = (over: Partial<HalfState> = {}): HalfState => ({
-  status: 'ok',
-  color: '#00ff00',
-  width: 4,
-  label: '41 Mb/s · 41% of 100 Mb/s',
-  stepIndex: 0,
-  percent: 41,
-  percentDisplay: '41%',
-  display: { text: '41', suffix: ' Mb/s', numeric: 41 },
-  ...over,
-});
+const half = (over: Partial<HalfValue> = {}): HalfValue =>
+  okHalf({
+    width: 4,
+    label: '41 Mb/s · 41% of 100 Mb/s',
+    percent: 41,
+    percentDisplay: '41%',
+    display: { text: '41', suffix: ' Mb/s', numeric: 41 },
+    ...over,
+  });
 const node = (cellId: string, text: string): CellPatch => ({
   cellId,
   text: { status: 'ok', text, value: 0, display: { text, numeric: 0 } },

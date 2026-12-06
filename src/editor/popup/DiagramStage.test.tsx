@@ -7,6 +7,7 @@ import { DiagramStage, type StageSelection } from './DiagramStage';
 import { useStage } from '../../stage/useStage';
 import type { ViewBox } from '../../render/zoom';
 import type { CellPatch, PatchMap } from '../../types';
+import { okHalf } from '../../binding/halfTestKit';
 import type { Badge } from '../split/cellsForPath';
 import { clearFakeLayout, clearTextRanges, clientRect, fakeLayout, fakeTextRanges } from '../../render/layoutTestKit';
 import { PAINTED_EVENT } from '../../stage/useStagePaint';
@@ -97,15 +98,13 @@ describe('DiagramStage', () => {
   });
 
   it('draws the value labels of a link patch above everything, and takes them away with the patch', async () => {
-    const half = {
-      status: 'ok' as const,
+    const half = okHalf({
       color: '#0f0',
       width: 4,
       label: '41 Mb/s · 41% of 100 Mb/s',
-      stepIndex: 0,
       percent: 41,
       percentDisplay: '41%',
-    };
+    });
     const link: CellPatch = {
       cellId: 'link-1',
       urls: [],

@@ -11,7 +11,8 @@ import {
   ThresholdsMode,
 } from '@grafana/data';
 import type { StatusView } from '../binding/status';
-import type { CellPatch, HalfState, PatchMap, SeriesInfo, StatusV4Fields } from '../types';
+import type { CellPatch, HalfState, HalfValue, PatchMap, SeriesInfo, StatusV4Fields } from '../types';
+import { okHalf } from '../binding/halfTestKit';
 import { buildLegendV4, chipSwatch, type LegendBlock, type LegendContext } from './model';
 
 const theme = createTheme();
@@ -28,16 +29,8 @@ const series = (config: FieldConfig, refId = 'A'): SeriesInfo => {
   const f = field(config);
   return { refId, name: 'Value', labels: {}, values: [], field: f, frame: { fields: [f], length: 0 } };
 };
-const half = (s: SeriesInfo, over: Partial<HalfState> = {}): HalfState => ({
-  status: 'ok',
-  color: named('green'),
-  width: 2,
-  label: '',
-  stepIndex: 0,
-  value: 1,
-  series: s,
-  ...over,
-});
+const half = (s: SeriesInfo, over: Partial<HalfValue> = {}): HalfValue =>
+  okHalf({ color: named('green'), label: '', value: 1, series: s, ...over });
 const link = (cellId: string, a2b?: HalfState, b2a?: HalfState): [string, CellPatch] => [
   cellId,
   { cellId, urls: [], link: { a2b, b2a } },

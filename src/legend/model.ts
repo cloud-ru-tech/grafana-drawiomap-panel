@@ -332,7 +332,7 @@ function addItem(items: Item[], nodata: string[], cellId: string, state: HalfSta
   if (!state) {
     return;
   }
-  if (state.status !== 'ok' || !state.series) {
+  if (state.status !== 'ok') {
     push(nodata, cellId);
     return;
   }
@@ -345,7 +345,7 @@ function addItem(items: Item[], nodata: string[], cellId: string, state: HalfSta
     stepIndex: state.stepIndex,
     percent: state.percent,
     value: state.value,
-    text: state.display?.text,
+    text: state.display.text,
   });
 }
 

@@ -1,5 +1,6 @@
 import { createTheme } from '@grafana/data';
 import { cellMetaFromAttrs } from '../adapter/portograph';
+import { okHalf } from '../binding/halfTestKit';
 import { renderOverlay } from '../render/overlay';
 import type { CellIndex, CellPatch, PatchMap } from '../types';
 
@@ -28,7 +29,7 @@ export function nearStage(links: Record<string, string>, nodes: Record<string, s
     });
     patches.set(id, { cellId: id, urls: [] });
   }
-  const half = { status: 'ok', color: '#00ff00', width: 1, label: '', stepIndex: 0 } as const;
+  const half = okHalf({ width: 1, label: '' });
   for (const id of Object.keys(links)) {
     const group = root.querySelector(`[data-cell-id="${id}"]`) as SVGGElement;
     index.set(id, {

@@ -17,6 +17,7 @@ import { assignTitles } from '../adapter/cellTitle';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bindContextFor } from '../binding/context';
 import { bindV4 } from '../binding/bindV4';
+import { withValue } from '../binding/halfTestKit';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { tooltipRows } from '../visuals/hoverSample';
@@ -586,7 +587,7 @@ describe('card and chart feeds from Use.end (S4c)', () => {
     [true, true],
   ])('AC22: row own=%s and chart own=%s keep their own feeds', (rowOwn, chartOwn) => {
     const { row, chart, bound } = build(undefined, rowOwn, chartOwn);
-    expect(bound.patches.get('l')?.link?.a2b?.value).toBe(2e6);
+    expect(withValue(bound.patches.get('l')?.link?.a2b).value).toBe(2e6);
     for (const [model, own] of [
       [row, rowOwn],
       [chart, chartOwn],

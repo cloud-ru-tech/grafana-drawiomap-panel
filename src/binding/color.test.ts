@@ -22,6 +22,7 @@ import {
   DEFAULT_STALE_COLOR,
   tintFill,
 } from './color';
+import { okHalf } from './halfTestKit';
 import type { StatusView } from './status';
 import type { CellPatch } from '../types';
 
@@ -157,7 +158,7 @@ describe('status colours', () => {
     expect(statusPaint(undefined, theme)).toBeUndefined();
   });
   it('linkStatusPaint leaves the halves alone for missing, and paints a link without halves grey', () => {
-    const halves = { link: { a2b: { status: 'ok', color: '#0f0', width: 2, stepIndex: 0, label: '1' } } } as const;
+    const halves = { link: { a2b: okHalf({ color: '#0f0' }) } };
     expect(linkStatusPaint({ ...halves, statusView: view('missing') }, theme)).toBeUndefined();
     expect(linkStatusPaint({ ...halves, statusView: view('down') }, theme)).toBe(named('red'));
     expect(linkStatusPaint({ statusView: view('missing') }, theme)).toBe(noDataColor(theme));

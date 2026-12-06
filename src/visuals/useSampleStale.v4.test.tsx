@@ -2,6 +2,7 @@ import { dateTime, FieldType, LoadingState, type PanelData } from '@grafana/data
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { staleCheck, type FreshnessPatchMap } from '../binding/freshness';
+import { okHalf } from '../binding/halfTestKit';
 import type { Series } from '../query/snapshot';
 import { useStaleStatusV4 } from './useSampleStale';
 
@@ -110,15 +111,7 @@ describe('useStaleStatusV4', () => {
     vi.setSystemTime(1000);
     const patches = bind(data('now'));
     const link = {
-      a2b: {
-        status: 'ok' as const,
-        color: 'blue',
-        width: 2,
-        label: '1 Gb/s',
-        stepIndex: 0,
-        capacity: 1_000_000_000,
-        capacitySource: 'series' as const,
-      },
+      a2b: okHalf({ color: 'blue', label: '1 Gb/s', capacity: 1_000_000_000, capacitySource: 'series' }),
     };
     patches.get('node-1')!.link = link;
     const untouched = { cellId: 'link-1', urls: [], link };

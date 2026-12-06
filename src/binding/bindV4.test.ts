@@ -20,6 +20,7 @@ import { netL2Pilot } from '../fixtures/pilots-v4';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { bindV4, type PatchV4 } from './bindV4';
+import { withValue } from './halfTestKit';
 import { bindContextFor } from './context';
 import type { ReportEntry } from './report';
 import { beforeFirstResult } from '../stage/drawBeforeData';
@@ -385,7 +386,7 @@ describe('bindV4: the report kinds of spec 4', () => {
     );
     expect(entries(r.report, 'bad-cap')).toEqual([{ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l'] }]);
     expect(patch(r, 'l').link?.a2b).toMatchObject({ status: 'ok', value: 5e8 });
-    expect(patch(r, 'l').link?.a2b?.percent).toBeUndefined();
+    expect(patch(r, 'l').link?.a2b).not.toHaveProperty('percent', expect.anything());
   });
 
   it('the attribute capacity is the second name of cap (portograph contract)', () => {
@@ -1270,7 +1271,7 @@ describe('bindV4: measured links (S4b)', () => {
           .filter((u) => u.end)
           .every((u) => u.end === end)
       ).toBe(true);
-      expect(patch(inferred, 'l').link?.a2b?.value).toBe(end === 'target' ? 2e6 : 7e6);
+      expect(withValue(patch(inferred, 'l').link?.a2b).value).toBe(end === 'target' ? 2e6 : 7e6);
     }
   );
 
@@ -1336,7 +1337,7 @@ describe('bindV4: measured links (S4b)', () => {
         .filter((u) => u.kind === 'up' || u.kind === 'down')
         .map((u) => u.end)
     ).toEqual(['target', 'target']);
-    expect(patch(r, 'l').link?.a2b?.value).toBe(2e6);
+    expect(withValue(patch(r, 'l').link?.a2b).value).toBe(2e6);
   });
 
   it.each(['${id}', '${from.id}', '${key}'])('AC23: keeps end-free rows and resolves unmeasured URL %s', (url) => {
@@ -1474,7 +1475,7 @@ describe('bindV4: measured links (S4b)', () => {
       expect(r.measured.get('l')).toMatchObject({ end: 'target', reason: variant === 'at' ? 'at' : 'only' });
       expect(entries(r.report, 'unmeasured-link')).toEqual([]);
       expect(entries(r.report, 'missing-attr').length).toBe(variant === 'at' ? 2 : 0);
-      expect(patch(r, 'l').link?.a2b?.value).toBe(2e6);
+      expect(withValue(patch(r, 'l').link?.a2b).value).toBe(2e6);
     }
   });
 });
