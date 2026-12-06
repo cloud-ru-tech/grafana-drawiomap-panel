@@ -326,8 +326,7 @@ function entryOfV4(block: LegendBlock, item: Item): LegendEntry | undefined {
 }
 
 /**
- * Adds the coloured value of a link half or a shape to `items`. A state with no data adds its cell to `nodata`. A
- * shape that colours nothing adds nothing.
+ * Adds the coloured value of a link half to `items`. A half with no data adds its cell to `nodata`.
  */
 function addItem(items: Item[], nodata: string[], cellId: string, state: HalfState | undefined) {
   if (!state) {

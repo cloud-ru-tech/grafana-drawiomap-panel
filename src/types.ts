@@ -7,9 +7,6 @@ import type { StatusView } from './binding/status';
 /** The kind of a cell from its `pg-kind`, or from its geometry in a plain draw.io diagram. */
 export type CellKind = 'node' | 'port' | 'link' | 'link-label' | 'other';
 
-/** The element of a node that a status or a value paints. */
-export type ShapeTarget = 'icon' | 'shape' | 'stroke';
-
 /**
  * The kind of a cell for the hover card (Options.hover.kinds). Portograph structure cells (canvas and layers,
  * groups and group titles, legend) have their own kinds. Cells of a plain draw.io diagram are nodes (vertices)
@@ -288,17 +285,12 @@ export interface HalfState {
   series?: SeriesInfo;
 }
 
-export interface ShapeState {
-  status: BindStatus;
-  color: string;
-  /** none: the state shows in the text only */
-  target: ShapeTarget | 'none';
-  stepIndex: number;
-  text?: string;
-  value?: number;
-  display?: DisplayValue;
-  series?: SeriesInfo;
-}
+/**
+ * The value text on a cell (the `text` of its class): the reduced value in the display of its field, or the no-data
+ * text when the use gives no value.
+ */
+export type TextState =
+  { status: 'ok'; text: string; value: number; display: DisplayValue } | { status: 'nodata'; text: string };
 
 export interface LinkTarget {
   /** the resolved urlTitle; without it the card gives a default title */
@@ -362,7 +354,7 @@ export interface CellPatch {
   cellId: string;
   /** `labelMode`: what the value label of each half shows (`display.link.label.mode`, `none` when absent) */
   link?: { a2b?: HalfState; b2a?: HalfState; labelMode?: LinkLabelMode; arrow?: ArrowStyle };
-  shape?: ShapeState;
+  text?: TextState;
   /**
    * The cell is configured but nothing binds: an item that touched it was skipped, or its id is ambiguous. The
    * applier paints it in the no-data colour and never restores the drawn fill.

@@ -69,7 +69,7 @@ const half = (over: Partial<HalfState> = {}): HalfState => ({
 });
 const node = (cellId: string, text: string): CellPatch => ({
   cellId,
-  shape: { status: 'ok', text, color: '', target: 'none', stepIndex: -1 },
+  text: { status: 'ok', text, value: 0, display: { text, numeric: 0 } },
   urls: [],
 });
 const link = (halves: { a2b?: HalfState; b2a?: HalfState }): CellPatch => ({
@@ -198,7 +198,7 @@ describe('the paint of the panel and the popup stage', () => {
     const panel = panelRoot();
     const popup = popupRoot();
     expect(panel).not.toBe(popup);
-    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-target')).toBe('none');
+    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-status')).toBe('ok');
     expect(halves(panel, 'a2b')).toBe(1);
     expect(labels(panel, 'b2a')).toBe(1);
     expect(painted(panel)).toBe(painted(popup));
@@ -225,7 +225,7 @@ describe('the paint of the panel and the popup stage', () => {
     expect(panel).not.toBe(old.panel);
     expect(popup).not.toBe(old.popup);
     expect(old.panel.isConnected).toBe(false);
-    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-target')).toBe('none');
+    expect(panel.querySelector('[data-cell-id="device-1"]')!.getAttribute('data-dmap-status')).toBe('ok');
     expect(halves(panel, 'b2a')).toBe(1);
     expect(labels(panel, 'a2b')).toBe(1);
     expect(painted(panel)).toBe(painted(popup));
@@ -332,7 +332,8 @@ describe('the paint of the panel and the popup stage', () => {
     // the width change of a2b also rewrites the points of the half and of its head (the head grows with the width);
     // the cut under a label is one attribute of a half (no mask element to build again); a change of the width
     // alone does not reset and write the link cell again (the apply key has no width); a cell written again keeps its
-    // tabindex, role and aria-label (no clear before the write: the keyboard focus stays)
-    expect(counts).toEqual({ panel: 77, popup: 83 });
+    // tabindex, role and aria-label (no clear before the write: the keyboard focus stays). 4 writes fewer than
+    // before on each stage: a text cell written again no longer removes and sets `data-dmap-target`
+    expect(counts).toEqual({ panel: 73, popup: 79 });
   });
 });

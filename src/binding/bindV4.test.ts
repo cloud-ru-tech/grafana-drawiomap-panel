@@ -334,7 +334,7 @@ describe('bindV4: the report kinds of spec 4', () => {
     expect(entries(r.report, 'unit-mismatch')).toEqual([
       { kind: 'unit-mismatch', cls: 'host', use: 'classes.host.text', units: ['bps', 'percent'], cellIds: ['a'] },
     ]);
-    expect(patch(r, 'a').shape).toMatchObject({ status: 'nodata', text: '–' });
+    expect(patch(r, 'a').text).toEqual({ status: 'nodata', text: '–' });
   });
 
   const LINK = { match: { key: 'name' }, up: 'tx', down: 'rx', capacity: 'speed' };
@@ -721,7 +721,7 @@ describe('bindV4: the engine', () => {
       ]
     );
     expect(entries(r.report, 'many-series')).toEqual([]);
-    expect(patch(r, 'a').shape).toMatchObject({ status: 'ok', value: 1.5e6, target: 'none', text: '1.50 Mb/s' });
+    expect(patch(r, 'a').text).toMatchObject({ status: 'ok', value: 1.5e6, text: '1.50 Mb/s' });
   });
 
   it('a value row with N series and no reduce gives many-series', () => {
@@ -1306,7 +1306,7 @@ describe('bindV4: measured links (S4b)', () => {
     expect(r.report).toEqual([]);
     expect(r.measured.get('l')).toEqual({ end: 'source', reason: 'own', needs: [] });
     expect(r.uses.get('l')!.map((u) => u.refId)).toEqual(['tx', 'tx', 'rx', 'tx']);
-    expect(patch(r, 'l').shape?.value).toBe(7e6);
+    expect(patch(r, 'l').text).toMatchObject({ status: 'ok', value: 7e6 });
     expect(patch(r, 'l').urls).toEqual([{ url: '/d/demo?edge=l' }]);
   });
 

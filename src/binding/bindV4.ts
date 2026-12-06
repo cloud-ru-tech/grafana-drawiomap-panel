@@ -12,6 +12,7 @@ import type {
   SeriesInfo,
   StatusProblemKind,
   StatusV4Fields,
+  TextState,
 } from '../types';
 import { capacityV4, type LinkCapacity } from './capacity';
 import { effectiveClass, type ResolvedClass } from './classes';
@@ -657,7 +658,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     }
     const textUse = uses.find((u) => u.kind === 'text');
     if (textUse && eff.text) {
-      patch.shape = textShape(results.get(textUse.path)!, eff.text);
+      patch.text = textState(results.get(textUse.path)!, eff.text);
     }
     if (meta.isEdge && uses.some(needsCapacity)) {
       capacityOfEdge(meta, eff, uses, results, end);
@@ -736,14 +737,8 @@ export function bindV4(input: BindInputV4): BindResultV4 {
   }
 
   /** The value on the cell (D10): the reduce across the series, formatted with the display of the first series. */
-  function textShape(r: UseResult, text: NonNullable<ResolvedClass['text']>): PatchV4['shape'] {
-    const nodata = {
-      status: 'nodata' as const,
-      color: noDataColor(ctx.theme),
-      target: 'none' as const,
-      stepIndex: -1,
-      text: NO_DATA_TEXT,
-    };
+  function textState(r: UseResult, text: NonNullable<ResolvedClass['text']>): TextState {
+    const nodata: TextState = { status: 'nodata', text: NO_DATA_TEXT };
     if (r.problem || r.mixed || r.snapshot.state !== 'ready' || !r.series.length) {
       return nodata;
     }
@@ -753,15 +748,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
       return nodata;
     }
     const display = ctx.display(seriesInfo(first, shownField(first.field, text)), reduced.value);
-    return {
-      status: 'ok',
-      color: display.color ?? '',
-      target: 'none',
-      stepIndex: -1,
-      text: formattedValueToString(display),
-      value: reduced.value,
-      display,
-    };
+    return { status: 'ok', text: formattedValueToString(display), value: reduced.value, display };
   }
 
   /** A use that reads the capacity of a link: a half, a `capacity` query, an `updown` row or chart. */

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { colorManipulator, createTheme } from '@grafana/data';
 import { cellMetaFromAttrs } from '../adapter/portograph';
 import { noDataColor, statusColor, tintFill } from '../binding/color';
-import type { CellIndex, CellPatch, HalfState, PatchMap, ShapeState } from '../types';
+import type { CellIndex, CellPatch, HalfState, PatchMap, TextState } from '../types';
 import { applyKey, applyPatches, INTERACTIVE_ATTR, markInteractive } from './applier';
 import { clearOwnedAttrs, setOwnedAttrs } from './cellAttrs';
 import { sanitizeSvg } from './sanitize';
@@ -92,13 +92,9 @@ const ok = (over: Partial<HalfState> = {}): HalfState => ({
   stepIndex: 1,
   ...over,
 });
-const shape = (over: Partial<ShapeState> = {}): ShapeState => ({
-  status: 'ok',
-  color: '#ff0000',
-  target: 'none',
-  stepIndex: 0,
-  ...over,
-});
+/** The value text of a cell: `text` with a value, or the no-data text. */
+const valueText = (text = '41 Mb/s', status: TextState['status'] = 'ok'): TextState =>
+  status === 'ok' ? { status, text, value: 41, display: { text, numeric: 41 } } : { status, text };
 /** jsdom keeps '#ff0000' as written; browsers read it back as 'rgb(255, 0, 0)'. */
 const RED = /^(#ff0000|rgb\(255, 0, 0\))$/;
 /** jsdom 31 writes rgb() with spaces inside light-dark() after a setProperty and with commas when it parses a style attribute. Browsers keep one form, so compare without the separator. */
@@ -166,15 +162,15 @@ describe('applyPatches', () => {
   });
   it('tags a text patch and keeps the diagram fill', () => {
     const index = build();
-    const patches: PatchMap = new Map([['n1', patch('n1', { shape: shape() })]]);
+    const patches: PatchMap = new Map([['n1', patch('n1', { text: valueText() })]]);
     const rect = index.get('n1')!.shape as SVGElement;
     const drawn = rect.style.fill;
     const done = applyPatches(index, patches);
     expect(rect.style.fill).toBe(drawn);
-    expect(index.get('n1')!.group.getAttribute('data-dmap-target')).toBe('none');
     expect(rect.getAttribute('fill')).toBe('#fff');
     expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('ok');
-    expect(index.get('n1')!.group.getAttribute('data-dmap-step')).toBe('0');
+    // the value text has no threshold step
+    expect(index.get('n1')!.group.getAttribute('data-dmap-step')).toBe('-1');
     expect(index.get('n1')!.group.getAttribute('tabindex')).toBe('0');
     expect(index.get('n1')!.group.getAttribute('role')).toBe('button');
     expect(index.get('n1')!.group.getAttribute('aria-label')).toBe('rtr-a');
@@ -184,8 +180,8 @@ describe('applyPatches', () => {
   it('makes a patched cell focusable only when it is interactive', () => {
     const index = build();
     const patches: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape() })],
-      ['n2', patch('n2', { shape: shape() })],
+      ['n1', patch('n1', { text: valueText() })],
+      ['n2', patch('n2', { text: valueText() })],
     ]);
     applyPatches(index, patches, undefined, new Set(['n1']));
     expect(index.get('n1')!.group.getAttribute('role')).toBe('button');
@@ -197,8 +193,8 @@ describe('applyPatches', () => {
   it('a refresh keeps the tab stops and roles of the binding editor on cells without a card', () => {
     const index = build();
     const patches: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape() })],
-      ['n2', patch('n2', { shape: shape() })],
+      ['n1', patch('n1', { text: valueText() })],
+      ['n2', patch('n2', { text: valueText() })],
     ]);
     // the panel applies the patches, then the binding editor makes every cell a button
     let prev = applyPatches(index, patches, undefined, new Set(['n1']));
@@ -207,7 +203,7 @@ describe('applyPatches', () => {
     }
     // two data refreshes with the same selection
     prev = applyPatches(index, patches, prev, new Set(['n1']));
-    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), prev, new Set());
+    prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText() })]]), prev, new Set());
     for (const [id, cell] of index) {
       expect(cell.group.getAttribute('tabindex'), id).toBe('0');
       expect(cell.group.getAttribute('role'), id).toBe('button');
@@ -234,8 +230,8 @@ describe('applyPatches', () => {
   it('writes text into tspan and foreignObject', () => {
     const index = build();
     const patches: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape({ text: 'rtr-a 1' }) })],
-      ['n2', patch('n2', { shape: shape({ text: 'new' }) })],
+      ['n1', patch('n1', { text: valueText('rtr-a 1') })],
+      ['n2', patch('n2', { text: valueText('new') })],
     ]);
     applyPatches(index, patches);
     expect((index.get('n1')!.shape as SVGElement).style.stroke).not.toMatch(RED);
@@ -267,13 +263,13 @@ describe('applyPatches', () => {
   it('a changed patch of a focusable cell never removes its tabindex: the keyboard focus stays on the cell', () => {
     const index = build();
     const group = index.get('n1')!.group;
-    let prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), undefined, new Set(['n1']));
+    let prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText() })]]), undefined, new Set(['n1']));
     expect(group.getAttribute('tabindex')).toBe('0');
     const removed = vi.spyOn(group, 'removeAttribute');
     // the first result (or a new status) changes the key of the cell: the cell is reset and written again
     prev = applyPatches(
       index,
-      new Map([['n1', patch('n1', { shape: shape({ status: 'nodata', text: 'x' }) })]]),
+      new Map([['n1', patch('n1', { text: valueText('x', 'nodata') })]]),
       prev,
       new Set(['n1'])
     );
@@ -282,9 +278,9 @@ describe('applyPatches', () => {
     expect(group.getAttribute('tabindex')).toBe('0');
     expect(group.getAttribute('role')).toBe('button');
     // a cell that is no longer interactive loses the tab stop, and a cell with no patch loses its attributes
-    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), prev, new Set());
+    prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText() })]]), prev, new Set());
     expect(group.hasAttribute('tabindex')).toBe(false);
-    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape() })]]), prev, new Set(['n1']));
+    prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText() })]]), prev, new Set(['n1']));
     applyPatches(index, new Map(), prev);
     expect(group.hasAttribute('tabindex')).toBe(false);
     expect(group.hasAttribute('role')).toBe(false);
@@ -292,7 +288,7 @@ describe('applyPatches', () => {
   it('resets cells that are no longer patched', () => {
     const index = build();
     const first: PatchMap = new Map([
-      ['n1', patch('n1', { shape: shape({ text: 'x' }) })],
+      ['n1', patch('n1', { text: valueText('x') })],
       ['e1', patch('e1', { link: { a2b: ok() } })],
     ]);
     const rect = index.get('n1')!.shape as SVGElement;
@@ -315,7 +311,7 @@ describe('applyPatches on a native text label (demo-l3)', () => {
     const entry = index.get('pg-node~rtr-a')!;
     expect(entry.label!.localName).toBe('text');
     const before = entry.label!.outerHTML;
-    const round = (text: string) => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { shape: shape({ text }) })]]);
+    const round = (text: string) => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { text: valueText(text) })]]);
     const prev = applyPatches(index, round('up 1'));
     expect(entry.label!.textContent).toBe('up 1');
     applyPatches(index, new Map(), prev);
@@ -327,9 +323,9 @@ describe('applyPatches on a native text label (demo-l3)', () => {
     const label = index.get('n')!.label!;
     const before = label.innerHTML;
     const lines = Array.from(label.querySelectorAll('text'));
-    let prev = applyPatches(index, new Map([['n', patch('n', { shape: shape({ text: 'up' }) })]]));
+    let prev = applyPatches(index, new Map([['n', patch('n', { text: valueText('up') })]]));
     expect(lines.map((t) => t.textContent)).toEqual(['up', '']);
-    prev = applyPatches(index, new Map([['n', patch('n', { shape: shape({ text: 'up 2' }) })]]), prev);
+    prev = applyPatches(index, new Map([['n', patch('n', { text: valueText('up 2') })]]), prev);
     applyPatches(index, new Map(), prev);
     expect(label.innerHTML).toBe(before);
     // Codex: the same elements stay in the DOM, so nothing indexed is detached by a reset.
@@ -341,9 +337,9 @@ describe('applyPatches on a native text label (demo-l3)', () => {
     const entry = index.get('n')!;
     expect(entry.label!.localName).toBe('g');
     const rect = entry.shape!;
-    let prev = applyPatches(index, new Map([['n', patch('n', { shape: shape({ text: 'x' }) })]]));
+    let prev = applyPatches(index, new Map([['n', patch('n', { text: valueText('x') })]]));
     prev = applyPatches(index, new Map(), prev);
-    applyPatches(index, new Map([['n', patch('n', { shape: shape({ text: 'y' }) })]]), prev);
+    applyPatches(index, new Map([['n', patch('n', { text: valueText('y') })]]), prev);
     expect(entry.group.contains(rect)).toBe(true);
     expect(entry.label!.querySelector('rect')).toBe(rect);
   });
@@ -365,7 +361,7 @@ describe('applyPatches on a multi-line foreignObject label (legacy-html-labels)'
   it('keeps the line structure over two refreshes without a text patch', () => {
     const { index, entry, before } = load();
     expect(lines(entry.label!)).toEqual(['rtr-a', 'multi-WAN + PBR']);
-    const round = () => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { shape: shape() })]]);
+    const round = () => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', {})]]);
     const prev = applyPatches(index, round());
     applyPatches(index, round(), prev);
     expect(entry.label!.innerHTML).toBe(before);
@@ -373,7 +369,7 @@ describe('applyPatches on a multi-line foreignObject label (legacy-html-labels)'
   });
   it('restores the exact markup after a text patch', () => {
     const { index, entry, before } = load();
-    const round = (text: string) => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { shape: shape({ text }) })]]);
+    const round = (text: string) => new Map([['pg-node~rtr-a', patch('pg-node~rtr-a', { text: valueText(text) })]]);
     let prev = applyPatches(index, round('up 1'));
     prev = applyPatches(index, round('up 2'), prev);
     expect(entry.label!.textContent).toBe('up 2');
@@ -383,10 +379,10 @@ describe('applyPatches on a multi-line foreignObject label (legacy-html-labels)'
   });
 });
 
-describe('applyPatches shape targets', () => {
-  it('none: colours nothing', () => {
+describe('applyPatches value text', () => {
+  it('colours nothing', () => {
     const index = build();
-    applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ target: 'none', text: 't' }) })]]));
+    applyPatches(index, new Map([['n1', patch('n1', { text: valueText('t') })]]));
     const rect = index.get('n1')!.shape as SVGElement;
     expect(rect.style.fill).not.toMatch(RED);
     expect(rect.style.stroke).not.toMatch(RED);
@@ -404,9 +400,9 @@ describe('applyPatches with a patched icon cell', () => {
     const GREY = /^(#999999|rgb\(153, 153, 153\))$/;
     const round = (text: string): PatchMap =>
       new Map([
-        ['n1', patch('n1', { shape: shape({ text: 'node' }) })],
+        ['n1', patch('n1', { text: valueText('node') })],
         ['i1', patch('i1', { unavailable: grey })],
-        ['n2', patch('n2', { shape: shape({ target: 'none', text }) })],
+        ['n2', patch('n2', { text: valueText(text) })],
       ]);
     const prev = applyPatches(index, round('one'));
     expect((index.get('i1')!.shape as SVGElement).style.fill).toMatch(GREY);
@@ -601,7 +597,7 @@ describe('applyPatches diff', () => {
   /** The patches of one refresh: a coloured node, a two-way link and a status cell. New objects on every call. */
   const round = (color = '#ff0000'): Map<string, CellPatch> =>
     new Map<string, CellPatch>([
-      ['n1', patch('n1', { shape: shape({ text: 'up' }), statusView: { ...statusView, color } })],
+      ['n1', patch('n1', { text: valueText('up'), statusView: { ...statusView, color } })],
       ['e1', patch('e1', { link: { a2b: ok(), b2a: ok({ color: '#0000ff' }) } })],
       ['n2', { ...patch('n2', {}), statusView }],
     ]);
@@ -655,15 +651,18 @@ describe('applyPatches diff', () => {
     expect(index.get('n1')!.group.hasAttribute('role')).toBe(false);
     observer.takeRecords().forEach((r) => expect(index.get('n1')!.group.contains(r.target)).toBe(true));
   });
-  it('a shape whose step or status changes with the same colour gets the new data attributes', () => {
+  it('a half whose step changes with the same colour, and a text whose status changes, get the new data attributes', () => {
     const index = build();
-    const group = index.get('n1')!.group;
-    let prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ stepIndex: 0 }) })]]));
-    expect(group.getAttribute('data-dmap-step')).toBe('0');
-    prev = applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ stepIndex: 2 }) })]]), prev);
-    expect(group.getAttribute('data-dmap-step')).toBe('2');
-    applyPatches(index, new Map([['n1', patch('n1', { shape: shape({ stepIndex: 2, status: 'nodata' }) })]]), prev);
-    expect(group.getAttribute('data-dmap-status')).toBe('nodata');
+    const edge = index.get('e1')!.group;
+    let prev = applyPatches(index, new Map([['e1', patch('e1', { link: { a2b: ok({ stepIndex: 0 }) } })]]));
+    expect(edge.getAttribute('data-dmap-step')).toBe('0');
+    prev = applyPatches(index, new Map([['e1', patch('e1', { link: { a2b: ok({ stepIndex: 2 }) } })]]), prev);
+    expect(edge.getAttribute('data-dmap-step')).toBe('2');
+    const node = index.get('n1')!.group;
+    prev = applyPatches(index, new Map([['n1', patch('n1', { text: valueText('x') })]]), prev);
+    expect(node.getAttribute('data-dmap-status')).toBe('ok');
+    applyPatches(index, new Map([['n1', patch('n1', { text: valueText('x', 'nodata') })]]), prev);
+    expect(node.getAttribute('data-dmap-status')).toBe('nodata');
   });
   it('another theme or OS colour scheme resets and writes every cell; the same scheme again writes nothing', () => {
     const index = build();

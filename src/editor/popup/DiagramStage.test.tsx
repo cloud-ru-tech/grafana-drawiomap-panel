@@ -15,7 +15,7 @@ const svg = readFileSync(resolve(__dirname, '../../fixtures/authoring.svg'), 'ut
 const NONE: StageSelection = { selected: [], affected: [], highlight: [] };
 const patch = (cellId: string, text: string): CellPatch => ({
   cellId,
-  shape: { status: 'ok', color: '', target: 'none', stepIndex: -1, text },
+  text: { status: 'ok', text, value: 0, display: { text, numeric: 0 } },
   urls: [],
 });
 const patches = (...list: CellPatch[]): PatchMap => new Map(list.map((p) => [p.cellId, p]));

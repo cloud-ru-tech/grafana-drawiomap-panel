@@ -262,7 +262,7 @@ function record({ index, validated, data, result }: Env) {
         [...(result.series.get(id) ?? [])].map(([path, list]) => [path, list.map((s) => labelText(s.labels)).sort()])
       ),
       status: patch.statusV4 && { state: patch.statusV4.state, text: patch.statusV4.text },
-      text: patch.shape && { status: patch.shape.status, text: patch.shape.text },
+      text: patch.text && { status: patch.text.status, text: patch.text.text },
       unavailable: patch.unavailable?.reason,
       link: patch.link && { a2b: half(patch.link.a2b), b2a: half(patch.link.b2a), labelMode: patch.link.labelMode },
       urls: patch.urls.map((u) => ({ url: u.url, title: u.title })),

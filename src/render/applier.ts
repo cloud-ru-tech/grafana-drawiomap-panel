@@ -225,9 +225,6 @@ function applyUnavailable(entry: CellEntry, patch: CellPatch): void {
 }
 
 function tag(entry: CellEntry, patch: CellPatch, interactive: boolean, label: string, editing: boolean): void {
-  if (patch.shape) {
-    entry.group.setAttribute('data-dmap-target', 'none');
-  }
   // Keyboard access: Tab moves to the cell, Enter or Space opens its card. A cell without a card is not a button.
   // tabindex, role and aria-label go into the applier layer: the binding editor writes the same attributes.
   const view = patch.unavailable
@@ -251,19 +248,14 @@ function tag(entry: CellEntry, patch: CellPatch, interactive: boolean, label: st
     entry.group.setAttribute('data-dmap-reason', view.reason);
     return;
   }
-  const states = [patch.shape, patch.link?.a2b, patch.link?.b2a].filter(Boolean) as Array<{
-    status: string;
-    stepIndex: number;
-  }>;
+  const halves = [patch.link?.a2b, patch.link?.b2a].filter((h): h is HalfState => !!h);
+  const states = [...(patch.text ? [patch.text.status] : []), ...halves.map((h) => h.status)];
   if (!states.length) {
     return;
   }
-  const status = states.some((s) => s.status === 'ok')
-    ? 'ok'
-    : states.some((s) => s.status === 'unbound')
-      ? 'unbound'
-      : 'nodata';
-  const step = Math.max(...states.map((s) => s.stepIndex));
+  const status = states.includes('ok') ? 'ok' : states.includes('unbound') ? 'unbound' : 'nodata';
+  // the value text has no threshold step: a cell with no halves has the step -1
+  const step = Math.max(-1, ...halves.map((h) => h.stepIndex));
   entry.group.setAttribute('data-dmap-status', status);
   entry.group.setAttribute('data-dmap-step', String(step));
 }
@@ -310,7 +302,6 @@ function reset(entry: CellEntry, keepAttrs = false): void {
   entry.group.removeAttribute('data-dmap-status');
   entry.group.removeAttribute('data-dmap-reason');
   entry.group.removeAttribute('data-dmap-step');
-  entry.group.removeAttribute('data-dmap-target');
   if (!keepAttrs) {
     clearOwnedAttrs(entry.group, 'applier');
   }
@@ -364,12 +355,12 @@ export function applyKey(patch: CellPatch, interactive: boolean, title?: string,
   // not the width: the overlay draws the halves with their widths; the applier writes only colours. A width that
   // changes with the load on each refresh would otherwise reset and write every link again.
   const half = (h: HalfState | undefined) => (h ? [h.status, h.color, h.stepIndex] : null);
-  const s = patch.shape;
+  const t = patch.text;
   const u = patch.unavailable;
   const l = patch.link;
   const v = patch.statusView;
   return JSON.stringify([
-    s ? [s.status, s.stepIndex, s.text ?? null] : null,
+    t ? [t.status, t.text] : null,
     u ? [u.color, u.reason] : null,
     l ? [half(l.a2b), half(l.b2a)] : null,
     v
@@ -450,8 +441,8 @@ export function applyPatches(
       continue;
     }
     const width = entry.shape && !entry.line ? originalStrokeWidth(entry.shape, entry.original.strokeWidth) : 0;
-    if (patch.shape?.text !== undefined) {
-      setText(entry.label, patch.shape.text);
+    if (patch.text) {
+      setText(entry.label, patch.text.text);
     }
     applyUnavailable(entry, patch);
     pending.push({ entry, patch, width, interactive: !interactive || interactive.has(id) });

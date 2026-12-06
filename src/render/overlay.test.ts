@@ -439,12 +439,14 @@ describe('renderOverlay', () => {
     // the stroke stops under the middle of the head at the port of A
     expect(halves[0].getAttribute('points')).toBe('4.5,0 100,0 100,50');
   });
-  it('draws nothing for a shape patch (no canvas sparklines)', () => {
+  it('draws nothing for a text patch (no canvas sparklines)', () => {
     const { root, index } = build();
     renderOverlay(
       root,
       index,
-      new Map([['n1', patch('n1', { shape: { status: 'ok', color: '#0f0', target: 'icon', stepIndex: 0 } })]]),
+      new Map([
+        ['n1', patch('n1', { text: { status: 'ok', text: '41', value: 41, display: { text: '41', numeric: 41 } } })],
+      ]),
       opts
     );
     expect(root.querySelectorAll('g.dmap-overlay')).toHaveLength(0);

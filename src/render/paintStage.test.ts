@@ -24,7 +24,7 @@ const patches: PatchMap = new Map<string, CellPatch>([
     {
       cellId: 'n1',
       urls: [],
-      shape: { status: 'ok', color: '#123456', target: 'none', stepIndex: -1, text: '41 Mb/s' },
+      text: { status: 'ok', text: '41 Mb/s', value: 41e6, display: { text: '41', suffix: ' Mb/s', numeric: 41e6 } },
     },
   ],
   ['e1', { cellId: 'e1', urls: [], link: { a2b: half, b2a: half, labelMode: 'percent' } }],
@@ -45,7 +45,7 @@ describe('paintStage', () => {
   it('applies the patches, draws the overlay and puts the value labels above it', () => {
     const { root, index } = build();
     paintStage(root, index, patches, undefined, opts);
-    expect(index.get('n1')!.group.getAttribute('data-dmap-target')).toBe('none');
+    expect(index.get('n1')!.group.getAttribute('data-dmap-status')).toBe('ok');
     expect(root.querySelectorAll('g.dmap-overlay polyline.dmap-half')).toHaveLength(2);
     expect(root.querySelectorAll('text.dmap-link-label')).toHaveLength(2);
     expect(root.lastElementChild?.classList.contains('dmap-link-labels')).toBe(true);
