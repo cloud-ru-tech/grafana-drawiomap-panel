@@ -1,3 +1,7 @@
+import type { DataFrame } from '@grafana/data';
+import { candidatesFor as findCandidates, type Candidate, type CandidateContext } from './binding/candidates';
+import { indexSeries } from './query/seriesIndex';
+import type { Series } from './query/snapshot';
 import { bindV4, type BindInputV4, type BindResultV4 } from './binding/bindV4';
 import { createRegexCache, parseMatchBlock, resolveBlock } from './binding/matcher';
 import type { Status, StatusState } from './binding/status';
@@ -6,7 +10,7 @@ import { chartRowV4 } from './interact/cardModel';
 import type { CellPatch, RowSlotV4, TextState } from './types';
 
 export { attrOf } from './binding/cellAttrs';
-export { candidatesFor, type Candidate, type CandidateContext } from './binding/candidates';
+export type { Candidate, CandidateContext } from './binding/candidates';
 export { edgeEnds, endAttr } from './binding/edgeEnds';
 export {
   createIdentity,
@@ -26,6 +30,38 @@ export { buildCardV4 as buildCard } from './interact/cardModel';
 export { buildLegendV4 as buildLegend } from './legend/model';
 export { fnv1a } from './util/hash';
 export { setCellAttrs } from './editor/setCellAttrs';
+
+const candidateSeries = new WeakMap<DataFrame[], Map<string, Series[]>>();
+
+/**
+ * `candidatesFor` as consumer scripts call it: with the frames of each refId. The panel gives the search the series
+ * of `panelQueries`. Here each frames array is indexed once.
+ */
+export function candidatesFor(
+  cellId: string,
+  result: BindResultV4,
+  framesByRefId: ReadonlyMap<string, DataFrame[]>,
+  ctx: CandidateContext
+): Candidate[] {
+  const seriesFor = (refId: string): Series[] => {
+    const frames = framesByRefId.get(refId);
+    if (!frames) {
+      return [];
+    }
+    let byRefId = candidateSeries.get(frames);
+    if (!byRefId) {
+      byRefId = new Map();
+      candidateSeries.set(frames, byRefId);
+    }
+    let series = byRefId.get(refId);
+    if (!series) {
+      series = indexSeries(frames, refId).series;
+      byRefId.set(refId, series);
+    }
+    return series;
+  };
+  return findCandidates(cellId, result, seriesFor, ctx);
+}
 
 /** A status as consumer scripts read it: `severity` is the earlier name of `state`. */
 type HarnessStatus = Status & { readonly severity: StatusState };

@@ -1,6 +1,6 @@
-import type { DataFrame, Labels } from '@grafana/data';
+import type { Labels } from '@grafana/data';
 import { canonicalAttrName, isWritableCellAttr } from '../model/cellAttrNames';
-import { indexSeries } from '../query/seriesIndex';
+import type { Series } from '../query/snapshot';
 import type { CellIndex } from '../types';
 import type { BindResultV4 } from './bindV4';
 import type { EndContext } from './edgeEnds';
@@ -22,39 +22,11 @@ export interface CandidateContext {
   ends: EndContext;
 }
 
-type IndexedSeries = ReturnType<typeof indexSeries>['series'];
-const queryIndexes = new WeakMap<DataFrame[], Map<string, IndexedSeries>>();
-const NO_FRAMES: DataFrame[] = [];
-
-/** Query results keep their array identity until refresh. Scan their samples once for candidate lookup. */
-function candidateSeries(frames: DataFrame[], refId: string): IndexedSeries {
-  let byRef = queryIndexes.get(frames);
-  if (!byRef) {
-    byRef = new Map();
-    queryIndexes.set(frames, byRef);
-  }
-  let series = byRef.get(refId);
-  if (!series) {
-    // Copy labels before the shared index reads them. Ignore values outside the Labels contract.
-    const safeFrames = frames.map((frame) => ({
-      ...frame,
-      fields: frame.fields.map((field) => ({
-        ...field,
-        state: field.state && { ...field.state },
-        labels: stringLabels(field.labels),
-      })),
-    }));
-    series = indexSeries(safeFrames, refId).series;
-    byRef.set(refId, series);
-  }
-  return series;
-}
-
 /** Find identity repairs for one selected cell. The bind never calls this function. */
 export function candidatesFor(
   cellId: string,
   result: BindResultV4,
-  framesByRefId: ReadonlyMap<string, DataFrame[]>,
+  seriesFor: (refId: string) => Series[],
   ctx: CandidateContext
 ): Candidate[] {
   const meta = ctx.index.get(cellId)?.meta;
@@ -95,17 +67,21 @@ export function candidatesFor(
     if (!parsed.ok) {
       continue;
     }
-    const seriesForRef = candidateSeries(framesByRefId.get(use.refId) ?? NO_FRAMES, use.refId);
+    const seriesForRef = seriesFor(use.refId);
     for (const series of seriesForRef) {
       for (const matcher of parsed.block.matchers) {
         // Regex matchers do not give candidate attribute values.
         if (matcher.op !== '=') {
           continue;
         }
-        if (!Object.hasOwn(series.labels, matcher.label)) {
+        const labelValue: unknown = Object.hasOwn(series.labels, matcher.label)
+          ? series.labels[matcher.label]
+          : undefined;
+        // A datasource can give a label value outside the Labels contract. Only a string gives an attribute value.
+        if (typeof labelValue !== 'string') {
           continue;
         }
-        const repair = attributeValue(matcher, series.labels[matcher.label]);
+        const repair = attributeValue(matcher, labelValue);
         if (!repair || repair.value === attrs(repair.attr)) {
           continue;
         }
@@ -151,7 +127,7 @@ export function candidatesFor(
             target,
             attr: writeAttr,
             value,
-            labels: series.labels,
+            labels: stringLabels(series.labels),
             via,
           });
         }

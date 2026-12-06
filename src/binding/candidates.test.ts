@@ -1,6 +1,7 @@
 import { createTheme, dateTime, FieldType, LoadingState, type DataFrame, type Labels } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import { cellMetaFromAttrs } from '../adapter/portograph';
+import { panelQueries } from '../query/panelQueries';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex } from '../types';
 import { bindV4 } from './bindV4';
@@ -26,11 +27,12 @@ function setup(match: Record<string, string | string[]>, cells: Cell[], frames: 
     cells.map(([id, attrs, edge]) => [id, { meta: cellMetaFromAttrs(id, attrs, edge ?? false) } as CellEntry])
   );
   const timeRange = { from: dateTime(0), to: dateTime(1000), raw: { from: dateTime(0), to: dateTime(1000) } };
+  const data = { state: LoadingState.Done, series: frames, timeRange };
   const result = bindV4({
     index,
     xml,
     validated: validateConfig({ version: 4, classes: { host: { match, status: 'up' } } }),
-    data: { state: LoadingState.Done, series: frames, timeRange },
+    data,
     ctx: bindContextFor({
       theme: createTheme(),
       replaceVariables: (s) => s,
@@ -38,15 +40,12 @@ function setup(match: Record<string, string | string[]>, cells: Cell[], frames: 
       linkWidth: { min: 2, max: 10 },
     }),
   });
-  const byRef = new Map(
-    [...new Set(frames.map((f) => f.refId!))].map((ref) => [ref, frames.filter((f) => f.refId === ref)])
-  );
+  const queries = panelQueries(data);
   const ctx = { index, ends: endContextOf(xml, index) };
   return {
     result,
-    byRef,
     ctx,
-    candidates: (id = 'a') => candidatesFor(id, result, byRef, ctx),
+    candidates: (id = 'a') => candidatesFor(id, result, (refId) => queries.query(refId).series, ctx),
     after: (candidate: Candidate) =>
       setup(
         match,
@@ -79,20 +78,17 @@ describe('candidatesFor', () => {
     const first = candidates();
     const afterFirst = reads;
     expect(first.map((c) => c.value)).toEqual(['node-rtr-a']);
-    expect(afterFirst).toBeGreaterThan(0);
+    expect(afterFirst).toBe(0);
     expect(candidates()).toEqual(first);
     expect(reads).toBe(afterFirst);
   });
 
-  it('rebuilds candidate lookup for a new query result array', () => {
-    const { candidates, byRef } = setup(
-      { key: 'job' },
-      [['a', { bind: 'host', key: 'wrong' }]],
-      [frame({ job: 'node-rtr-a' })]
-    );
-    expect(candidates().map((c) => c.value)).toEqual(['node-rtr-a']);
-    byRef.set('up', [frame({ job: 'node-rtr-b' })]);
-    expect(candidates().map((c) => c.value)).toEqual(['node-rtr-b']);
+  it('reads the new result after a refresh', () => {
+    const cells: Cell[] = [['a', { bind: 'host', key: 'wrong' }]];
+    for (const job of ['node-rtr-a', 'node-rtr-b']) {
+      const { candidates } = setup({ key: 'job' }, cells, [frame({ job })]);
+      expect(candidates().map((candidate) => candidate.value)).toEqual([job]);
+    }
   });
 
   it.each(['id', 'label', 'placeholders', 'pg-id', 'pg-node', 'xml', 'xmlData', 'XMLDATA'])(
