@@ -173,9 +173,14 @@ function openPanel(panel: ScenePanel): void {
     if (typeof key !== 'function' || provider.isDataReadyToDisplay() || !Object.isExtensible(provider)) {
       return;
     }
+    // only hidden queries: the panel waits for no data, so its gate stays as Grafana has it
+    const queries = queriesOf(provider);
+    if (queries.length > 0 && queries.every(isHidden)) {
+      return;
+    }
     Object.defineProperty(provider, 'isDataReadyToDisplay', { value: openGate, configurable: true, writable: true });
     patched.add(provider);
-    if (hasQueries(provider)) {
+    if (queries.length > 0) {
       awaiting.add(key);
     }
     panel.forceRender();
@@ -184,16 +189,16 @@ function openPanel(panel: ScenePanel): void {
   }
 }
 
-/**
- * True when the query runner of the provider (the provider or its source) has a query that is not hidden. A hidden
- * query gives the panel no data, so a panel with only hidden queries shows "no data" at once, not loading.
- */
-function hasQueries(provider: DataProvider): boolean {
+/** The queries of the query runner of the provider (the provider or its source); none when it has no list. */
+function queriesOf(provider: DataProvider): unknown[] {
   const source = provider.state.$data;
   const runner = isNode(source) ? source : provider;
   const queries = runner.state.queries;
-  return Array.isArray(queries) && queries.some((query) => (query as { hide?: unknown } | null)?.hide !== true);
+  return Array.isArray(queries) ? queries : [];
 }
+
+/** A hidden query gives the panel no data. */
+const isHidden = (query: unknown): boolean => (query as { hide?: unknown } | null)?.hide === true;
 
 /**
  * The panel data for the component of a panel. Before the first result of a panel that this module opened, scenes

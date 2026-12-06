@@ -373,15 +373,18 @@ describe('beforeFirstResult', () => {
     }
   });
 
-  it('does not mark a panel whose queries are all hidden: it shows "no data" at once', () => {
+  it('does not open or mark a panel whose queries are all hidden; a panel with one shown query waits', () => {
     const hidden = fakeDashboard();
     hidden.runner.setState({ queries: [{ refId: 'A', hide: true }] });
     const mixed = fakeDashboard();
     mixed.runner.setState({ queries: [{ refId: 'A', hide: true }, { refId: 'B' }] });
     setSceneContext(new FakeNode({ children: [hidden.root, mixed.root] }));
     drawBeforeData(modelOf(hidden.panel));
-    expect(hidden.panel.renders).toBe(1);
+    // the gate of the hidden-only panel stays as Grafana has it: no data comes to wait for
+    expect(hidden.panel.renders).toBe(0);
+    expect(own(hidden.transformer, 'isDataReadyToDisplay')).toBe(false);
     expect(mixed.panel.renders).toBe(1);
+    expect(own(mixed.transformer, 'isDataReadyToDisplay')).toBe(true);
     const data = placeholder();
     expect(beforeFirstResult(hidden.panel.onOptionsChange, data)).toBe(data);
     expect(beforeFirstResult(mixed.panel.onOptionsChange, data).state).toBe(LoadingState.NotStarted);
