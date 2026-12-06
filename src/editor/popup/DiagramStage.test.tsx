@@ -13,10 +13,10 @@ import { PAINTED_EVENT } from '../../stage/useStagePaint';
 
 const svg = readFileSync(resolve(__dirname, '../../fixtures/authoring.svg'), 'utf8');
 const NONE: StageSelection = { selected: [], affected: [], highlight: [] };
-const patch = (cellId: string, color: string): CellPatch => ({
+const patch = (cellId: string, text: string): CellPatch => ({
   cellId,
   scope: { cell: {} },
-  shape: { status: 'ok', color, target: 'shape', stepIndex: 0 },
+  shape: { status: 'ok', color: '', target: 'none', stepIndex: -1, text },
   urls: [],
 });
 const patches = (...list: CellPatch[]): PatchMap => new Map(list.map((p) => [p.cellId, p]));
@@ -87,14 +87,14 @@ describe('DiagramStage', () => {
   });
 
   it('applies the patches and the editor layer', async () => {
-    const view = render(<Harness patches={patches(patch('device-1', 'rgb(1, 2, 3)'))} />);
+    const view = render(<Harness patches={patches(patch('device-1', '41 Mb/s'))} />);
     await frame();
     const stage = screen.getByTestId('dmap-popup-stage');
-    const shape = stage.querySelector('[data-cell-id="device-1"] rect') as SVGRectElement;
-    expect(shape.style.fill).toBe('rgb(1, 2, 3)');
+    const label = stage.querySelector('[data-cell-id="device-1"] text')!;
+    expect(label.textContent).toBe('41 Mb/s');
     view.rerender(<Harness patches={new Map()} />);
     await frame();
-    expect(shape.style.fill).toBe('');
+    expect(label.textContent).toBe('Router α');
   });
 
   it('draws the value labels of a link patch above everything, and takes them away with the patch', async () => {
@@ -108,8 +108,9 @@ describe('DiagramStage', () => {
       percentDisplay: '41%',
     };
     const link: CellPatch = {
-      ...patch('link-1', '#0f0'),
-      shape: undefined,
+      cellId: 'link-1',
+      scope: { cell: {} },
+      urls: [],
       link: { a2b: half, b2a: half, labelMode: 'percent' },
     };
     const view = render(<Harness patches={patches(link)} />);
@@ -226,11 +227,11 @@ describe('DiagramStage', () => {
 
   it('keeps its own DOM tree: a second stage of the same svg does not change the first', async () => {
     const first = render(
-      <Harness patches={patches(patch('device-1', 'rgb(9, 9, 9)'))} selection={{ ...NONE, selected: ['device-1'] }} />
+      <Harness patches={patches(patch('device-1', '90 Mb/s'))} selection={{ ...NONE, selected: ['device-1'] }} />
     );
     await frame();
     const before = first.container.innerHTML;
-    const second = render(<Harness patches={patches(patch('device-2', 'rgb(7, 7, 7)'))} />);
+    const second = render(<Harness patches={patches(patch('device-2', '70 Mb/s'))} />);
     await frame();
     expect(first.container.innerHTML).toBe(before);
     const root = (view: typeof first) => view.container.querySelector('svg')!;
