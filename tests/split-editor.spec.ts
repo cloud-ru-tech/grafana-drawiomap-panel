@@ -1,6 +1,5 @@
-import { mkdir } from 'node:fs/promises';
 import { devices } from '@playwright/test';
-import type { APIRequestContext, Locator } from '@playwright/test';
+import type { APIRequestContext, Locator, TestInfo } from '@playwright/test';
 import type { BindingConfig } from '../src/model/v4';
 import {
   codeBox,
@@ -23,6 +22,20 @@ import { expect, saveDashboard, test } from './authoring-fixtures';
  * The split editor (spec 5, acceptance P3.5-P3.9). The whole file is in `matrix`: the code box is the Monaco of
  * Grafana, and the Monaco version can differ between Grafana 12.4 and 13.2 (spec 5.2).
  */
+
+const SHOTS = process.env.DMAP_SCREENSHOTS; // a directory: write the screenshots there
+/**
+ * A screenshot of the inspector for a review, only with DMAP_SCREENSHOTS set. It goes to the output folder of the
+ * test (unique for each test and retry) and into the report.
+ */
+async function reviewShot(target: Locator, testInfo: TestInfo, name: string) {
+  if (!SHOTS) {
+    return;
+  }
+  const path = testInfo.outputPath(`${name}.png`);
+  await target.screenshot({ path });
+  await testInfo.attach(name, { path, contentType: 'image/png' });
+}
 
 /** The authoring config plus a row that no series feeds: the tx series have no `device` label of a router. */
 function withEmptyRow(config: BindingConfig): BindingConfig {
@@ -188,7 +201,7 @@ test('a click on a cell opens the inspector and moves the cursor to its class; "
   config,
   createDiagram,
   gotoPanelEditPage,
-}) => {
+}, testInfo) => {
   // Value labels on the link: the label of each half shows the value of its feed.
   config.classes['directional-link'].linkLabel = 'value';
   const uid = await createDiagram(config);
@@ -219,8 +232,7 @@ test('a click on a cell opens the inspector and moves the cursor to its class; "
   await expect(inspector(dialog).getByTestId('dmap-inspector-keyed')).toHaveText(/^The key names the source end/);
   // The link section is in view without a scroll (the default height of the report row).
   await expect(at0(dialog)).toBeInViewport();
-  await mkdir('/tmp/s1b', { recursive: true });
-  await dialog.screenshot({ path: '/tmp/s1b/inspector-link.png' });
+  await reviewShot(dialog, testInfo, 'inspector-link');
   await expect(inspector(dialog).getByTestId('dmap-inspector-a2b')).toHaveText('a → b: tx (tx)');
   // A hand-made panel: no note about the generator.
   await expect(inspector(dialog).getByTestId('dmap-inspector-generated')).toHaveCount(0);
@@ -240,7 +252,7 @@ test('a removed port gives a suggestion in the inspector; applying it brings the
   config,
   createDiagram,
   gotoPanelEditPage,
-}) => {
+}, testInfo) => {
   const uid = await createDiagram(config);
   await gotoPanelEditPage({ dashboard: { uid }, id: '1' });
   const dialog = await openSplitEditor(page);
@@ -259,8 +271,7 @@ test('a removed port gives a suggestion in the inspector; applying it brings the
   // The link has no port itself now: the measured end (the source) takes the write, and the button names it.
   await expect(row.getByRole('button')).toHaveText(/^Set on /);
   await row.scrollIntoViewIfNeeded();
-  await mkdir('/tmp/t3a-ui', { recursive: true });
-  await dialog.screenshot({ path: '/tmp/t3a-ui/suggestion.png' });
+  await reviewShot(dialog, testInfo, 'inspector-suggestion');
 
   await row.getByRole('button').click();
   await expect(popupCell(dialog, 'device-1')).toHaveAttribute('data-meta-port', 'wan1');
@@ -275,7 +286,7 @@ test('the attribute row adds port=x to a cell, shows it in the list and Undo rem
   config,
   createDiagram,
   gotoPanelEditPage,
-}) => {
+}, testInfo) => {
   const uid = await createDiagram(config);
   await gotoPanelEditPage({ dashboard: { uid }, id: '1' });
   const dialog = await openSplitEditor(page);
@@ -288,8 +299,7 @@ test('the attribute row adds port=x to a cell, shows it in the list and Undo rem
   await panel.getByRole('button', { name: 'Add attribute', exact: true }).click();
   await expect(popupCell(dialog, 'device-2')).toHaveAttribute('data-meta-port', 'x');
   await expect(panel.getByTestId('dmap-inspector-attrs').getByText('port', { exact: true })).toBeVisible();
-  await mkdir('/tmp/t3c', { recursive: true });
-  await dialog.screenshot({ path: '/tmp/t3c/inspector-attrs.png' });
+  await reviewShot(dialog, testInfo, 'inspector-attrs');
 
   await dialog.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(popupCell(dialog, 'device-2')).not.toHaveAttribute('data-meta-port', /.*/);
@@ -571,7 +581,6 @@ test(
   }
 );
 
-const SHOTS = process.env.DMAP_SCREENSHOTS; // a directory: write the screenshots there
 /** True when the page has no horizontal scroll and the element is inside the viewport width. */
 const fitsWidth = (el: Locator) =>
   el.evaluate((node) => {
