@@ -18,7 +18,7 @@ import {
 import { inflatePages } from './inflate';
 import { useOverlay } from './popup/overlayStack';
 import { dialogModalClass } from './dialogSize';
-import { parseFileRequest, readEditorFile } from './files';
+import { editorFileReply, parseFileRequest, readEditorFile } from './files';
 import { bundledEditorBase, editorTarget } from './target';
 import {
   EditorLoad,
@@ -96,6 +96,8 @@ export const EXPORT_TIMEOUT_MS = 60_000;
 const EXPORT_TIMEOUT = `The export did not finish in ${EXPORT_TIMEOUT_MS / 1000} s. The diagram was not saved.`;
 const EDITOR_BUSY =
   'The editor is still running the previous export. This save follows it. If it does not finish, close the editor and open it again.';
+const MAX_FILE_REQUESTS_IN_FLIGHT = 8;
+const MAX_FILE_REQUESTS_PER_OPEN = 256;
 
 /** Shows the bundled draw.io editor in embed mode inside a sandboxed iframe. Only this component loads draw.io code. */
 export function DrawioModal({ xml, title, mode, isDark, onSave, onClose }: DrawioModalProps) {
@@ -122,6 +124,8 @@ export function DrawioModal({ xml, title, mode, isDark, onSave, onClose }: Drawi
   const failure = FAILURES[load];
   // The port of the accepted channel hello. It stays open while the modal is open.
   const portRef = useRef<MessagePort | undefined>(undefined);
+  // A new hello replaces the port, but does not reset the modal's file request budget.
+  const fileRequests = useRef({ inFlight: 0, total: 0 });
   // The newest props for the channel. A dashboard refresh renders the parent again and gives new callbacks: the
   // channel, the frame and its srcdoc must not change for them.
   const propsRef = useRef({ mode, title, isDark, onSave, onClose });
@@ -187,7 +191,26 @@ export function DrawioModal({ xml, title, mode, isDark, onSave, onClose }: Drawi
       port.onmessage = (m: MessageEvent) => {
         const file = parseFileRequest(m.data);
         if (file) {
-          readEditorFile(file, base).then((reply) => port.postMessage(reply));
+          const requests = fileRequests.current;
+          if (requests.total >= MAX_FILE_REQUESTS_PER_OPEN) {
+            port.postMessage(editorFileReply(file.id));
+            return;
+          }
+          requests.total++;
+          if (requests.inFlight >= MAX_FILE_REQUESTS_IN_FLIGHT) {
+            port.postMessage(editorFileReply(file.id));
+            return;
+          }
+          requests.inFlight++;
+          readEditorFile(file, base)
+            .finally(() => {
+              requests.inFlight--;
+            })
+            .then((reply) => {
+              if (live.current && portRef.current === port) {
+                port.postMessage(reply);
+              }
+            });
           return;
         }
         const msg = parseMessage(m.data);

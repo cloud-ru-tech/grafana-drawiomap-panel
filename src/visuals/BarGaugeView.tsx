@@ -1,6 +1,6 @@
 import React from 'react';
 import { formattedValueToString, VizOrientation, type DisplayValue, type FieldConfig } from '@grafana/data';
-import { BarGaugeDisplayMode } from '@grafana/schema';
+import type { BarGaugeDisplayMode } from '@grafana/schema';
 import { BarGauge, useTheme2 } from '@grafana/ui';
 import { plotHeightOf, StaleHint, TextLine } from './StaleHint';
 
@@ -47,7 +47,7 @@ export function BarGaugeView({
         height={barHeight}
         theme={theme}
         orientation={VizOrientation.Horizontal}
-        displayMode={BarGaugeDisplayMode.Basic}
+        displayMode={'basic' as BarGaugeDisplayMode.Basic}
         isOverflow={false}
       />
     </div>

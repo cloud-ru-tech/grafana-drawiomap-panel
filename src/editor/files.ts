@@ -65,6 +65,10 @@ function base64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
+export function editorFileReply(id: number, dataUri = ''): string {
+  return JSON.stringify({ dmapFile: id, dataUri });
+}
+
 /**
  * Reads the requested file and returns the reply {"dmapFile":<id>,"dataUri":<data: URL>} for the port. The data: URL
  * is empty when the request is not allowed or the read fails: draw.io then keeps the image URL.
@@ -82,8 +86,13 @@ export async function readEditorFile(
     try {
       const res = await fetchFn(file.href, { credentials: 'omit', redirect: 'error' });
       if (res.ok) {
+        const length = res.headers.get('Content-Length');
+        if (length !== null && /^\d+$/.test(length) && Number(length) > maxBytes) {
+          void res.body?.cancel().catch(() => {});
+          return editorFileReply(req.id);
+        }
         const bytes = new Uint8Array(await res.arrayBuffer());
-        if (bytes.length <= maxBytes) {
+        if (bytes.byteLength <= maxBytes) {
           dataUri = `data:${file.type};base64,${base64(bytes)}`;
         }
       }
@@ -91,5 +100,5 @@ export async function readEditorFile(
       dataUri = '';
     }
   }
-  return JSON.stringify({ dmapFile: req.id, dataUri });
+  return editorFileReply(req.id, dataUri);
 }
