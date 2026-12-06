@@ -278,10 +278,10 @@ Thus `/d/host?var-job=$job` with the value `a&var-site=b` gives `var-job=a%26var
 
 `status` names a refId. The field config of that refId in the panel (thresholds, value mappings, colour scheme, unit) gives the colour and the text of the cell. The cell shows the **exact** colour and text of its series. A value mapping that maps `1` to the text `Offline` in magenta paints the cell magenta with the text `Offline`.
 
-- Severity decides only three things: the worst of N series, the status band and the legend. A mapping text `down` (any case) gives `down`. Else the colour name decides: `red*` is critical, `orange*` and `yellow*` are warning, the rest is normal. A hex colour goes to the nearest hue of the Grafana palette.
+- Severity decides only three things: the worst of N series, the problem list and the legend. A mapping text `down` (any case) gives `down`. Else the colour name decides: `red*` is critical, `orange*` and `yellow*` are warning, the rest is normal. A hex colour goes to the nearest hue of the Grafana palette.
 - A cell with several series shows the worst by this rank: down, critical, warning, stale, missing, normal. At one rank, the first series in the [fixed order](#several-series) wins.
 - A field config can map a value to the colour `transparent`. Then the panel paints nothing and the cell keeps its drawn colour. A generator writes `transparent` for each healthy value. A hand author can choose green.
-- The hover card and the status band show the text. A cell without a value has the text `–`; its reason shows in place of it.
+- The hover card shows the text. A cell without a value has the text `–`; its reason shows in place of it.
 
 The paint itself is in [Status paint](colours.md#status-paint).
 
@@ -473,22 +473,25 @@ A port cell can bind a class itself. A port with `bind` and its own `port` reads
 
 ### The match report
 
-On each bind the panel collects a **report**. In view mode the warning badge in the corner shows the number of grouped causes. A query that has no result yet (**Loading data**) is not a warning. Its tooltip uses the same cause text and short use names as the editor.
+On each bind the panel collects a **report**. In the top-left corner, the **problem icon** shows the number of problems (data problems in view mode; data and setup problems in panel edit). A query that has no result yet (**Loading data**) is never a problem. See [Problems](problems.md) for the problem icon, the problem list, the **Show problems** option, and the full list of problem messages.
 
-Move the pointer on the badge (or focus it with Tab) to show one short line for each warning. Click or tap the badge (or press Enter) to pin the list of the warnings. In the list, a warning that has details is a button with ▸: click it to show the details below it. ✕, Esc or a click outside the list closes it.
+Move the pointer onto the problem icon (or focus it with Tab) to show one short line for each problem. Click or tap the icon (or press Enter) to pin the problem list. In the list, select a problem line with `▸` to show its cause and fix below it. Close (`×`), Esc or a click outside the list closes it.
 
-Move the pointer on a warning in the list, or focus it with Tab, to see its cells on the map: they stay bright and the other cells dim, as for a legend entry. A warning about a class or an override lights the cells that it names. A failed query and an unknown refId light each cell that binds that refId. A warning about the whole panel (the schema, the YAML, a class cycle, a class with no cells, series that select no cell, an override of a cell that the diagram does not have, version 1 rules) lights nothing, and its row does not change colour under the pointer. While a warning with cells is lit, the list becomes almost transparent, so you see the cells under it. The text stays readable. Move the pointer away, move the focus, or close the list to show all cells again. The list comes back at once.
+Move the pointer onto a problem row that affects cells, or focus it with Tab, to see its cells on the map: they stay bright and the other cells dim, as for a legend entry. A problem about a class, an override, a cell status, a failed query or an unknown query lights the cells that it affects. A problem about the whole panel lights nothing, and its row does not change colour under the pointer. While a problem with cells is lit, the list becomes almost transparent, so you see the cells under it. The text stays readable. Move the pointer away, move the focus, or close the list to show all cells again. The list comes back at once.
 
-When queries fail, the list has one warning for each datasource and cause, not one line for each query. A query that no cell uses counts too: it shows with `(not used)`. The warning gives the datasource name and the cause in plain words (host not found, connection refused, time-out, access refused, server error, query text rejected). Then it lists each failed query with its refId and its expression, with the dashboard variables applied, so you see which filters failed. The error text of Grafana comes last, once. For example:
+When queries fail, the list has one problem for each datasource and cause, not one line for each query, with the count of affected cells in the short line. An unused failed query shows only in panel edit (`setup` group), and hides while a request-wide failure is active. Each failed-query problem gives the datasource name and the cause in plain words (host not found, connection refused, time-out, access refused, server error, query text rejected), lists up to 8 failed queries with their expressions (with dashboard variables applied), and gives the Grafana error text once with one action. For example:
 
 ```text
-VictoriaMetrics is not reachable (host not found): 2 queries fail
-• wan_tx: rate(node_network_transmit_bytes_total{device=~"pppoe|wan1"}[1m]) * 8
-• wan_rx: rate(node_network_receive_bytes_total{device=~"pppoe|wan1"}[1m]) * 8
+VictoriaMetrics is not reachable: 2 cells have no data
+Grafana cannot find the host of VictoriaMetrics.
+Queries:
+• query wan_tx: rate(node_network_transmit_bytes_total{device=~"pppoe|wan1"}[1m]) * 8
+• query wan_rx: rate(node_network_receive_bytes_total{device=~"pppoe|wan1"}[1m]) * 8
 Error: Post "http://victoriametrics:8428/api/v1/query_range": dial tcp: lookup victoriametrics: no such host
+Make sure that the URL in the datasource settings is correct.
 ```
 
-The macros of the datasource (for example `$__rate_interval`) stay as written. A datasource given as a variable (`${ds}`) shows the name of the datasource that the variable selects. When the whole request fails with one error that names no query, and the queries use more than one datasource, the warning says `A datasource of the panel` in place of a datasource name. The tooltip lists at most 8 queries of a datasource, then `and N more`. A `capacity-fallback` with the reason "query failed" does not show as a second warning when the failed query already shows. In panel edit, use **Edit bindings** to open the split editor and its report. The YAML option shows the entries of the parse as markers on their lines. Each entry names a YAML path, a set of cells, or both.
+The macros of the datasource (for example `$__rate_interval`) stay as written. A datasource given as a variable (`${ds}`) shows the name of the datasource that the variable selects. When the whole request fails with one error that names no query, the problem says `The panel request failed`. A `capacity-fallback` with the reason "query failed" does not show as a second problem when the failed query already shows. In panel edit, use **Edit bindings** to open the split editor and its report. The YAML option shows the entries of the parse as markers on their lines. Each entry names a YAML path, a set of cells, or both.
 
 The report of the split editor has one tab for each class, in the order of the config. A tab shows the cell counts of the class and its entries. The number after the class name is the number of grouped causes. The entries that have no class (for example a YAML error, `unknown-class`, `unknown-override` or `orphan-series`) are in the last tab, **Not in a class**. The report opens the first tab that has entries. When you move the cursor into a class, or select a cell, the report opens the tab of that class. The cursor in `overrides` opens **Not in a class**. To move between the tabs with the keyboard, focus a tab and use the arrow keys, Home and End.
 
@@ -502,7 +505,7 @@ A row shows its configured label when it has one. The source class keeps inherit
 Override paths stay explicit because they name a different cell.
 
 Within each tab, `missing-attr`, `unknown-ref`, `matcher-error` and `no-series` come first, in that order.
-Unmeasured link information comes after all warnings. It is absent from the view badge and the class tab count.
+Unmeasured link information comes after all other entries. It is absent from the problem icon and the class tab count.
 The other causes, including `bad-cap` and `cap-conflict`, keep their original order. Uses within one cause also keep their original order.
 The summary columns **No series**, **One series** and **Several** count cells with zero, one and more than one series.
 The class summary uses each cell's first use. The rows below it count each use separately.

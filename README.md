@@ -57,7 +57,8 @@ The cell turns green when its host is up.
 - [Install](docs/guide/install.md): Grafana CLI, Docker, manual.
 - [First diagram](docs/guide/first-diagram.md): draw a small diagram by hand and bind it to queries.
 - [Bindings](docs/guide/bindings.md): import a diagram, classes, match, templates, rows, the match report.
-- [Colours, status and legend](docs/guide/colours.md): thresholds, status band, legend.
+- [Colours, status and legend](docs/guide/colours.md): thresholds, status paint, legend.
+- [Problems](docs/guide/problems.md): the problem icon, problem list, problem reference.
 - [Links](docs/guide/links.md): capacity, arrow styles, value labels.
 - [Hover card](docs/guide/hover-card.md): which cells open a card, card titles.
 - [Zoom](docs/guide/zoom.md): zoom options, live zoom, minimum scale.
