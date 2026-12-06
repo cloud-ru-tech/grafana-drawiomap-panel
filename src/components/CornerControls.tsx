@@ -268,7 +268,8 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
 
   const severity = hasProblems ? worstSeverity(problems) : 'stale';
   const iconColor = problemColor(severity, theme, staleColor);
-  const problemLabel = `${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}`;
+  // the colour of the icon is the worst severity: the name says it too, for a reader that does not see the colour
+  const problemLabel = `${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}, worst: ${severity}`;
   const iconProps = {
     ...tipProps,
     'aria-label': problemLabel,

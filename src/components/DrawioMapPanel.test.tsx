@@ -1559,7 +1559,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
     view.unmount();
     render(<DrawioMapPanel {...p} data={placeholder} />);
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem, worst: warning');
     fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(screen.getByTestId('dmap-problem-tooltip').textContent).toBe('3 cells have no data: query q');
   });
@@ -1567,7 +1567,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
   it('merges 26 cells without data into one floating problem and gives the diagram the full panel height', async () => {
     render(<DrawioMapPanel {...statusPanel(26)} />);
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem, worst: warning');
     expect(icon.getAttribute('data-dmap-severity')).toBe('warning');
     fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(screen.getByTestId('dmap-problem-tooltip').textContent).toBe('26 cells have no data: query q');
@@ -1602,7 +1602,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
       />
     );
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem, worst: error');
     expect(icon.getAttribute('data-dmap-severity')).toBe('error');
     fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     expect(screen.getByTestId('dmap-problem-tooltip').textContent).toBe(
@@ -1620,7 +1620,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
     const reasons = { 0: 'Power lost', 1: 'Power lost', 2: 'Link down', 3: 'Fan failed', 4: 'Disk failed' };
     render(<DrawioMapPanel {...statusPanel(8, reasons)} />);
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('2 problems');
+    expect(icon.getAttribute('aria-label')).toBe('2 problems, worst: error');
     fireEvent.click(icon);
     const items = problemRows();
     expect(items).toHaveLength(2);
@@ -1653,7 +1653,7 @@ describe('DrawioMapPanel problem icon and grouping', () => {
       />
     );
     const icon = await screen.findByTestId('dmap-problem-icon');
-    expect(icon.getAttribute('aria-label')).toBe('1 problem');
+    expect(icon.getAttribute('aria-label')).toBe('1 problem, worst: warning');
   });
 });
 
