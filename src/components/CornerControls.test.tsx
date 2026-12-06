@@ -4,11 +4,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CornerControls, LIST_FADED } from './CornerControls';
 import { CONTROL_OPEN_ATTR } from '../interact/useCardState';
-import { createHighlightStore } from '../legend/highlightStore';
-import { rowLight } from './rowHighlight';
+import { createHighlightStore, type ProblemHighlight } from '../legend/highlightStore';
 import { ProblemList } from './ProblemList';
 import type { ProblemItem, ProblemSeverity } from '../stage/problems';
-import { groupCells } from '../stage/warningCells';
+import { groupCells } from '../stage/problemCells';
 import { groupIdentity, groupReport } from '../stage/reportView';
 import type { ReportEntry } from '../binding/report';
 
@@ -278,11 +277,7 @@ describe('the problem icon and tooltip', () => {
 describe('the problem list highlight', () => {
   const item = (key: string, summary: string, cells: string[], severity: ProblemSeverity = 'warning'): ProblemItem =>
     problem(key, summary, 'Cause and fix.', { cells, severity });
-  const setupStore = () => {
-    const store = createHighlightStore();
-    return { store, list: rowLight(store, 'list') };
-  };
-  const listOf = (problems: ProblemItem[], light: ReturnType<typeof rowLight>) => (
+  const listOf = (problems: ProblemItem[], light: ProblemHighlight) => (
     <ProblemList problems={problems} onClose={() => {}} light={light} />
   );
   const rows = () => screen.getAllByTestId('dmap-problem-item');
@@ -291,54 +286,54 @@ describe('the problem list highlight', () => {
   const move = (from: Element, to: Element) => fireEvent.pointerOut(from, { relatedTarget: to });
 
   it('a move from a row into the gap between rows (the list) clears the light', () => {
-    const { store, list } = setupStore();
-    render(listOf([item('a', '2 cells have no data', ['a', 'b']), item('p', 'panel problem', [])], list));
+    const store = createHighlightStore();
+    render(listOf([item('a', '2 cells have no data', ['a', 'b']), item('p', 'panel problem', [])], store));
     fireEvent.pointerEnter(rows()[0]);
-    expect(store.get().warning?.cells).toEqual(['a', 'b']);
+    expect(store.get().problem?.cells).toEqual(['a', 'b']);
     move(rows()[0], rows()[0].parentElement!);
-    expect(store.get().warning).toBeNull();
+    expect(store.get().problem).toBeNull();
     fireEvent.pointerEnter(rows()[0]);
     move(rows()[0], rows()[1]);
-    expect(store.get().warning?.cells).toEqual([]);
+    expect(store.get().problem?.cells).toEqual([]);
   });
 
   it('a count change (a new text, the same key) keeps the row, its focus and its light', () => {
-    const { store, list } = setupStore();
-    const view = render(listOf([item('k', '1 cell has no data', ['a'])], list));
+    const store = createHighlightStore();
+    const view = render(listOf([item('k', '1 cell has no data', ['a'])], store));
     const btn = buttonOf(rows()[0]);
     act(() => btn.focus());
-    expect(store.get().warning?.cells).toEqual(['a']);
-    view.rerender(listOf([item('k', '2 cells have no data', ['a', 'b'])], list));
+    expect(store.get().problem?.cells).toEqual(['a']);
+    view.rerender(listOf([item('k', '2 cells have no data', ['a', 'b'])], store));
     expect(buttonOf(rows()[0])).toBe(btn);
     expect(document.activeElement).toBe(btn);
-    expect(store.get().warning?.cells).toEqual(['a', 'b']);
+    expect(store.get().problem?.cells).toEqual(['a', 'b']);
   });
 
   it('rows with the same text: a row added before them or the removal of one keeps the focus and the light', () => {
-    const { store, list } = setupStore();
+    const store = createHighlightStore();
     const first = item('k1', '1 cell has no data', ['a']);
     const second = item('k2', '1 cell has no data', ['b']);
-    const view = render(listOf([first, second], list));
+    const view = render(listOf([first, second], store));
     const btn = buttonOf(rows()[1]);
     act(() => btn.focus());
-    expect(store.get().warning?.cells).toEqual(['b']);
-    view.rerender(listOf([item('k0', '1 cell has no data', ['c']), first, second], list));
+    expect(store.get().problem?.cells).toEqual(['b']);
+    view.rerender(listOf([item('k0', '1 cell has no data', ['c']), first, second], store));
     expect(document.activeElement).toBe(btn);
-    expect(store.get().warning?.cells).toEqual(['b']);
-    view.rerender(listOf([second], list));
+    expect(store.get().problem?.cells).toEqual(['b']);
+    view.rerender(listOf([second], store));
     expect(buttonOf(rows()[0])).toBe(btn);
     expect(document.activeElement).toBe(btn);
-    expect(store.get().warning?.cells).toEqual(['b']);
+    expect(store.get().problem?.cells).toEqual(['b']);
   });
 
   it('a refresh of the cells of the focused row lights the new cells; a row that goes clears', () => {
-    const { store, list } = setupStore();
-    const view = render(listOf([item('k', '1 cell has no data', ['a']), item('p', 'panel', [])], list));
+    const store = createHighlightStore();
+    const view = render(listOf([item('k', '1 cell has no data', ['a']), item('p', 'panel', [])], store));
     act(() => buttonOf(rows()[0]).focus());
-    view.rerender(listOf([item('k', '1 cell has no data', ['b']), item('p', 'panel', [])], list));
-    expect(store.get().warning?.cells).toEqual(['b']);
-    view.rerender(listOf([item('p', 'panel', [])], list));
-    expect(store.get().warning).toBeNull();
+    view.rerender(listOf([item('k', '1 cell has no data', ['b']), item('p', 'panel', [])], store));
+    expect(store.get().problem?.cells).toEqual(['b']);
+    view.rerender(listOf([item('p', 'panel', [])], store));
+    expect(store.get().problem).toBeNull();
   });
 
   describe('report problems, as the panel builds them (groupReport, groupIdentity)', () => {
@@ -363,50 +358,50 @@ describe('the problem list highlight', () => {
     const rowOf = (use: string) => rows().find((r) => r.textContent!.includes(use))!;
 
     it('two groups of one cause with different uses have different keys; one resolves, the other keeps its focus and light', () => {
-      const { store, list } = setupStore();
+      const store = createHighlightStore();
       const both = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]);
       expect(both).toHaveLength(2);
       expect(both[0].key).not.toBe(both[1].key);
-      const view = render(listOf(both, list));
+      const view = render(listOf(both, store));
       const btn = buttonOf(rowOf(STATUS));
       act(() => btn.focus());
-      expect(store.get().warning?.cells).toEqual(['a']);
-      view.rerender(listOf(fromReport([noSeries(STATUS, ['a'])]), list));
+      expect(store.get().problem?.cells).toEqual(['a']);
+      view.rerender(listOf(fromReport([noSeries(STATUS, ['a'])]), store));
       expect(buttonOf(rowOf(STATUS))).toBe(btn);
       expect(document.activeElement).toBe(btn);
-      expect(store.get().warning?.cells).toEqual(['a']);
-      view.rerender(listOf(both, list));
-      view.rerender(listOf(fromReport([noSeries(ROW, ['b'])]), list));
-      expect(store.get().warning).toBeNull();
+      expect(store.get().problem?.cells).toEqual(['a']);
+      view.rerender(listOf(both, store));
+      view.rerender(listOf(fromReport([noSeries(ROW, ['b'])]), store));
+      expect(store.get().problem).toBeNull();
     });
 
     it('two groups that merge (the same cells now): the light of either one stays on the merged group', () => {
-      const { store, list } = setupStore();
+      const store = createHighlightStore();
       const split = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['b'])]);
       const merged = fromReport([noSeries(STATUS, ['a']), noSeries(ROW, ['a'])]);
       expect(merged).toHaveLength(1);
       expect(split.map((w) => w.key)).toContain(merged[0].key);
       expect([...merged[0].ids!].sort()).toEqual(split.map((w) => w.key).sort());
       const other = split.find((w) => w.key !== merged[0].key)!;
-      const view = render(listOf(split, list));
+      const view = render(listOf(split, store));
       fireEvent.pointerEnter(rows()[split.indexOf(other)]);
-      expect(store.get().warning?.cells).toEqual(other.cells);
-      view.rerender(listOf(merged, list));
-      expect(store.get().warning).toMatchObject({ owner: 'list', cells: ['a'] });
+      expect(store.get().problem?.cells).toEqual(other.cells);
+      view.rerender(listOf(merged, store));
+      expect(store.get().problem).toMatchObject({ cells: ['a'] });
       fireEvent.pointerLeave(rows()[0]);
-      expect(store.get().warning).toBeNull();
+      expect(store.get().problem).toBeNull();
     });
   });
 
   it('the pinned list fades while a row with cells is lit; a row with no cells does not fade it', () => {
-    const { list } = setupStore();
+    const store = createHighlightStore();
     render(
       <CornerControls
         zoomed={false}
         editing={false}
         width={600}
         problems={[item('k', '1 cell has no data', ['a']), item('p', 'panel', [])]}
-        light={list}
+        light={store}
         onReset={() => {}}
         onEditBindings={() => {}}
         onRowHeight={() => {}}

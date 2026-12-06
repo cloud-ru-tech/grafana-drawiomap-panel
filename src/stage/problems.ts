@@ -25,7 +25,7 @@ import {
   reportUse,
   type ReportGroup,
 } from './reportView';
-import { failureCells, failureKey, groupCells, inIndex } from './warningCells';
+import { failureCells, failureKey, groupCells, inIndex } from './problemCells';
 
 export type ProblemSeverity = 'error' | 'warning' | 'stale';
 export type ProblemGroup = 'data' | 'setup';

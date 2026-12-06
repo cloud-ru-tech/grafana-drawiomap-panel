@@ -58,7 +58,6 @@ import { buildLegendV4 } from '../legend/model';
 import { highlightCells, LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';
 import { bindSymbolLegend } from '../legend/symbolRows';
 import { createHighlightStore } from '../legend/highlightStore';
-import { rowLight } from './rowHighlight';
 import { currentAddress, subscribe } from '../editor/popup/popupBus';
 import { LazyBindingsPopup } from './LazyBindingsPopup';
 
@@ -410,9 +409,8 @@ function DrawioMapPanelView(props: ViewProps) {
   // The active entry of the panel legend and the marks of a legend row inside the diagram (portograph rows with a
   // symbol). They are not state: a hover writes the store, and only the highlight effect below reads it, so a hover
   // does not render the view.
+  // The problem list writes the store too: a pointer enter or focus on a row lights its cells on the map.
   const [highlight] = useState(createHighlightStore);
-  // the problem list: a pointer enter or focus on a row lights its cells on the map
-  const [lightProblem] = useState(() => rowLight(highlight, 'list'));
   const legendRef = useRef<HTMLElement>(null);
   // The last data timestamp shares the bottom row with the legend: it reads the box of the legend at its corner.
   const [legendBox, setLegendBox] = useState<Box | null>(null);
@@ -460,8 +458,8 @@ function DrawioMapPanelView(props: ViewProps) {
   }, [stage.root, stage.index, interactive]);
 
   // After the patches (the same frame order): mark the cells of the legend entry under the pointer. The effect runs
-  // again for a new stage or new data; a change of the store paints in the next frame with no render. A warning row or
-  // a problem list row comes first, then the rows of the diagram, then the panel legend.
+  // again for a new stage or new data; a change of the store paints in the next frame with no render. A problem list
+  // row comes first, then the rows of the diagram, then the panel legend.
   const hasBlocks = legendBlocks.length > 0;
   useEffect(() => {
     if (!stage.root) {
@@ -475,10 +473,10 @@ function DrawioMapPanelView(props: ViewProps) {
       }
       frame = requestAnimationFrame(() => {
         frame = undefined;
-        const { legend, rows, warning } = highlight.get();
+        const { legend, rows, problem } = highlight.get();
         // a problem list row (the pointer is on the list, not on the map): every other cell dims
-        if (warning?.cells.length) {
-          highlightCells(root, stage.index, [...stage.index.keys()], [...warning.cells]);
+        if (problem?.cells.length) {
+          highlightCells(root, stage.index, [...stage.index.keys()], [...problem.cells]);
         } else if (rows) {
           highlightCells(root, stage.index, rows.members, rows.hits);
         } else {
@@ -674,7 +672,7 @@ function DrawioMapPanelView(props: ViewProps) {
           width={width}
           problems={problems}
           staleColor={staleColor}
-          light={lightProblem}
+          light={highlight}
           onReset={resetView}
           onRowHeight={setCornerRow}
           fitRows={canFit ? fitRows : 0}
