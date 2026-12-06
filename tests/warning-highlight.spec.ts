@@ -3,9 +3,9 @@ import type { ConfigV4 } from '../src/model/v4';
 import { expect, test } from './authoring-fixtures';
 
 /**
- * A row of the pinned warning list and a row of the status band light their cells on the map (the other cells dim),
- * on a pointer hover and on the keyboard focus. A warning about the whole panel lights nothing. While a row with cells
- * is lit, the pinned list fades so that the cells under it show.
+ * A row of the pinned problem list with cells lights its cells on the map (the other cells dim), on a pointer hover
+ * and on keyboard focus. A problem about the whole panel lights nothing. While a row with cells is lit, the pinned
+ * list fades so that the cells under it show.
  */
 
 const hitIds = (panel: Locator) =>
@@ -27,7 +27,7 @@ async function expectClear(panel: Locator) {
 
 /** The alpha of the computed background colour of the pinned list. */
 const listAlpha = (page: Page) =>
-  page.getByTestId('dmap-warning-list').evaluate((el) => {
+  page.getByTestId('dmap-problem-list').evaluate((el) => {
     const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/);
     const parts = m ? m[1].split(',') : [];
     return parts.length === 4 ? Number(parts[3]) : 1;
@@ -37,9 +37,8 @@ const listAlpha = (page: Page) =>
 const away = (page: Page) => page.mouse.move(1, 1);
 
 /**
- * A copy of the demo dashboard with a cell warning (missing attribute), an unknown query, a failed query, a
- * panel-level warning, and two nodes with no data (a band row). The band shows one cause and the "+N more" row.
- * Returns the uid.
+ * A copy of the demo dashboard with a missing attribute, an unknown query, a failed query, a panel-level unknown
+ * override, and two nodes with no data. Returns the uid and panel id.
  */
 async function highlightDashboard(request: APIRequestContext, uid: string, refresh = '') {
   const demo = await (await request.get('/api/dashboards/uid/drawiomap-demo')).json();
@@ -50,17 +49,17 @@ async function highlightDashboard(request: APIRequestContext, uid: string, refre
     ...demoConfig,
     classes: {
       ...demoConfig.classes,
-      // a cell warning: the router cells have no attribute `absent`
+      // a cell setup problem: the router cells have no attribute `absent`
       'router-cpu': { ...demoConfig.classes['router-cpu'], match: { key: 'job', absent: 'job' } },
       // an unknown query on the tunnel links
       tunnels: { ...demoConfig.classes.tunnels, up: 'nope' },
     },
     overrides: {
       ...demoConfig.overrides,
-      // two nodes that select no series: a band row
+      // two nodes that select no series: a data problem
       'pg-node~net-a': noData,
       'pg-node~net-b': noData,
-      // a panel-level warning: an override of a cell that the diagram does not have
+      // a panel-level setup problem: an override of a cell that the diagram does not have
       'pg-node~gone': {},
     },
   };
@@ -74,7 +73,7 @@ async function highlightDashboard(request: APIRequestContext, uid: string, refre
       {
         ...panel,
         gridPos: { x: 0, y: 0, w: 24, h: 20 },
-        options: { ...panel.options, config, summary: { ...panel.options.summary, maxRows: 2 } },
+        options: { ...panel.options, config },
         // a failed query: the datasource rejects the query text of `speed` (the capacity of the LAN links)
         targets: panel.targets.map((t: { refId: string }) => (t.refId === 'speed' ? { ...t, expr: 'rate(up[5m]' } : t)),
       },
@@ -82,48 +81,48 @@ async function highlightDashboard(request: APIRequestContext, uid: string, refre
   };
   const response = await request.post('/api/dashboards/db', { data: { dashboard, overwrite: true } });
   expect(response.ok(), await response.text()).toBe(true);
-  return uid;
+  return { uid, panelId: String(panel.id) };
 }
 
-test('a warning row and a band row light their cells on hover and focus; the list fades', async ({
-  gotoDashboardPage,
+test('a problem row with cells lights its cells on hover and focus; the list fades', async ({
+  gotoPanelEditPage,
   page,
   request,
 }, testInfo) => {
-  const uid = await highlightDashboard(request, `whl-${testInfo.workerIndex}-${Date.now()}`);
+  const { uid, panelId } = await highlightDashboard(request, `whl-${testInfo.workerIndex}-${Date.now()}`);
   try {
     await page.setViewportSize({ width: 1440, height: 1100 });
-    await gotoDashboardPage({ uid });
+    await gotoPanelEditPage({ dashboard: { uid }, id: panelId });
     const view = page.getByTestId('dmap-panel').first();
-    const badge = view.getByTestId('dmap-warning-badge');
-    await expect(badge).toBeVisible();
-    await badge.click();
-    const list = page.getByRole('dialog', { name: /warnings?$/ });
+    const icon = view.getByTestId('dmap-problem-icon');
+    await expect(icon).toBeVisible();
+    await icon.click();
+    const list = page.getByRole('dialog', { name: /problems?$/ });
     await expect(list).toBeVisible();
-    const box = page.getByTestId('dmap-warning-list');
+    const box = page.getByTestId('dmap-problem-list');
     expect(await listAlpha(page)).toBe(1);
-    const rows = list.getByTestId('dmap-warning-item');
+    const rows = list.getByTestId('dmap-problem-item');
     const row = (text: string | RegExp) => rows.filter({ hasText: text });
 
-    // a cell warning lights the router cells, and the list fades
-    const missing = row('no attribute `absent`');
+    // a cell problem lights the router cells, and the list fades
+    const missing = row('no attribute "absent"');
     await expect(missing).toHaveAttribute('data-dmap-cells', /\d+/);
     await missing.hover();
     await expectLit(view, 'pg-node~rtr-');
     expect((await hitIds(view)).filter((id) => id.startsWith('pg-node~')).every((id) => id.includes('rtr-'))).toBe(
       true
     );
-    await expect(box).toHaveClass(/dmap-warning-list-faded/);
+    await expect(box).toHaveClass(/dmap-problem-list-faded/);
     await expect.poll(() => listAlpha(page)).toBeLessThan(0.5);
     expect(await box.evaluate((el) => getComputedStyle(el).textShadow)).not.toBe('none');
     // the leave of the row restores the list at once
     await away(page);
-    await expect(box).not.toHaveClass(/dmap-warning-list-faded/);
+    await expect(box).not.toHaveClass(/dmap-problem-list-faded/);
     expect(await listAlpha(page)).toBe(1);
     await expectClear(view);
 
     // a failed query lights the cells that bind it
-    const failed = row(/rejects the query/);
+    const failed = row(/rejects query speed/);
     await expect(failed).toHaveAttribute('data-dmap-cells', /\d+/);
     await failed.hover();
     await expectLit(view, 'pg-link~');
@@ -135,18 +134,27 @@ test('a warning row and a band row light their cells on hover and focus; the lis
     await expect(unknown).toHaveAttribute('data-dmap-cells', /\d+/);
     await unknown.hover();
     await expectLit(view, 'pg-link~');
-    // the pointer goes from the row to the next one, a panel-level warning: the light goes, the list does not fade
+    // the pointer goes from the row to a panel-level problem: the light goes, the list does not fade
     const panelRow = row(/gone/);
     await expect(panelRow).not.toHaveAttribute('data-dmap-cells', /.*/);
     await panelRow.hover();
     await expectClear(view);
-    await expect(box).not.toHaveClass(/dmap-warning-list-faded/);
+    await expect(box).not.toHaveClass(/dmap-problem-list-faded/);
 
-    // the keyboard focus lights too; the blur clears
-    await missing.focus();
+    // a no-data row lights the two net-* nodes
+    const noData = row('2 cells have no data: query up');
+    await expect(noData).toHaveAttribute('data-dmap-cells', '2');
+    await noData.hover();
+    await expectLit(view, 'pg-node~net-');
+    await away(page);
+    await expectClear(view);
+
+    // keyboard focus lights too; blur clears
+    const missingButton = missing.getByRole('button');
+    await missingButton.focus();
     await expectLit(view, 'pg-node~rtr-');
-    await expect(box).toHaveClass(/dmap-warning-list-faded/);
-    await missing.blur();
+    await expect(box).toHaveClass(/dmap-problem-list-faded/);
+    await missingButton.blur();
     await expectClear(view);
 
     // Esc closes the list under the pointer: React sends no leave, the unmount clears
@@ -155,27 +163,6 @@ test('a warning row and a band row light their cells on hover and focus; the lis
     await page.keyboard.press('Escape');
     await expect(list).toHaveCount(0);
     await expectClear(view);
-
-    // the band shows one cause and the toggle; all causes show after a click on the toggle
-    const toggle = view.getByTestId('dmap-status-band').getByRole('button');
-    await toggle.click();
-    await expect(toggle).toHaveText('Show less');
-    const noData = view.getByTestId('dmap-status-band').locator('.dmap-status-summary', { hasText: 'No data' });
-    await expect(noData).toBeVisible();
-    await expect(noData).toHaveAttribute('tabindex', '0');
-    await noData.hover();
-    await expectLit(view, 'pg-node~net-');
-    // from the cause onto the toggle: the light goes
-    await toggle.hover();
-    await expectClear(view);
-    await noData.hover();
-    await expectLit(view, 'pg-node~net-');
-    await away(page);
-    await expectClear(view);
-    await noData.focus();
-    await expectLit(view, 'pg-node~net-');
-    await noData.blur();
-    await expectClear(view);
   } finally {
     await request.delete(`/api/dashboards/uid/${uid}`);
   }
@@ -183,22 +170,22 @@ test('a warning row and a band row light their cells on hover and focus; the lis
 
 test('a lit row stays lit with its cells through a refresh', async ({ gotoDashboardPage, page, request }, testInfo) => {
   // the dashboard refreshes each 5 s
-  const uid = await highlightDashboard(request, `whr-${testInfo.workerIndex}-${Date.now()}`, '5s');
+  const { uid } = await highlightDashboard(request, `whr-${testInfo.workerIndex}-${Date.now()}`, '5s');
   try {
     await page.setViewportSize({ width: 1440, height: 1100 });
     await gotoDashboardPage({ uid });
     const view = page.getByTestId('dmap-panel').first();
-    await view.getByTestId('dmap-warning-badge').click();
-    const missing = page.getByTestId('dmap-warning-item').filter({ hasText: 'no attribute `absent`' });
-    await missing.hover();
-    await expectLit(view, 'pg-node~rtr-');
+    await view.getByTestId('dmap-problem-icon').click();
+    const noData = page.getByTestId('dmap-problem-item').filter({ hasText: '2 cells have no data: query up' });
+    await noData.hover();
+    await expectLit(view, 'pg-node~net-');
     const before = (await hitIds(view)).sort();
     const refreshed = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/api/ds/query'));
     await (await refreshed).finished();
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    await expectLit(view, 'pg-node~rtr-');
+    await expectLit(view, 'pg-node~net-');
     expect((await hitIds(view)).sort()).toEqual(before);
-    await expect(page.getByTestId('dmap-warning-list')).toHaveClass(/dmap-warning-list-faded/);
+    await expect(page.getByTestId('dmap-problem-list')).toHaveClass(/dmap-problem-list-faded/);
     await away(page);
     await expectClear(view);
   } finally {

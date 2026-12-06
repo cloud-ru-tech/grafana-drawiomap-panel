@@ -76,7 +76,7 @@ for (const theme of ['light', 'dark'] as const) {
     // the chart region (a chart in the diagram)
     const region = panel.locator('[data-dmap-chart="chart-1"] [data-state="stale"]');
     await expect(region).toBeVisible();
-    await expect(region.getByText('Stale data')).toHaveCount(1);
+    await expect(region.getByText('Old data')).toHaveCount(1);
     await expectLowLineVisible(region);
     if (SHOTS) {
       await region.screenshot({ path: `${SHOTS}/stale-region-${theme}.png` });
@@ -92,7 +92,7 @@ for (const theme of ['light', 'dark'] as const) {
     const spark = card.getByTestId('dmap-card-spark').locator('[data-state="stale"]');
     await expect(spark).toBeVisible();
     // the card shows the hint in the head of the row, not in the chart box
-    await expect(spark.getByText('Stale data')).toHaveCount(0);
+    await expect(spark.getByText('Old data')).toHaveCount(0);
     await expectLowLineVisible(spark);
     if (SHOTS) {
       await card.screenshot({ path: `${SHOTS}/stale-card-${theme}.png` });
@@ -115,7 +115,7 @@ for (const theme of ['light', 'dark'] as const) {
     const panel = page.getByTestId('dmap-panel');
     const region = panel.locator('[data-dmap-chart="chart-1"] [data-state="stale"]');
     await expect(region).toBeVisible();
-    const hint = region.getByText('Stale data');
+    const hint = region.getByText('Old data');
     await expect(hint).toBeVisible();
     const value = region.getByText('3%');
     await expect(value).toBeVisible();
@@ -135,7 +135,7 @@ for (const theme of ['light', 'dark'] as const) {
       return {
         label: label.scrollWidth > label.clientWidth,
         value: inBox(spans.find((s) => s.textContent === '3%')!),
-        hint: inBox(spans.find((s) => s.textContent === 'Stale data') ?? el.querySelector('[role="status"]')!),
+        hint: inBox(spans.find((s) => s.textContent === 'Old data') ?? el.querySelector('[role="status"]')!),
       };
     });
     // the label ends with an ellipsis; the value and the hint are inside the box

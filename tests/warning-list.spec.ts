@@ -1,11 +1,12 @@
 import { expect, test } from './authoring-fixtures';
 
 /**
- * The warning badge: the hover tooltip shows one short line for each warning, and a click pins the list, where a line
- * opens its details. A query that no cell uses and that fails gives a warning too.
+ * The problem icon: the hover tooltip shows one short line for each problem, and a click pins the list, where a line
+ * opens its details. A failed query that no cell uses is a setup problem: hidden in view mode, shown in panel edit.
  */
-test('a click on the badge pins the warnings; a failed query that no cell uses shows with its details', async ({
+test('a click on the problem icon pins the list; an unused failed query shows in panel edit with its details', async ({
   gotoDashboardPage,
+  gotoPanelEditPage,
   page,
   request,
 }, testInfo) => {
@@ -31,30 +32,38 @@ test('a click on the badge pins the warnings; a failed query that no cell uses s
   expect(response.ok(), await response.text()).toBe(true);
   try {
     await page.setViewportSize({ width: 1440, height: 1000 });
+    // In view mode, the unused failed query is a setup problem and stays hidden.
     await gotoDashboardPage({ uid });
-    const badge = page.getByTestId('dmap-warning-badge');
-    await expect(badge).toBeVisible();
-    await badge.hover();
-    const tip = page.getByTestId('dmap-warning-tooltip');
-    await expect(tip).toContainText(/VictoriaMetrics rejects the query \(check the query text\): 1 query fails/);
-    await expect(tip).toContainText('Click or press Enter for details');
+    const viewIcon = page.getByTestId('dmap-problem-icon');
+    await expect(viewIcon).toBeVisible();
+    await viewIcon.hover();
+    await expect(page.getByTestId('dmap-problem-tooltip')).not.toContainText('broken');
+
+    // In panel edit, the unused failed query shows in the tooltip and pinned list.
+    await gotoPanelEditPage({ dashboard: { uid }, id: String(panel.id) });
+    const icon = page.getByTestId('dmap-problem-icon');
+    await expect(icon).toBeVisible();
+    await icon.hover();
+    const tip = page.getByTestId('dmap-problem-tooltip');
+    await expect(tip).toContainText(/Query broken .* fails and no cell uses it/);
     // the short line only: no query text in the tooltip
     await expect(tip).not.toContainText('rate(up[5m]');
 
-    await badge.click();
+    await icon.click();
     await expect(tip).toHaveCount(0);
-    const list = page.getByRole('dialog', { name: '1 warning' });
+    const list = page.getByTestId('dmap-problem-list');
     await expect(list).toBeVisible();
-    const toggle = list.getByRole('button', { name: /rejects the query/ });
+    const toggle = list.getByRole('button', { name: /Query broken .* fails and no cell uses it/ });
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await toggle.click();
-    await expect(list.getByTestId('dmap-warning-details')).toContainText('• broken (not used): rate(up[5m]');
-    await expect(list.getByTestId('dmap-warning-details')).toContainText('Error:');
+    const details = toggle.locator('..').getByTestId('dmap-problem-details');
+    await expect(details).toContainText('rate(up[5m]');
+    await expect(details).toContainText('Error:');
     // a click inside the list does not close it; Esc does
     await expect(list).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(list).toHaveCount(0);
-    await expect(badge).toBeFocused();
+    await expect(icon).toBeFocused();
   } finally {
     await request.delete(`/api/dashboards/uid/${uid}`);
   }

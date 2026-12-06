@@ -5,7 +5,7 @@ import { expect, test } from './authoring-fixtures';
 /**
  * The reset-zoom button sits in the top-left corner. Grafana puts the panel menu button in the top-right corner of a
  * panel (over the content when the panel has no title), so the button must not touch it. The top-left stack is the
- * reset button, the warning badge and the legend (corner top-left), under the status band.
+ * reset button, the problem icon and the legend (corner top-left).
  */
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -71,19 +71,18 @@ async function zoomIn(page: Page, stage: Locator) {
   await page.keyboard.up('Control');
 }
 
-/** The reset button must not touch the panel menu, the band, the badge or the legend in the given corner. */
+/** The reset button must not touch the panel menu, the problem icon or the legend in the given corner. */
 async function checkCorner(page: Page, index: number, corner: string, title: string) {
   const panel = page.getByTestId('dmap-panel').nth(index);
-  const band = panel.getByTestId('dmap-status-band');
   const legend = panel.getByTestId('dmap-legend');
-  const badge = panel.getByTestId('dmap-warning-badge');
+  const icon = panel.getByTestId('dmap-problem-icon');
   const reset = panel.getByRole('button', { name: 'Reset zoom' });
-  await expect(band).toBeVisible();
+  await expect(panel.getByTestId('dmap-status-band')).toHaveCount(0);
   await expect(legend).toHaveAttribute('data-dmap-corner', corner);
   // the legend starts as a chip: open it, the largest case for the overlap checks
   await legend.getByRole('button', { name: 'Legend' }).click();
   await expect(legend.getByTestId('dmap-legend-block').first()).toBeVisible();
-  await expect(badge).toBeVisible();
+  await expect(icon).toBeVisible();
   const viewBox = () => panel.locator('svg').first().getAttribute('viewBox');
   const base = await viewBox();
 
@@ -96,31 +95,29 @@ async function checkCorner(page: Page, index: number, corner: string, title: str
   await expect(menu).toBeVisible();
 
   const r = await box(reset);
+  const i = await box(icon);
   const m = await box(menu);
   const at = `${corner}, ${title ? 'titled panel' : 'panel without title'}`;
   expect(intersects(r, m), `reset vs panel menu (${at})`).toBe(false);
-  expect(intersects(await box(badge), m), `badge vs panel menu (${at})`).toBe(false);
+  expect(intersects(i, m), `problem icon vs panel menu (${at})`).toBe(false);
   expect(intersects(await box(legend), m), `legend vs panel menu (${at})`).toBe(false);
-  expect(intersects(r, await box(band)), `reset vs band (${at})`).toBe(false);
-  expect(intersects(r, await box(badge)), `reset vs badge (${at})`).toBe(false);
+  expect(intersects(r, i), `reset vs problem icon (${at})`).toBe(false);
   expect(intersects(r, await box(legend)), `reset vs legend (${at})`).toBe(false);
-  expect(intersects(await box(badge), await box(legend)), `badge vs legend (${at})`).toBe(false);
-  expect(intersects(await box(badge), await box(band)), `badge vs band (${at})`).toBe(false);
-  expect(intersects(await box(legend), await box(band)), `legend vs band (${at})`).toBe(false);
-  // the top-left corner: inside the panel, below the band, left of the menu
+  expect(intersects(i, await box(legend)), `problem icon vs legend (${at})`).toBe(false);
+  // the top-left corner: inside the panel, left of the menu
   expect(r.x, at).toBeGreaterThanOrEqual(p.x);
   expect(r.x + r.width, at).toBeLessThan(m.x);
-  const b = await box(band);
-  expect(r.y, at).toBeGreaterThanOrEqual(b.y + b.height);
   // the panel title area is above the panel: the button stays inside the panel
   expect(r.y, at).toBeGreaterThanOrEqual(p.y);
   if (title) {
     const heading = await box(page.getByRole('heading', { name: `${title} ${corner}` }));
     expect(r.y, at).toBeGreaterThanOrEqual(heading.y + heading.height);
   }
-  // a touch target
+  // touch targets
   expect(r.width, at).toBeGreaterThanOrEqual(32);
   expect(r.height, at).toBeGreaterThanOrEqual(32);
+  expect(i.width, at).toBeGreaterThanOrEqual(32);
+  expect(i.height, at).toBeGreaterThanOrEqual(32);
   // the tooltip and the label
   await expect(reset).toHaveAttribute('aria-label', 'Reset zoom');
   await reset.hover();
@@ -135,7 +132,7 @@ async function checkCorner(page: Page, index: number, corner: string, title: str
 // One dashboard with a panel for each legend corner (and one dashboard with titled panels): a page load for each
 // corner and title would cost more than the checks.
 for (const title of ['', 'Reset corner test']) {
-  test(`the reset button clears the panel menu, the band, the badge and the legend in every corner (${title ? 'titled panels' : 'panels without title'})`, async ({
+  test(`the reset button clears the panel menu, the problem icon and the legend in every corner (${title ? 'titled panels' : 'panels without title'})`, async ({
     page,
     request,
     gotoDashboardPage,
@@ -154,7 +151,7 @@ for (const title of ['', 'Reset corner test']) {
   });
 }
 
-test('in panel edit the edit-bindings button joins the reset button and the badge in the corner without overlap', async ({
+test('in panel edit the edit-bindings button joins the reset button and the problem icon in the corner without overlap', async ({
   page,
   request,
   gotoPanelEditPage,
@@ -164,18 +161,18 @@ test('in panel edit the edit-bindings button joins the reset button and the badg
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoPanelEditPage({ dashboard: { uid }, id: '1' });
     const panel = page.getByTestId('dmap-panel');
-    const badge = panel.getByTestId('dmap-warning-badge');
+    const icon = panel.getByTestId('dmap-problem-icon');
     const edit = panel.getByTestId('dmap-edit-bindings');
     const reset = panel.getByRole('button', { name: 'Reset zoom' });
     await zoomIn(page, panel.getByTestId('dmap-stage'));
     await expect(reset).toBeVisible();
-    await expect(badge).toBeVisible();
+    await expect(icon).toBeVisible();
     await expect(edit).toBeVisible();
-    const [r, b, e] = [await box(reset), await box(badge), await box(edit)];
-    expect(intersects(r, b), 'reset vs badge').toBe(false);
+    const [r, b, e] = [await box(reset), await box(icon), await box(edit)];
+    expect(intersects(r, b), 'reset vs problem icon').toBe(false);
     expect(intersects(r, e), 'reset vs edit').toBe(false);
-    expect(intersects(b, e), 'badge vs edit').toBe(false);
-    // the order of the stack: reset, badge, edit
+    expect(intersects(b, e), 'problem icon vs edit').toBe(false);
+    // the order of the stack: reset, problem icon, edit
     expect(b.x).toBeGreaterThan(r.x);
     expect(e.x).toBeGreaterThan(b.x);
     expect(e.width).toBeGreaterThanOrEqual(32);
@@ -191,7 +188,7 @@ test('in panel edit the edit-bindings button joins the reset button and the badg
     const narrow = await box(panel);
     for (const [name, item] of [
       ['reset', reset],
-      ['badge', badge],
+      ['problem icon', icon],
       ['edit', edit],
     ] as const) {
       const b = await box(item);
@@ -215,7 +212,7 @@ test('in panel edit the edit-bindings button joins the reset button and the badg
   }
 });
 
-test('the warning badge shows every warning at once on a pointer enter, with no native title', async ({
+test('the problem icon shows every problem at once on a pointer enter, with no native title', async ({
   page,
   request,
   gotoDashboardPage,
@@ -225,24 +222,23 @@ test('the warning badge shows every warning at once on a pointer enter, with no 
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoDashboardPage({ uid });
     const panel = page.getByTestId('dmap-panel').first();
-    const badge = panel.getByTestId('dmap-warning-badge');
-    // Draw before data mounts the panel before the first result: the badge then counts only the config warning, and
-    // the band (its no-data rows) comes with the data and moves the badge down. Measure after the data.
-    await expect(panel.getByTestId('dmap-status-band')).toBeVisible();
-    await expect(badge).toBeVisible();
-    await expect(badge).not.toHaveAttribute('title', /.*/);
-    // Under load the data, the band and the badge text can still change for some frames: measure a badge whose box
-    // and text stay the same over two frames.
+    const icon = panel.getByTestId('dmap-problem-icon');
+    await expect(panel).toHaveAttribute('data-dmap-patched', /[1-9]/);
+    await expect(icon).toBeVisible();
+    await expect(icon).not.toHaveAttribute('title', /.*/);
+    // Under load the data and the icon count can still change for some frames: measure an icon whose box and label
+    // stay the same over two frames.
     const stable = await page.evaluate(
       () =>
-        new Promise<{ text: string; x: number; y: number; width: number; height: number }>((resolve) => {
+        new Promise<{ label: string; x: number; y: number; width: number; height: number }>((resolve) => {
           let last = '';
           const step = () => {
-            const el = document.querySelector('[data-testid="dmap-panel"] [data-testid="dmap-warning-badge"]');
+            const el = document.querySelector('[data-testid="dmap-panel"] [data-testid="dmap-problem-icon"]');
             const r = el?.getBoundingClientRect();
-            const now = el && r ? JSON.stringify([el.textContent, r.x, r.y, r.width, r.height]) : '';
+            const label = el?.getAttribute('aria-label') ?? '';
+            const now = el && r ? JSON.stringify([label, r.x, r.y, r.width, r.height]) : '';
             if (now && now === last) {
-              resolve({ text: el!.textContent ?? '', x: r!.x, y: r!.y, width: r!.width, height: r!.height });
+              resolve({ label, x: r!.x, y: r!.y, width: r!.width, height: r!.height });
               return;
             }
             last = now;
@@ -251,14 +247,12 @@ test('the warning badge shows every warning at once on a pointer enter, with no 
           requestAnimationFrame(step);
         })
     );
-    const count = Number(stable.text.match(/^(\d+) warning/)![1]);
+    const count = Number(stable.label.match(/^(\d+) problem/)![1]);
     const b = stable;
     await page.mouse.move(b.x - 20, b.y - 20);
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     // At once, not after the delay of a native title: the tooltip is there and placed within a few frames after the
-    // pointer entered (React renders the pointer enter in its own task, and under CPU load a frame can come before
-    // it). The box places and shows itself from its ResizeObserver, which runs after the frame callbacks and before
-    // the paint: a task queued in a frame callback reads what that frame painted.
+    // pointer entered.
     const shown = await page.evaluate(
       () =>
         new Promise<{ visible: boolean; frames: number; lines: string[] }>((resolve) => {
@@ -266,7 +260,7 @@ test('the warning badge shows every warning at once on a pointer enter, with no 
           const step = () =>
             setTimeout(() => {
               frames++;
-              const tip = document.querySelector<HTMLElement>('[data-testid="dmap-warning-tooltip"]');
+              const tip = document.querySelector<HTMLElement>('[data-testid="dmap-problem-tooltip"]');
               const r = tip?.getBoundingClientRect();
               const visible =
                 !!tip && !!r && r.width > 0 && r.height > 0 && getComputedStyle(tip).visibility !== 'hidden';
@@ -289,7 +283,7 @@ test('the warning badge shows every warning at once on a pointer enter, with no 
       expect(line.trim()).not.toBe('');
     }
     await page.mouse.move(b.x - 20, b.y - 20);
-    await expect(page.getByTestId('dmap-warning-tooltip')).toHaveCount(0);
+    await expect(page.getByTestId('dmap-problem-tooltip')).toHaveCount(0);
   } finally {
     await request.delete(`/api/dashboards/uid/${uid}`);
   }

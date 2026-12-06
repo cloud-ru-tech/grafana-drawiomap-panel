@@ -18,7 +18,7 @@ const emptyConfig: ConfigV4 = {
   overrides: {},
 };
 
-test('stale cells get a Stale band row and the Stale legend entry, never their last fresh text', async ({
+test('stale cells get one stale problem row and the Stale legend entry, never their last fresh text', async ({
   page,
   createDiagram,
   gotoDashboardPage,
@@ -36,12 +36,17 @@ test('stale cells get a Stale band row and the Stale legend entry, never their l
   await gotoDashboardPage({ uid });
   const panel = page.getByTestId('dmap-panel');
   await expect(panel.locator('[data-cell-id^="device-"][data-dmap-status="stale"]')).toHaveCount(COUNT);
-  const rows = panel.getByTestId('dmap-status-band').locator('.dmap-status-summary');
+  await expect(panel.getByTestId('dmap-status-band')).toHaveCount(0);
+  const icon = panel.getByTestId('dmap-problem-icon');
+  await expect(icon).toBeVisible();
+  await expect(icon).toHaveAttribute('data-dmap-severity', 'stale');
+  await expect(icon).toHaveAttribute('aria-label', '1 problem');
+  await icon.click();
+  const rows = page.getByTestId('dmap-problem-item');
   await expect(rows).toHaveCount(1);
-  await expect(rows).toHaveAttribute('title', `Stale · health: ${COUNT} cells`);
-  await expect(rows).toHaveAttribute('data-dmap-state', 'stale');
-  // a clock marks stale; no data has ?
-  await expect(rows).toHaveText(`◷Stale · health: ${COUNT} cells`);
+  await expect(rows).toContainText(`${COUNT} cells show old data: query health`);
+  await expect(rows).toHaveAttribute('data-dmap-severity', 'stale');
+  await page.keyboard.press('Escape');
   const legend = panel.getByTestId('dmap-legend');
   const handle = legend.getByRole('button', { name: 'Legend' });
   await handle.click();
@@ -51,16 +56,15 @@ test('stale cells get a Stale band row and the Stale legend entry, never their l
   await expect(state.locator('[data-dmap-marker]')).toHaveCount(1);
   // no value block counts a stale cell
   await expect(legend.getByRole('group')).toHaveCount(1);
-  const screenshot = testInfo.outputPath('band-stale.png');
+  const screenshot = testInfo.outputPath('problem-stale.png');
   await panel.screenshot({ path: screenshot });
-  await testInfo.attach('band-stale', { path: screenshot, contentType: 'image/png' });
+  await testInfo.attach('problem-stale', { path: screenshot, contentType: 'image/png' });
 });
 
-// The narrow panel is the case that can go wrong: the text of the band wraps. The row logic is in unit tests.
 for (const viewport of [{ name: 'narrow', width: 400, height: 800 }]) {
   test.describe(viewport.name, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
-    test('all queries empty: one band row for 26 cells, above the diagram and not on it', async ({
+    test('all queries empty: one problem row for 26 cells; the diagram keeps the full panel height', async ({
       page,
       createDiagram,
       gotoDashboardPage,
@@ -69,24 +73,21 @@ for (const viewport of [{ name: 'narrow', width: 400, height: 800 }]) {
       await gotoDashboardPage({ uid });
       const panel = page.getByTestId('dmap-panel');
       await expect(panel.locator('[data-cell-id^="device-"][data-dmap-status="missing"]')).toHaveCount(COUNT);
-      const rows = panel.getByTestId('dmap-status-band').locator('.dmap-status-summary');
-      // wait for the end of loading: then one row has all elements
-      await expect(rows.and(panel.locator(`[title="No data · health: ${COUNT} cells"]`))).toBeVisible();
+      await expect(panel.getByTestId('dmap-status-band')).toHaveCount(0);
+      const icon = panel.getByTestId('dmap-problem-icon');
+      await expect(icon).toBeVisible();
+      await expect(icon).toHaveAttribute('aria-label', '1 problem');
+      await icon.click();
+      const rows = page.getByTestId('dmap-problem-item');
       await expect(rows).toHaveCount(1);
-      await expect(rows).toHaveText(`?No data · health: ${COUNT} cells`);
-      const band = (await panel.getByTestId('dmap-status-band').boundingBox())!;
+      await expect(rows).toContainText(`${COUNT} cells have no data: query health`);
+      const panelBox = (await panel.boundingBox())!;
       const stage = (await panel.getByTestId('dmap-stage').boundingBox())!;
-      expect(band.y + band.height).toBeLessThanOrEqual(stage.y + 0.5);
-      // no element of the diagram is under the band
-      for (const cell of await panel.locator('[data-cell-id^="device-"] rect').all()) {
-        const box = await cell.boundingBox();
-        if (box) {
-          expect(box.y).toBeGreaterThanOrEqual(band.y + band.height - 1);
-        }
-      }
-      const screenshot = testInfo.outputPath(`band-${viewport.name}.png`);
+      // No status band takes height above the stage.
+      expect(Math.abs(stage.y - panelBox.y)).toBeLessThanOrEqual(1);
+      const screenshot = testInfo.outputPath(`problem-${viewport.name}.png`);
       await panel.screenshot({ path: screenshot });
-      await testInfo.attach(`band-${viewport.name}`, { path: screenshot, contentType: 'image/png' });
+      await testInfo.attach(`problem-${viewport.name}`, { path: screenshot, contentType: 'image/png' });
     });
   });
 }

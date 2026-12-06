@@ -80,7 +80,7 @@ test.describe('panel queries', () => {
     await request.delete(`/api/dashboards/uid/${uid}`);
   });
 
-  test('refresh keeps the last data: no missing marker, no band row, no layout shift', async ({
+  test('refresh keeps the last data: no missing marker, no problem icon, no layout shift', async ({
     page,
     gotoDashboardPage,
     selectors,
@@ -89,8 +89,8 @@ test.describe('panel queries', () => {
     const panel = page.getByTestId('dmap-panel');
     const devices = panel.locator('[data-cell-id^="device-"]');
     await expect(panel.locator('[data-cell-id^="device-"][data-dmap-status="normal"]')).toHaveCount(COUNT);
-    const rows = panel.getByTestId('dmap-status-band').locator('.dmap-status-summary');
-    await expect(rows).toHaveCount(0);
+    const icon = panel.getByTestId('dmap-problem-icon');
+    await expect(icon).toHaveCount(0);
     const stage = panel.getByTestId('dmap-stage').locator('svg').first();
     const before = await stage.boundingBox();
 
@@ -99,18 +99,17 @@ test.describe('panel queries', () => {
       await dashboard.getByGrafanaSelector(selectors.components.RefreshPicker.runButtonV2).click();
       await expect.poll(() => held.held).toBeGreaterThan(0);
       // Sample the panel while the responses are pending.
-      const samples: Array<{ missing: number; rows: number; text: string[]; box: unknown }> = [];
+      const samples: Array<{ missing: number; icons: number; box: unknown }> = [];
       // A fixed number of samples: a time window gives too few of them on a loaded machine.
       while (samples.length < 10) {
         samples.push({
           missing: await devices.and(panel.locator('[data-dmap-status="missing"]')).count(),
-          rows: await rows.count(),
-          text: await panel.getByTestId('dmap-status-band').allTextContents(),
+          icons: await icon.count(),
           box: await stage.boundingBox(),
         });
         await page.waitForTimeout(50);
       }
-      expect(samples.filter((s) => s.missing || s.rows)).toEqual([]);
+      expect(samples.filter((s) => s.missing || s.icons)).toEqual([]);
       expect(samples.filter((s) => JSON.stringify(s.box) !== JSON.stringify(before))).toEqual([]);
     } finally {
       held.release();
