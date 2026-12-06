@@ -2,10 +2,10 @@ import type { GrafanaTheme2 } from '@grafana/data';
 import type { LinkLabelMode } from '../../model/v4';
 import type { CellIndex, HalfState } from '../../types';
 import type { Matrix } from '../geometry';
-import type { LabelSide, Obstacle, ObstacleIndex, Placement, Rect } from '../labelPlacement';
+import type { LabelSide, Obstacle, ObstacleIndex, Placed, Placement, Rect } from '../labelPlacement';
 import type { Half, Leg } from './legs';
 
-/* The state of the label layer of one stage, shared by the modules of the layer. */
+/* The state of the label layer of one stage, shared by the modules of the layer, and the placement of a label. */
 
 export interface LinkLabelOptions {
   theme: GrafanaTheme2;
@@ -23,6 +23,27 @@ export interface LinkLabelCounts {
 export type StageRect = { width: number; height: number };
 
 export type LabelMode = Exclude<LinkLabelMode, 'none'>;
+
+/**
+ * Where a label stands: `none` before a placement or when its edge has no geometry or its half no slot, `placed`
+ * with its spot, `dropped` when the placement found no spot.
+ */
+export type LabelPlacement =
+  | { kind: 'none' }
+  | { kind: 'placed'; at: Placed }
+  | { kind: 'dropped'; reason: Exclude<Placement, Placed>['dropped'] };
+
+/** The one `none` value: a refresh tells a change of the placement by its identity. */
+export const UNPLACED: LabelPlacement = { kind: 'none' };
+
+/** The record of a placement result: a new object for each result. */
+export const placementOf = (p: Placement): LabelPlacement =>
+  'centre' in p ? { kind: 'placed', at: p } : { kind: 'dropped', reason: p.dropped };
+
+/** The spot of a placed label, else undefined. */
+export const placedOf = (rec: LabelRecord): Placed | undefined =>
+  rec.placement.kind === 'placed' ? rec.placement.at : undefined;
+
 export interface Slot {
   cellId: string;
   which: Half;
@@ -38,7 +59,7 @@ export interface LabelRecord {
   /** the slot width without the halo; undefined until the half has shown a text */
   slot?: number;
   el?: SVGTextElement;
-  placement?: Placement;
+  placement: LabelPlacement;
   /** the side of the last spot the label held; a dropped half keeps it with its reserved box */
   side?: LabelSide;
   /** the drawn stroke width of the half in root units (`HalfState.width` as the overlay draws it) */

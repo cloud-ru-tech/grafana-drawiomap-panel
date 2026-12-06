@@ -39,7 +39,17 @@ import {
   slotOf,
   stageFont,
 } from './text';
-import type { LabelLayout, LabelRecord, LinkLabelCounts, LinkLabelOptions, Slot, StageRect } from './types';
+import {
+  placedOf,
+  placementOf,
+  UNPLACED,
+  type LabelLayout,
+  type LabelRecord,
+  type LinkLabelCounts,
+  type LinkLabelOptions,
+  type Slot,
+  type StageRect,
+} from './types';
 
 /* The placement of the labels of one stage, the refresh of their texts, the scale of the layer and the fonts. */
 
@@ -99,9 +109,9 @@ export function renderLinkLabels(
   let placed = 0;
   let dropped = 0;
   for (const rec of layout.records.values()) {
-    if (rec.placement && 'centre' in rec.placement) {
+    if (rec.placement.kind === 'placed') {
       placed++;
-    } else if (rec.placement) {
+    } else if (rec.placement.kind === 'dropped') {
       dropped++;
     }
   }
@@ -190,13 +200,13 @@ export function watchLinkLabelFonts(root: SVGSVGElement): () => void {
 
 /* ---------- the placement ---------- */
 
-/** Places one label with its current slot; a placed label takes its box in the grid. */
-function tryPlace(layout: LabelLayout, rec: LabelRecord): boolean {
+/** Places one label with its current slot; a placed label takes its box in the grid. Returns its spot. */
+function tryPlace(layout: LabelLayout, rec: LabelRecord): Placed | undefined {
   const leg = inputOf(rec, layout.bounds);
   if (!leg) {
-    rec.placement = undefined;
+    rec.placement = UNPLACED;
     rec.obstacle = undefined;
-    return false;
+    return undefined;
   }
   // an isolated re-placement tries first the near place the other half of the link holds (or held before it
   // dropped); a place away from the stroke is the mate's own, it does not pull this half away from its link
@@ -216,17 +226,17 @@ function inputOf(rec: LabelRecord, bounds: Rect): LegInput | undefined {
   return { ...rec.leg, bounds, size: { width: rec.slot, height: LINK_LABEL_GEOMETRY.fontSize * 1.25 } };
 }
 
-/** Stores the placement of a record; a placed label takes its box in the grid. */
-function hold(layout: LabelLayout, rec: LabelRecord, placement: Placement): boolean {
-  rec.placement = placement;
+/** Stores the placement of a record; a placed label takes its box in the grid. Returns its spot. */
+function hold(layout: LabelLayout, rec: LabelRecord, placement: Placement): Placed | undefined {
+  rec.placement = placementOf(placement);
   if ('centre' in placement) {
     rec.side = placement.side;
     rec.obstacle = { kind: 'rect', rect: boundsOf(placement.box), clearance: 0 };
     layout.grid.add(rec.obstacle);
-    return true;
+    return placement;
   }
   rec.obstacle = undefined;
-  return false;
+  return undefined;
 }
 
 /** The bounds of the diagram: the base view box of the stage, else the view box of the root. */
@@ -300,6 +310,7 @@ function fullPlacement(
       mode: slot.mode,
       leg: legs.get(slot.cellId)?.[slot.which],
       slot: slotOf(layout, slot, text),
+      placement: UNPLACED,
       ...drawnOf(layout, legs.get(slot.cellId)?.[slot.which], slot.state),
       retry: false,
     };
@@ -324,8 +335,9 @@ function fullPlacement(
         done.add(rec);
       }
     }
-    if (rec.placement && 'centre' in rec.placement) {
-      position(layout, rec, rec.placement);
+    const placed = placedOf(rec);
+    if (placed) {
+      position(layout, rec, placed);
     }
     showText(rec, texts[i]);
   });
@@ -366,7 +378,7 @@ function keepSpot(layout: LabelLayout, rec: LabelRecord, placed: Placed): boolea
 /* ---------- the refresh ---------- */
 
 /** A placed label that stands on its stroke: its text, slot, width and place set the cut. */
-const onStroke = (rec: LabelRecord) => !!rec.placement && 'centre' in rec.placement && rec.placement.side === 0;
+const onStroke = (rec: LabelRecord) => placedOf(rec)?.side === 0;
 
 /** A label whose element shows its text (`showText`): a hidden one cuts no stroke. */
 const shown = (rec: LabelRecord) => !!rec.el && rec.el.getAttribute('visibility') !== 'hidden';
@@ -412,8 +424,9 @@ function refresh(layout: LabelLayout, slots: Slot[], theme: GrafanaTheme2, root:
       if (layout.cutCells.has(rec.cellId)) {
         layout.dirtyCuts.add(rec.cellId);
       }
-      if (rec.placement && 'centre' in rec.placement) {
-        draw(rec, rec.placement);
+      const placed = placedOf(rec);
+      if (placed) {
+        draw(rec, placed);
       }
     }
     const width = slotOf(layout, slot, text);
@@ -427,7 +440,7 @@ function refresh(layout: LabelLayout, slots: Slot[], theme: GrafanaTheme2, root:
       // still fits there (a value that goes from two digits to three and back does not move it); a slot that changes
       // by two grains or more goes over the whole ladder again, so a long value that goes away gives the preferred
       // spot back
-      const placed = !rec.retry && rec.placement && 'centre' in rec.placement ? rec.placement : undefined;
+      const placed = rec.retry ? undefined : placedOf(rec);
       if (placed && held !== undefined && Math.abs(width - held) <= SLOT_GRAIN) {
         kept = keepSpot(layout, rec, placed);
       }
@@ -439,9 +452,10 @@ function refresh(layout: LabelLayout, slots: Slot[], theme: GrafanaTheme2, root:
       if (old) {
         layout.grid.remove(old);
       }
-      if (tryPlace(layout, rec)) {
+      const placed = tryPlace(layout, rec);
+      if (placed) {
         const el = ensureElement(layout, rec);
-        position(layout, rec, rec.placement as Placed);
+        position(layout, rec, placed);
         el.removeAttribute('data-dmap-dropped');
         rec.retry = false;
         if (old) {
@@ -456,7 +470,7 @@ function refresh(layout: LabelLayout, slots: Slot[], theme: GrafanaTheme2, root:
         rec.retry = true;
         rec.el?.setAttribute(
           'data-dmap-dropped',
-          rec.placement && 'dropped' in rec.placement ? rec.placement.dropped : 'no-free-spot'
+          rec.placement.kind === 'dropped' ? rec.placement.reason : 'no-free-spot'
         );
       }
     }

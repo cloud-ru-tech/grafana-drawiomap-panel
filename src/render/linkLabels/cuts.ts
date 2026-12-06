@@ -3,7 +3,7 @@ import { drawnCentre, type Placed } from '../labelPlacement';
 import { fmt, OVERLAY_CLASS, overlayHalves } from '../overlay';
 import { screenCtm } from '../paintedBox';
 import { nearestOnPolyline } from './legs';
-import type { LabelLayout, LabelRecord } from './types';
+import { placedOf, type LabelLayout, type LabelRecord } from './types';
 
 /* The cut in the stroke under the text of an on-stroke label: a gap in the dash pattern of the half. */
 
@@ -129,19 +129,18 @@ export function syncCuts(root: SVGSVGElement, layout: LabelLayout): void {
   const before = layout.cutCells;
   const unmeasured = new Set<string>();
   const shown = layout.layer.getAttribute('visibility') !== 'hidden';
-  const wanted = new Map<string, LabelRecord[]>();
+  // the shown on-stroke labels of each link, with their spots
+  const wanted = new Map<string, Array<{ rec: LabelRecord; placed: Placed }>>();
   for (const rec of layout.records.values()) {
-    const placed = rec.placement;
+    const placed = placedOf(rec);
     if (
       shown &&
-      placed &&
-      'centre' in placed &&
-      placed.side === 0 &&
+      placed?.side === 0 &&
       rec.slot !== undefined &&
       rec.el &&
       rec.el.getAttribute('visibility') !== 'hidden'
     ) {
-      wanted.set(rec.cellId, [...(wanted.get(rec.cellId) ?? []), rec]);
+      wanted.set(rec.cellId, [...(wanted.get(rec.cellId) ?? []), { rec, placed }]);
     }
   }
   // all the reads first (the matrices and the text boxes), then all the writes: one layout, not one per link
@@ -182,8 +181,7 @@ export function syncCuts(root: SVGSVGElement, layout: LabelLayout): void {
     }
     const back = invert(m);
     // the ends of the text axis of each label, in the space of the halves
-    const ends = recs.map((rec) => {
-      const placed = rec.placement as Placed;
+    const ends = recs.map(({ rec, placed }) => {
       const at = drawnCentre(placed, rec.drawn);
       const { centre, length, measured } = textSpan(rec, at);
       if (!measured) {
