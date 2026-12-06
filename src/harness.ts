@@ -40,7 +40,7 @@ const candidateSeries = new WeakMap<DataFrame[], Map<string, Series[]>>();
  */
 export function candidatesFor(
   cellId: string,
-  result: BindResult,
+  result: HarnessBound,
   framesByRefId: ReadonlyMap<string, DataFrame[]>,
   ctx: CandidateContext
 ): Candidate[] {
@@ -61,7 +61,7 @@ export function candidatesFor(
     }
     return series;
   };
-  return findCandidates(cellId, result, seriesFor, ctx);
+  return findCandidates(cellId, { cells: result.boundCells }, seriesFor, ctx);
 }
 
 /** A status as consumer scripts read it: `severity` is the earlier name of `state`. */
@@ -125,12 +125,16 @@ function withEarlierNames(patch: CellPatch): HarnessPatch {
 type HarnessCell = Omit<BoundCell, 'patch'> & { patch?: HarnessPatch };
 
 /**
- * The result of the bind as consumer scripts read it: the bound cells of the panel (`cells`, `byClass`), and the
- * maps that earlier versions of the harness gave, one for each part of a bound cell. Each map is a view of `cells`:
- * the two never give different data.
+ * The result of the bind as consumer scripts read it. `cells` keeps its earlier meaning: class name → the ids of the
+ * cells of the class (`byClass` in the panel). `boundCells` holds the bound cells of the panel (cell id → the bound
+ * cell). The other maps are those that earlier versions of the harness gave, one for each part of a bound cell. Each
+ * of them is a view of `boundCells`: the two never give different data.
  */
 export interface HarnessBindResult extends Omit<BindResult, 'cells'> {
-  cells: Map<string, HarnessCell>;
+  /** class name → the ids of the cells whose `bind` names it: the same map as `byClass` */
+  cells: Map<string, string[]>;
+  /** cell id → what the bind found for the cell (`BindResult.cells` of the panel) */
+  boundCells: Map<string, HarnessCell>;
   /** cell id → the patch of the cell */
   patches: Map<string, HarnessPatch>;
   /** cell id → the uses of a cell that binds */
@@ -149,6 +153,12 @@ export interface HarnessBindResult extends Omit<BindResult, 'cells'> {
   resolved: Map<string, Map<UsePath, { matchers: ResolvedMatcher[] } | { problem: string; detail?: string }>>;
 }
 
+/**
+ * The part of the harness bind result that the helpers of the harness read (`buildCard`, `historyOf`,
+ * `candidatesFor`): the bound cells.
+ */
+export type HarnessBound = Pick<HarnessBindResult, 'boundCells'>;
+
 /** The resolved matchers of a use, or why its match fails, in the shape of the earlier `resolved` map. */
 function resolvedOf(use: BoundUse): { matchers: ResolvedMatcher[] } | { problem: string; detail?: string } {
   const failed = use.matchProblem ?? (use.resolved ? undefined : use.problem);
@@ -158,16 +168,18 @@ function resolvedOf(use: BoundUse): { matchers: ResolvedMatcher[] } | { problem:
 }
 
 /**
- * The bind of the panel (`binding/bind.ts`) for consumer scripts. Each patch is the patch of the panel, and it also answers
- * to the field names that earlier versions of the harness gave. The result has the bound cells of the panel and the
- * earlier maps (`patches`, `uses`, `series`, `matchOrigins`, `inherited`, `capacity`, `measured`, `resolved`). The
- * panel code has only the present names and shapes: the earlier ones are added here and nowhere else.
+ * The bind of the panel (`binding/bind.ts`) for consumer scripts. Each patch is the patch of the panel, and it also
+ * answers to the field names that earlier versions of the harness gave. The result has the bound cells of the panel
+ * (`boundCells`) and the earlier maps (`cells`, `patches`, `uses`, `series`, `matchOrigins`, `inherited`, `capacity`,
+ * `measured`, `resolved`). The panel code has only the present names and shapes: the earlier ones are added here and
+ * nowhere else.
  */
 export function bind(input: BindInput): HarnessBindResult {
   const bound = bindPanel(input);
   const out: HarnessBindResult = {
     ...bound,
-    cells: bound.cells as Map<string, HarnessCell>,
+    cells: bound.byClass,
+    boundCells: bound.cells as Map<string, HarnessCell>,
     patches: new Map(),
     uses: new Map(),
     series: new Map(),
@@ -224,12 +236,13 @@ export function compileMatcher(
  */
 export type HarnessCardContext = CardContext & { validated?: unknown; data?: unknown; settled?: unknown };
 
-/** The card of a cell (`interact/cardModel.ts`), with the context that consumer scripts give. */
-export function buildCard(cellId: string, bound: Pick<BindResult, 'cells'>, ctx: HarnessCardContext): CardModel {
-  return buildPanelCard(cellId, bound, ctx);
+/** The card of a cell (`interact/cardModel.ts`), from the result of the harness `bind`. */
+export function buildCard(cellId: string, bound: HarnessBound, ctx: HarnessCardContext): CardModel {
+  return buildPanelCard(cellId, { cells: bound.boundCells }, ctx);
 }
 
 /** Read one bound use as a history row with the same rules as the v4 card. */
-export function historyOf(cellId: string, use: Use, bound: Pick<BindResult, 'cells'>, ctx: HarnessCardContext) {
-  return chartRow({ cellId, path: use.path, chart: { kind: 'history', query: use.refId } }, bound, ctx);
+export function historyOf(cellId: string, use: Use, bound: HarnessBound, ctx: HarnessCardContext) {
+  const chart = { kind: 'history' as const, query: use.refId };
+  return chartRow({ cellId, path: use.path, chart }, { cells: bound.boundCells }, ctx);
 }

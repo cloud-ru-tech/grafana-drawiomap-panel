@@ -25,7 +25,7 @@ export interface CandidateContext {
 /** Find identity repairs for one selected cell. The bind never calls this function. */
 export function candidatesFor(
   cellId: string,
-  result: BindResult,
+  result: Pick<BindResult, 'cells'>,
   seriesFor: (refId: string) => Series[],
   ctx: CandidateContext
 ): Candidate[] {

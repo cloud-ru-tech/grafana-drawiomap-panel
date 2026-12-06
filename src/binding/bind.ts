@@ -76,7 +76,10 @@ export interface BoundUse {
   freshnessMs?: number;
   /** the cadence of the query that the freshness limit read */
   cadenceMs?: number;
-  /** a row or chart use: its series are stale at the time of the bind (spec 3.5 step 6) */
+  /**
+   * a row or chart use: its series are stale at the time of the bind (spec 3.5 step 6). This is the freshness at
+   * the bind only: a reader combines it with `staleAfter` and a clock, as the card and the chart layer do.
+   */
   stale?: boolean;
   /** a row or chart use on a relative range: its series turn stale after this time (ms) */
   staleAfter?: number;
@@ -87,7 +90,10 @@ export interface BoundUse {
  * cell that cannot bind has only the patch that paints it as unavailable.
  */
 export interface BoundCell {
-  /** what the painter, the card, the legend and the problem list read; absent for an unmeasured link with nothing to show */
+  /**
+   * what the painter, the card, the legend and the problem list read; absent for an unmeasured link with nothing
+   * to show
+   */
   patch?: CellPatch;
   /** the uses of the cell (spec 3.2 step 4), each with its series */
   uses: BoundUse[];
@@ -106,7 +112,10 @@ export interface BoundCell {
 export interface BindResult {
   /** cell id → what the bind found for the cell, in the order of the patches */
   cells: Map<string, BoundCell>;
-  /** class name → the ids of the cells whose `bind` names it, in the order of the index (spec 3.2 step 3), also a cell with an invalid override */
+  /**
+   * class name → the ids of the cells whose `bind` names it, in the order of the index (spec 3.2 step 3), also a
+   * cell with an invalid override
+   */
   byClass: Map<string, string[]>;
   report: ReportEntry[];
   /** the sorted unique moments after which a status turns stale; the clock reads again after each */
@@ -175,7 +184,10 @@ interface Block {
   tuples?: Map<string, Series[]>;
 }
 
-/** Why a use is not usable for a cell: an unknown refId, a missing attribute, a bad regex, a block that does not parse. */
+/**
+ * Why a use is not usable for a cell: an unknown refId, a missing attribute, a bad regex, a block that does not
+ * parse.
+ */
 type UseProblem = NonNullable<BoundUse['problem']>;
 
 /**
@@ -203,7 +215,10 @@ interface BindRun {
   blocks: Map<string, Block>;
   regexCache: ReturnType<typeof createRegexCache>;
   identity: ReturnType<typeof createIdentity>;
-  /** The ends and owners, read on the first cell that lacks an own attribute or reads `${from.…}`/`${to.…}` (spec 7.2). */
+  /**
+   * The ends and owners, read on the first cell that lacks an own attribute or reads `${from.…}`/`${to.…}`
+   * (spec 7.2).
+   */
   ends: () => EndContext;
   deadlines: Set<number>;
 }
@@ -379,7 +394,10 @@ function checkCount(run: BindRun, eff: ResolvedClass, cellId: string, bound: Bou
   }
 }
 
-/** An edge with an identity at both ends whose dependent uses all select nothing: the other end may be the right one. */
+/**
+ * An edge with an identity at both ends whose dependent uses all select nothing: the other end may be the right
+ * one.
+ */
 function checkAmbiguous(run: BindRun, cell: CellRun): void {
   if (cell.end?.reason !== 'both') {
     return;
@@ -666,10 +684,11 @@ function scopeOf(cell: CellRun, statusUse: BoundUse | undefined, value: Status |
 }
 
 /**
- * The templates of a cell (spec 3.3): the URL and its title, the `metadata` and `drilldown` rows, the `url` of a row. A template that
- * reads an attribute the cell lacks gives `missing-attr`; `${labels.x}` or `${value}` with no single status series
- * gives `template-unresolved`. Such an item is not shown. `quiet` names the attributes that an unmeasured link
- * reported already; `suppressUnresolved` holds back `template-unresolved` while the status query has no data.
+ * The templates of a cell (spec 3.3): the URL and its title, the `metadata` and `drilldown` rows, the `url` of a
+ * row. A template that reads an attribute the cell lacks gives `missing-attr`; `${labels.x}` or `${value}` with no
+ * single status series gives `template-unresolved`. Such an item is not shown. `quiet` names the attributes that an
+ * unmeasured link reported already; `suppressUnresolved` holds back `template-unresolved` while the status query has
+ * no data.
  */
 function templatesOf(
   run: BindRun,

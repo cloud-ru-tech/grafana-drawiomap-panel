@@ -289,14 +289,14 @@ describe('the consumer harness', () => {
       const { bind } = await import('./binding/bind');
       const { input, result } = await linked();
       const panel = bind(input);
-      expect([...result.cells.keys()]).toEqual([...panel.cells.keys()]);
+      expect([...result.boundCells.keys()]).toEqual([...panel.cells.keys()]);
       expect(result.byClass).toEqual(panel.byClass);
       expect(result.report).toEqual(panel.report);
       expect(result.deadlines).toEqual(panel.deadlines);
       for (const [id, cell] of panel.cells) {
-        expect(result.cells.get(id), id).toEqual(cell);
+        expect(result.boundCells.get(id), id).toEqual(cell);
       }
-      const link = result.cells.get('link')!;
+      const link = result.boundCells.get('link')!;
       expect(link.cls?.name).toBe('lan');
       expect(link.uses.map((u) => [u.use.path, u.series.length])).toEqual([
         ['classes.lan.up', 1],
@@ -307,16 +307,31 @@ describe('the consumer harness', () => {
       expect(link.inherited?.get('key')).toMatchObject({ value: 'sw-a', cellId: 'sw', via: 'end' });
       expect(link.matchOrigin).toBe('classes.lan.match');
       // a cell that cannot bind has only the patch that paints it as unavailable
-      expect(result.cells.get('other')).toMatchObject({
+      expect(result.boundCells.get('other')).toMatchObject({
         uses: [],
         patch: { unavailable: { reason: 'Unknown class' } },
       });
-      expect(result.cells.get('other')?.cls).toBeUndefined();
+      expect(result.boundCells.get('other')?.cls).toBeUndefined();
+    });
+
+    it('keeps `cells` as the earlier map of each class to the ids of its cells', async () => {
+      const { result } = await linked();
+      expect(result.cells.get('host')).toEqual(['host', 'lost']);
+      expect(result.cells.get('lan')).toEqual(['link']);
+      expect([...result.cells]).toEqual([
+        ['host', ['host', 'lost']],
+        ['lan', ['link']],
+      ]);
+      // the present name of the same map
+      expect(result.cells).toBe(result.byClass);
+      // a cell id is not a key: the bound cells are in `boundCells`
+      expect(result.cells.get('link')).toBeUndefined();
+      expect(result.boundCells.get('link')?.cls?.name).toBe('lan');
     });
 
     it('has each earlier map as a view of the cells', async () => {
       const { result } = await linked();
-      const { cells } = result;
+      const { boundCells: cells } = result;
       const bound = [...cells].filter(([, cell]) => cell.cls);
       expect([...result.patches.keys()]).toEqual(['other', 'host', 'lost', 'link']);
       for (const [id, patch] of result.patches) {
@@ -349,10 +364,31 @@ describe('the consumer harness', () => {
       expect(result.resolved.get('lost')?.get('classes.host.status')).toEqual({ problem: 'Missing attribute key' });
       // an unknown query whose match fails too keeps the reason of the match
       expect(result.resolved.get('lost')?.get('classes.host.rows[0]')).toEqual({ problem: 'Missing attribute key' });
-      expect(result.cells.get('lost')?.uses[1]).toMatchObject({
+      expect(result.boundCells.get('lost')?.uses[1]).toMatchObject({
         problem: { kind: 'unknown-query', reason: 'Unknown query' },
         matchProblem: { reason: 'Missing attribute key' },
       });
+    });
+
+    it('finds the candidates of a cell from the result', async () => {
+      const { harness, input, result } = await linked();
+      const frames = new Map<string, PanelData['series']>();
+      for (const frame of input.data.series) {
+        frames.set(frame.refId!, [...(frames.get(frame.refId!) ?? []), frame]);
+      }
+      const ends = { index: input.index, ...harness.edgeEnds(input.xml, input.index) };
+      // `lost` has no key: the one series of `up` gives the value of the attribute
+      expect(harness.candidatesFor('lost', result, frames, { index: input.index, ends })).toEqual([
+        {
+          use: 'classes.host.status',
+          target: 'lost',
+          attr: 'key',
+          value: 'host-a',
+          labels: { job: 'host-a' },
+          via: 'any',
+        },
+      ]);
+      expect(harness.candidatesFor('host', result, frames, { index: input.index, ends })).toEqual([]);
     });
 
     it('builds a card and a history from the result, with the context of earlier scripts', async () => {
