@@ -93,13 +93,21 @@ describe('fitGridHeight', () => {
     scene(12, { repeat: true });
     expect(canFitGridHeight(7)).toBe(false);
   });
-  it('keeps the grid item it found: the next calls for the scene walk no node', () => {
-    const { root, grid, item } = scene(12);
-    const walked = [root, grid, item].map((node) => vi.spyOn(node, 'forEachChild'));
+  it('keeps the grid item it found: the next calls read its parents only, not the other nodes', () => {
+    const { grid, item, make } = scene(12);
+    // other panels before the panel in the grid: the walk visits them, the check of the kept item does not
+    const others = Array.from({ length: 10 }, (_, i) => {
+      const other = make({ x: 0, y: i, width: 24, height: 4 }, grid);
+      other.state.body = make({ key: `panel-${100 + i}` }, other);
+      return other;
+    });
+    grid.children = [...others, item];
+    grid.state.children = grid.children;
+    const walked = others.map((node) => vi.spyOn(node, 'forEachChild'));
     const visits = () => walked.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
     expect(canFitGridHeight(7)).toBe(true);
     const first = visits();
-    expect(first).toBeGreaterThan(0);
+    expect(first).toBe(others.length);
     for (let i = 0; i < 20; i++) {
       expect(canFitGridHeight(7)).toBe(true);
     }
@@ -128,6 +136,23 @@ describe('fitGridHeight', () => {
     root.children = [];
     expect(canFitGridHeight(7)).toBe(false);
     expect(walk).toHaveBeenCalledTimes(2);
+  });
+  it('walks the scene again when the root holds a clone of the grid: the old item keeps its parent', () => {
+    const { root, grid, item, panel, make } = scene(12);
+    expect(canFitGridHeight(7)).toBe(true);
+    // "Discard changes": the root takes a clone of its body; the old grid and item keep their parent pointers
+    const clone = make({ children: [] }, undefined);
+    const cloneItem = make({ x: 0, y: 4, width: 24, height: 10 }, clone);
+    const clonePanel = make({ key: 'panel-7', pluginId: 'simnv-drawiomap-panel' }, cloneItem);
+    cloneItem.state.body = clonePanel;
+    clone.state.children = [cloneItem];
+    clone.parent = root;
+    root.children = [clone];
+    expect(grid.parent).toBe(root);
+    expect(panel.parent).toBe(item);
+    expect(fitGridHeight(7, 3)).toBe(true);
+    expect(cloneItem.state.height).toBe(7);
+    expect(item.state.height).toBe(12);
   });
   it('walks the scene again when a read of the item it found throws', () => {
     const { root, item } = scene(12);
