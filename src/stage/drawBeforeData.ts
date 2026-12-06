@@ -25,6 +25,11 @@ import { isNode, sceneRoot, type SceneNode, walkScene } from './hostScene';
  * module is in the cache, the scene panel activates before the dashboard scene (React activates the children first):
  * the global then is not set, or it is still the scene of the previous dashboard. So the panel waits, and the scan
  * runs again on a timer, about 1 s at most.
+ *
+ * A dashboard with many panels of this plugin calls once for each panel, often in one turn. Each call scans at once,
+ * but the calls of one turn share the walk of the scene (per root), and all the waiting panels share one timer. So N
+ * panels cost one walk in a turn, not N. A panel that the walk of the turn does not hold waits for the timer scan,
+ * which walks the scene again.
  */
 
 interface ScenePanel extends SceneNode {
@@ -55,6 +60,14 @@ const notStarted = new WeakMap<PanelData, PanelData>();
 /** The panels that wait for the scene: the options object of the panel model, the root at the first call, the scans. */
 const waiting = new Map<object, { root: SceneNode | undefined; scans: number }>();
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** The walk of the scene in this turn: the root, the scene panels of this plugin and their options objects. */
+let walked: SceneWalk | undefined;
+
+interface SceneWalk {
+  root: SceneNode;
+  panels: ScenePanel[];
+  found: Set<unknown>;
+}
 
 const isOff = (options: unknown): boolean =>
   (options as { drawBeforeData?: boolean } | undefined)?.drawBeforeData === false;
@@ -79,6 +92,33 @@ export function drawBeforeData(panel: unknown): void {
   }
 }
 
+/** The scene panels of this plugin under `root`, and their options objects. */
+function walkPanels(root: SceneNode): SceneWalk {
+  const panels: ScenePanel[] = [];
+  const found = new Set<unknown>();
+  walkScene(root, (node) => {
+    if (node.state.pluginId !== pluginJson.id || typeof (node as ScenePanel).forceRender !== 'function') {
+      return;
+    }
+    found.add(node.state.options);
+    panels.push(node as ScenePanel);
+    // a scene panel holds no other panel
+    return 'skip';
+  });
+  return { root, panels, found };
+}
+
+/** The walk of `root` in this turn: the first call of the turn walks, the other calls of the turn reuse it. */
+function walkOfTurn(root: SceneNode): SceneWalk {
+  if (walked?.root !== root) {
+    if (!walked) {
+      void Promise.resolve().then(() => (walked = undefined));
+    }
+    walked = walkPanels(root);
+  }
+  return walked;
+}
+
 /**
  * Opens the gate of each panel of this plugin in the scene, but only when the scene holds a waiting panel: the global
  * can still be the scene of the previous dashboard, or a new scene that does not hold the panel. A waiting panel stops
@@ -86,26 +126,15 @@ export function drawBeforeData(panel: unknown): void {
  */
 function scan(onTimer: boolean): void {
   const root = sceneRoot();
-  const panels: ScenePanel[] = [];
-  const found = new Set<unknown>();
-  if (root) {
-    walkScene(root, (node) => {
-      if (node.state.pluginId !== pluginJson.id || typeof (node as ScenePanel).forceRender !== 'function') {
-        return;
-      }
-      found.add(node.state.options);
-      panels.push(node as ScenePanel);
-      // a scene panel holds no other panel
-      return 'skip';
-    });
-  }
-  if ([...waiting.keys()].some((options) => found.has(options))) {
-    panels.forEach(openPanel);
+  // a timer scan walks the scene again: a panel that the walk of a turn did not hold can be in it now
+  const walk = root && (onTimer ? walkPanels(root) : walkOfTurn(root));
+  if (walk && [...waiting.keys()].some((options) => walk.found.has(options))) {
+    walk.panels.forEach(openPanel);
   }
   for (const [options, wait] of waiting) {
     wait.scans += onTimer ? 1 : 0;
     const otherRoot = !!root && root !== wait.root;
-    if (found.has(options) || otherRoot || wait.scans >= RETRY_MS.length) {
+    if (walk?.found.has(options) || otherRoot || wait.scans >= RETRY_MS.length) {
       waiting.delete(options);
     }
   }
@@ -155,11 +184,15 @@ function openPanel(panel: ScenePanel): void {
   }
 }
 
-/** True when the query runner of the provider (the provider or its source) has a query. */
+/**
+ * True when the query runner of the provider (the provider or its source) has a query that is not hidden. A hidden
+ * query gives the panel no data, so a panel with only hidden queries shows "no data" at once, not loading.
+ */
 function hasQueries(provider: DataProvider): boolean {
   const source = provider.state.$data;
   const runner = isNode(source) ? source : provider;
-  return Array.isArray(runner.state.queries) && runner.state.queries.length > 0;
+  const queries = runner.state.queries;
+  return Array.isArray(queries) && queries.some((query) => (query as { hide?: unknown } | null)?.hide !== true);
 }
 
 /**
