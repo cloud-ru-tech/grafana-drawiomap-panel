@@ -14,6 +14,12 @@ vi.mock('../editor/popup', () => ({
 
 const props = () => ({ onClose: vi.fn() }) as unknown as React.ComponentProps<typeof LazyBindingsPopup>;
 
+/** The error of webpack for a chunk that did not load. */
+const chunkLoadError = () =>
+  Object.assign(new Error('Loading chunk bindings-popup failed.\n(error: /public/plugins/x/bindings-popup.js)'), {
+    name: 'ChunkLoadError',
+  });
+
 describe('LazyBindingsPopup', () => {
   it('shows a loading modal while the chunk loads, then the popup', async () => {
     chunk.load.mockReturnValue({ default: () => <div data-testid="loaded-popup" /> });
@@ -26,7 +32,7 @@ describe('LazyBindingsPopup', () => {
   it('shows an error with Retry when the chunk fails, and loads on Retry', async () => {
     const onClose = vi.fn();
     chunk.load.mockImplementation(() => {
-      throw new Error('chunk failed');
+      throw chunkLoadError();
     });
     render(<LazyBindingsPopup {...props()} onClose={onClose} />);
     expect(await screen.findByText('The editor could not load')).toBeTruthy();
@@ -36,10 +42,45 @@ describe('LazyBindingsPopup', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('tells an error of the popup from a failed load: it shows the error, not the network message', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const onClose = vi.fn();
+      // the chunk loaded; the popup throws when it renders
+      chunk.load.mockReturnValue({
+        default: () => {
+          throw new TypeError('rows is not iterable');
+        },
+      });
+      render(<LazyBindingsPopup {...props()} onClose={onClose} />);
+      expect(await screen.findByText('The editor hit an error: rows is not iterable')).toBeTruthy();
+      expect(screen.queryByText('The editor could not load')).toBeNull();
+      expect(screen.queryByText(/Check the network/)).toBeNull();
+      // Retry renders the popup again
+      chunk.load.mockReturnValue({ default: () => <div data-testid="loaded-popup" /> });
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await waitFor(() => expect(screen.getByTestId('loaded-popup')).toBeTruthy());
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('a failed load of a CSS chunk, and a load error with another name, show the network message', async () => {
+    chunk.load.mockImplementation(() => {
+      throw new Error('Loading CSS chunk bindings-popup failed.');
+    });
+    const view = render(<LazyBindingsPopup {...props()} />);
+    expect(await screen.findByText('The editor could not load')).toBeTruthy();
+    expect(screen.getByText(/Check the network/)).toBeTruthy();
+    expect(screen.queryByText(/The editor hit an error/)).toBeNull();
+    view.unmount();
+  });
+
   it('closes from the error message', async () => {
     const onClose = vi.fn();
     chunk.load.mockImplementation(() => {
-      throw new Error('chunk failed');
+      throw chunkLoadError();
     });
     render(<LazyBindingsPopup {...props()} onClose={onClose} />);
     await screen.findByText('The editor could not load');
