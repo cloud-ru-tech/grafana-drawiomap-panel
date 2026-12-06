@@ -20,7 +20,7 @@ import { diagramTitle } from '../binding/diagramTitle';
 import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
 import { cadenceOf, freshnessMs, staleCheck } from '../binding/freshness';
 import { linkFeeds } from '../binding/linkFeeds';
-import { opensApp } from '../binding/url';
+import { isAllowedUrl, opensApp } from '../binding/url';
 import { directionHistory, isInstant, shownField, snapshotV4 } from '../binding/rowData';
 import { defaultReduce } from '../binding/units';
 import type { Use } from '../binding/uses';
@@ -117,7 +117,8 @@ export function opensCard(
 /**
  * The Grafana data links of a cell: the field config links of the first series of each use, in the order of the
  * uses. The context is the row of the last value in the frame of the field: Grafana formats `${__value.text}` from
- * that row. A link whose target is already in `links` is not added again.
+ * that row. A link whose target is already in `links` is not added again. A link whose URL `isAllowedUrl` refuses is
+ * not added: Grafana fills the link templates from series values, the same input as the card row URLs.
  */
 function fieldLinksV4(cellId: string, bound: BindResultV4, links: LinkModel[]): void {
   const byPath = bound.series.get(cellId);
@@ -134,7 +135,7 @@ function fieldLinksV4(cellId: string, bound: BindResultV4, links: LinkModel[]): 
       row--;
     }
     for (const link of field.getLinks({ valueRowIndex: Math.max(0, row) })) {
-      if (!links.some((l) => l.href === link.href)) {
+      if (isAllowedUrl(link.href) && !links.some((l) => l.href === link.href)) {
         links.push(link);
       }
     }

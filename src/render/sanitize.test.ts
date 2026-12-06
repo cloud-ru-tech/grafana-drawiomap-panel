@@ -98,6 +98,218 @@ describe('sanitizeSvg: adversarial input', () => {
   });
 });
 
+describe('sanitizeSvg: data attributes', () => {
+  // The panel marks its own elements with data-* attributes (controls, open tooltips, legend rows, charts). A diagram
+  // must not be able to set them: only data-cell-id and data-meta-* come from the diagram.
+  const MARKERS = [
+    'data-dmap-control="zoom"',
+    'data-tooltip-open="true"',
+    'data-dmap-legend-row="router"',
+    'data-dmap-chart="1"',
+    'data-dmap-interactive="true"',
+    'data-plugin-sandbox="1"',
+    'data-testid="x"',
+    'data-drawio-x="1"',
+  ];
+
+  it('removes data-* attributes outside the allowlist and keeps data-cell-id and data-meta-*', () => {
+    const attrs = MARKERS.join(' ');
+    const out = clean(
+      wrap(
+        `<g data-cell-id="c1" data-meta-pg-kind="node" data-meta-label="Router A" ${attrs}><rect width="1" height="1" ${attrs}/></g>${fo(`<div ${attrs} data-meta-x="1">label</div>`)}`
+      )
+    );
+    for (const m of MARKERS) {
+      expect(out).not.toContain(m.split('=')[0]);
+    }
+    expect(out).toContain('data-cell-id="c1"');
+    expect(out).toContain('data-meta-pg-kind="node"');
+    expect(out).toContain('data-meta-label="Router A"');
+    expect(out).toContain('data-meta-x="1"');
+    expect(out).toContain('label');
+  });
+
+  it('counts the removed data-* attributes', () => {
+    const r = sanitizeSvgUncached(wrap('<rect data-cell-id="a" data-dmap-control="x" data-tooltip-open="true"/>'));
+    expect(r.removed.attributes).toBe(2);
+  });
+
+  it('removes data-meta without a name and a data-cell-id look-alike', () => {
+    const out = clean(wrap('<rect data-meta-="1" data-cell-idx="1" data-cell="1" data-cell-id="ok"/>'));
+    expect(out).not.toMatch(/data-meta-=|data-cell-idx|data-cell=/);
+    expect(out).toContain('data-cell-id="ok"');
+  });
+
+  it('keeps every data-cell-id and data-meta-* of the demo diagrams and is idempotent', () => {
+    for (const text of [l3, legacy]) {
+      const once = sanitizeSvg(text).svg;
+      expect(sanitizeSvg(once).svg).toBe(once);
+      const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
+      expect(count(once, /\sdata-cell-id="/g)).toBe(count(text, /\sdata-cell-id="/g));
+      expect(count(once, /\sdata-meta-[\w-]+="/g)).toBe(count(text, /\sdata-meta-[\w-]+="/g));
+      expect(once).not.toMatch(/\sdata-(?!cell-id=|meta-)/);
+    }
+  });
+});
+
+describe('sanitizeSvg: remote images', () => {
+  it('removes the URL of an <image> and an <feImage> that is not a data: image', () => {
+    const out = clean(
+      wrap(
+        '<image href="https://evil.example/a.png" width="1" height="1"/><image xlink:href="http://evil.example/b.png"/><image href="//evil.example/c.png"/><image href="pixel.png"/><image href="/public/img/d.png"/><filter id="f"><feImage href="https://evil.example/e.svg"/><feImage xlink:href="https://evil.example/f.svg"/></filter>'
+      )
+    );
+    expect(out).not.toMatch(/evil\.example|pixel\.png|\/public\/img/);
+    expect(out).toContain('<image');
+    expect(out).toContain('<feImage');
+  });
+
+  it('removes an image URL that only looks like a data: image', () => {
+    const out = clean(
+      wrap(
+        '<image href=" https://evil.example/data:image/png"/><image href="data:text/html,x"/><image href="DATA:image/svg+xml,x"/><image href="javascript:1"/>'
+      )
+    );
+    expect(out).not.toMatch(/evil\.example|text\/html|javascript|DATA:/);
+  });
+
+  it('counts each removed image URL', () => {
+    const r = sanitizeSvgUncached(
+      wrap('<image href="https://evil.example/a.png"/><image xlink:href="https://evil.example/b.png"/>')
+    );
+    expect(r.removed.attributes).toBe(2);
+  });
+
+  it('removes the src of an HTML <img> in a label that is not a data: image, and every srcset', () => {
+    const out = clean(
+      wrap(
+        fo(
+          '<img src="https://evil.example/a.png"/><img src="//evil.example/b.png"/><img src="pixel.png"/><img src="#x"/><img src="data:image/png;base64,AAAA" srcset="https://evil.example/c.png 2x"/><picture><source srcset="https://evil.example/d.png"/><img srcset="data:image/png;base64,AAAA 1x, https://evil.example/e.png 2x"/></picture><table background="https://evil.example/f.png"><tr><td background="https://evil.example/g.png">cell</td></tr></table>label'
+        )
+      )
+    );
+    expect(out).not.toMatch(/evil\.example|pixel\.png|srcset|background=|src="#x"/);
+    expect(out).toContain('<img src="data:image/png;base64,AAAA"');
+    expect(out).toContain('label');
+  });
+
+  it('removes the src of an HTML <img> that the HTML parser makes from an <image>', () => {
+    const out = clean(wrap(fo('<image src="https://evil.example/a.png"/>label')));
+    expect(out).toContain('<img');
+    expect(out).not.toContain('evil.example');
+  });
+
+  it('keeps an embedded feImage and a data: image with an uppercase type', () => {
+    const out = clean(
+      wrap(
+        `<filter id="f"><feImage href="data:image/gif;base64,R0lGOD"/></filter><image href="data:IMAGE/png;base64,AAAA" width="1" height="1"/>${fo('<img src="data:IMAGE/png;base64,BBBB"/>label')}`
+      )
+    );
+    expect(out).toContain('href="data:image/gif;base64,R0lGOD"');
+    expect(out).toContain('href="data:IMAGE/png;base64,AAAA"');
+    expect(out).toContain('src="data:IMAGE/png;base64,BBBB"');
+  });
+
+  it('keeps a data: image with a mixed-case scheme and writes the scheme in lower case', () => {
+    const out = clean(
+      wrap(
+        `<filter id="f"><feImage href="DaTa:image/gif;base64,R0lGOD"/></filter><image xlink:href=" DATA:image/png;base64,AAAA"/>${fo('<img src="Data:image/png;base64,BBBB"/>label')}`
+      )
+    );
+    expect(out).toContain('href="data:image/gif;base64,R0lGOD"');
+    expect(out).toContain('href="data:image/png;base64,AAAA"');
+    expect(out).toContain('src="data:image/png;base64,BBBB"');
+  });
+
+  it('keeps a data: image and a local #fragment', () => {
+    const out = clean(
+      wrap(
+        '<defs><rect id="src" width="1" height="1"/></defs><image href="data:image/png;base64,AAAA" width="1" height="1"/><image xlink:href="data:image/svg+xml;base64,PHN2Zy8+"/><filter id="f"><feImage href="#src"/></filter>'
+      )
+    );
+    expect(out).toContain('href="data:image/png;base64,AAAA"');
+    expect(out).toContain('data:image/svg+xml;base64,PHN2Zy8+');
+    expect(out).toContain('href="#src"');
+  });
+});
+
+describe('sanitizeSvg: external references in SVG attributes', () => {
+  it('removes a presentation attribute that references another resource and keeps colours and url(#id)', () => {
+    const out = clean(
+      wrap(
+        `<defs><linearGradient id="grad1"/></defs><rect filter="url(https://evil.example/f.svg#a)" fill="url(https://evil.example/p.svg#g)" stroke="url('//evil.example/s')" clip-path="url(x.svg#c)" mask="u\\72 l(https://evil.example/m)" marker-end="url(https://evil.example/m.svg#e)" cursor="url(https://evil.example/c.cur), auto" width="1" height="1"/><rect id="keep" fill="url(#grad1)" stroke="red" filter="none" clip-path="url( '#grad1' )" width="1" height="1"/>`
+      )
+    );
+    expect(out).not.toMatch(/evil\.example|x\.svg|\\72/);
+    expect(out).toContain('fill="url(#grad1)"');
+    expect(out).toContain('stroke="red"');
+    expect(out).toContain('filter="none"');
+    expect(out).toContain('clip-path="url( \'#grad1\' )"');
+  });
+
+  it('reads only CSS white space before the #: a no-break space makes the URL not local', () => {
+    const out = clean(wrap('<rect filter="url(\u00A0#x)" fill="url( #grad1)" width="1" height="1"/>'));
+    expect(out).not.toContain('filter=');
+    expect(out).toContain('fill="url( #grad1)"');
+  });
+
+  it('removes an href that is not local on an element that is not a link', () => {
+    const out = clean(
+      wrap(
+        '<defs><linearGradient id="grad1"/><linearGradient id="g2" href="https://evil.example/g.svg#x"/><linearGradient id="g3" href="#grad1"/><pattern id="p" xlink:href="x.svg#p"/></defs><a href="https://example.org/x"><text>link</text></a>'
+      )
+    );
+    expect(out).not.toMatch(/evil\.example|x\.svg/);
+    expect(out).toContain('href="#grad1"');
+    expect(out).toContain('href="https://example.org/x"');
+  });
+});
+
+describe('sanitizeSvg: element and attribute names in another case', () => {
+  // The structural rules see the XML tree, where names keep their case; DOMPurify parses the HTML serialisation,
+  // which lowercases them. Both passes must treat <SWITCH> and <switch> the same.
+  it('handles uppercase SWITCH, USE, STYLE and CONTENT in the first pass', () => {
+    const text = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" CONTENT="&lt;mxfile&gt;"><SWITCH><foreignObject width="10" height="10"><div xmlns="${XH}">label</div></foreignObject><IMAGE href="data:image/png;base64,AAAA"/></SWITCH><defs><rect id="ok" width="1" height="1"/></defs><USE href="https://evil.example/u.svg#a"/><USE/><USE href="#ok"/><STYLE>.a{fill:red}</STYLE><rect STYLE="fill: url(https://evil.example/p)" width="1" height="1"/></svg>`;
+    const first = sanitizeSvgUncached(text);
+    expect(first.svg).not.toMatch(/<image|evil\.example|<style|content=|\.a\{/i);
+    expect((first.svg.match(/<use/g) ?? []).length).toBe(1);
+    expect(first.svg).toContain('href="#ok"');
+    expect(first.svg).toContain('label');
+    expect(first.removed.images).toBe(1);
+    expect(sanitizeSvgUncached(first.svg).svg).toBe(first.svg);
+  });
+});
+
+describe('sanitizeSvg: external URLs in style attributes', () => {
+  it.each([
+    ['a CSS escape in url', 'fill: u\\72 l(https://evil.example/p)'],
+    ['an escaped parenthesis', 'fill: url\\(https://evil.example/p)'],
+    ['an unclosed url', 'fill: url(https://evil.example/p'],
+    ['a quoted url with a space', 'fill: url( " https://evil.example/p" )'],
+    ['image-set', 'background-image: image-set("https://evil.example/a.png" 1x)'],
+    ['-webkit-image-set', 'background-image: -webkit-image-set("https://evil.example/a.png" 1x)'],
+    ['src()', 'background-image: src("https://evil.example/a.png")'],
+    ['image()', 'background-image: image("https://evil.example/a.png")'],
+    ['upper case', 'background: URL(https://evil.example/a.png)'],
+  ])('removes a style with %s', (_name, style) => {
+    const css = style.replace(/"/g, '&quot;');
+    const out = clean(wrap(`<rect style="${css}" width="1" height="1"/>${fo(`<div style="${css}">label</div>`)}`));
+    expect(out).not.toContain('evil.example');
+    expect(out).toContain('label');
+  });
+
+  it('keeps local url(#id) styles and plain draw.io styles', () => {
+    const out = clean(
+      wrap(
+        `<rect style="fill: url(#grad); stroke: url( '#g2' )" width="1" height="1"/>${fo('<div style="font-family: Helvetica; color: light-dark(#000, #fff); background-image: none">label</div>')}`
+      )
+    );
+    expect(out).toContain('url(#grad)');
+    expect(out).toContain("url( '#g2' )");
+    expect(out).toContain('font-family: Helvetica');
+  });
+});
+
 describe('sanitizeSvg: draw.io export', () => {
   it('drops PNG label fallbacks inside <switch> and keeps foreignObject', () => {
     const r = sanitizeSvg(legacy);
