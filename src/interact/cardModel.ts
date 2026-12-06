@@ -373,10 +373,10 @@ function noSeries(d: UseData, editing = false): { text: string; state: HistoryMo
     return editing ? { text: d.problem, state: 'unsupported' } : { text: NO_DATA_LABEL, state: 'empty' };
   }
   const state = d.snapshot.state;
-  if (state === 'error' || state === 'unsupported') {
+  if (state === 'error') {
     return { text: 'Query failed', state: 'error' };
   }
-  if (state === 'loading' || state === 'idle') {
+  if (state === 'loading') {
     return { text: 'Loading data', state: 'loading' };
   }
   if (!d.series.length) {
@@ -557,9 +557,7 @@ function updownRow(
     const missing = noSeries(d, !!ctx.editing);
     if (missing) {
       const history: HistoryModel =
-        missing.state === 'empty'
-          ? { state: 'empty', fetchedAt: 0, fromCache: false }
-          : { state: 'unsupported', message: missing.text };
+        missing.state === 'empty' ? { state: 'empty' } : { state: 'unsupported', message: missing.text };
       return { direction, label, mirrored, history, text: missing.text, color: noDataColor(ctx.theme) };
     }
     const reduced = directionHistory(d, row.reduce);

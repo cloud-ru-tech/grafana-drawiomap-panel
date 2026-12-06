@@ -16,8 +16,6 @@ const history = (values: Array<number | null>, times = values.map((_, i) => i * 
   timestamps: times,
   values,
   latestValue: values.at(-1) ?? undefined,
-  fetchedAt: 0,
-  fromCache: false,
 });
 const ys = (points: string) => points.split(' ').map((p) => Number(p.split(',')[1]));
 

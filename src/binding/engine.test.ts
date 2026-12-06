@@ -51,7 +51,7 @@ const frame = (refId: string, labels: Record<string, string>, values: number[], 
 const historyOf = (frames: DataFrame[], refId = 'T'): HistoryModel => {
   const { series } = indexSeries(frames, refId);
   return directionHistory({
-    snapshot: { state: 'ready', frames, fetchedAt: 1000, fromCache: false },
+    snapshot: { state: 'ready', frames },
     series: series.slice(0, 1),
   });
 };
@@ -89,12 +89,7 @@ describe('halfState: the link halves', () => {
     expect(halfState(busy, 'T', cap(1e8), ctx).state.stepIndex).toBe(2);
   });
   it('is grey "no data" when the series has no value, and keeps the capacity', () => {
-    const { state, notes } = halfState(
-      { state: 'empty', fetchedAt: 0, fromCache: false },
-      'T',
-      cap(1e8, 'series'),
-      ctx
-    );
+    const { state, notes } = halfState({ state: 'empty' }, 'T', cap(1e8, 'series'), ctx);
     expect(state).toMatchObject({
       status: 'nodata',
       stepIndex: -1,
@@ -142,7 +137,7 @@ describe('halfState: the Link speed width', () => {
     expect(halfState(model, 'T', cap(), speed).state.width).toBe(2);
   });
   it('keeps the tier width of a half with no data: the speed of the link is known', () => {
-    const empty = { state: 'empty', fetchedAt: 0, fromCache: false } as const;
+    const empty = { state: 'empty' } as const;
     expect(halfState(empty, 'T', cap(1e9), speed).state).toMatchObject({ status: 'nodata', width: 4 });
     expect(halfState(empty, 'T', cap(), speed).state.width).toBe(2);
     // load mode: a half with no data has min, as before
@@ -288,7 +283,7 @@ describe('halfState: the capacity text in the unit of the field', () => {
     expect(state.label).toMatch(/of 4\.1\d* m³$/);
   });
   it('no data stays grey without a percent; no capacity gives no percent and no capacity text', () => {
-    const { state: nodata } = halfState({ state: 'empty', fetchedAt: 0, fromCache: false }, 'T', cap(1e8), real);
+    const { state: nodata } = halfState({ state: 'empty' }, 'T', cap(1e8), real);
     expect(nodata).toMatchObject({ status: 'nodata', label: 'no data', capacity: 1e8 });
     expect(nodata).not.toHaveProperty('percent');
     expect(nodata).not.toHaveProperty('capacityDisplay');

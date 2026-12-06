@@ -5,14 +5,10 @@ import type { QuerySnapshot } from './snapshot';
 const snapshots = new WeakMap<PanelData, Map<string, QuerySnapshot>>();
 
 /**
- * The eager panel data as a snapshot, one object per `(data, refId)`: the controller's `setPanelData` and the
- * resolver get the same object, so the history cache hits. The frames of the refId are the boundary copy. The fetch
- * time is the time of the first call for that data: a data object has one arrival time.
+ * The eager panel data as a snapshot, one object per `(data, refId)`: every reader of the same data gets the same
+ * object. The frames of the refId are the boundary copy.
  */
-export function panelSnapshot(data: PanelData | undefined, refId: string, now: () => number = Date.now): QuerySnapshot {
-  if (!data) {
-    return { state: 'idle' };
-  }
+export function panelSnapshot(data: PanelData, refId: string): QuerySnapshot {
   let cache = snapshots.get(data);
   if (!cache) {
     cache = new Map();
@@ -22,13 +18,13 @@ export function panelSnapshot(data: PanelData | undefined, refId: string, now: (
   if (seen) {
     return seen;
   }
-  const snapshot = read(data, refId, now());
+  const snapshot = read(data, refId);
   cache.set(refId, snapshot);
   return snapshot;
 }
 
 /** Interpret eager data consistently without copying Grafana's formatted fields. */
-function read(data: PanelData, refId: string, fetchedAt: number): QuerySnapshot {
+function read(data: PanelData, refId: string): QuerySnapshot {
   // Grafana 12.3 and 12.4 (runRequest.ts) still set only `error`, not `errors`, for a thrown request error
   // (catchError) and for a response packet that has only `error`. Reading both is needed.
   // eslint-disable-next-line @typescript-eslint/no-deprecated
@@ -48,7 +44,5 @@ function read(data: PanelData, refId: string, fetchedAt: number): QuerySnapshot 
     return { state: 'loading' };
   }
   const frames = data.series.filter((frame) => frame.refId === refId);
-  return frames.length
-    ? { state: 'ready', frames: copyFrames(frames), fetchedAt, fromCache: loading }
-    : { state: 'empty', fetchedAt, fromCache: loading };
+  return frames.length ? { state: 'ready', frames: copyFrames(frames) } : { state: 'empty' };
 }

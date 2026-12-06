@@ -68,12 +68,12 @@ export const isLoading = (data: PanelData) =>
   data.state === LoadingState.Streaming;
 
 const LOADING: QuerySnapshot = { state: 'loading' };
-const CACHED_EMPTY: QuerySnapshot = { state: 'empty', fetchedAt: 0, fromCache: true };
+const CACHED_EMPTY: QuerySnapshot = { state: 'empty' };
 
 /**
  * The snapshot of one refId. While the panel loads, a refId that has not settled yet and has no frame is `loading`,
  * not `empty` (A18). A refId in `settled` already completed an earlier load, so its previous empty result stays
- * `empty` (`fromCache: true`) during a refresh instead of flickering to `loading`.
+ * `empty` during a refresh instead of flickering to `loading`.
  */
 export function snapshotV4(data: PanelData, refId: string, settled?: ReadonlySet<string>): QuerySnapshot {
   const snapshot = panelSnapshot(data, refId);
@@ -105,9 +105,7 @@ export function directionHistory(
   reduce?: AcrossReduce
 ): HistoryModel {
   if (r.snapshot.state !== 'ready' || !r.series.length) {
-    return r.snapshot.state === 'ready'
-      ? { state: 'empty', fetchedAt: r.snapshot.fetchedAt, fromCache: false }
-      : r.snapshot;
+    return r.snapshot.state === 'ready' ? { state: 'empty' } : r.snapshot;
   }
   const first = r.series[0];
   const how = reduce ?? defaultReduce(first.field.config.unit);
@@ -136,7 +134,5 @@ export function directionHistory(
     values,
     latestValue: latest,
     sampleAt: last >= 0 ? times[last] : undefined,
-    fetchedAt: r.snapshot.fetchedAt,
-    fromCache: r.snapshot.fromCache,
   };
 }

@@ -81,7 +81,7 @@ export const INVALID_BINDING = 'Binding is not valid';
 /** The most label sets of one `orphan-series` entry (spec 4). */
 const ORPHAN_CAP = 50;
 
-const NO_TARGET: QuerySnapshot = { state: 'empty', fetchedAt: 0, fromCache: false };
+const NO_TARGET: QuerySnapshot = { state: 'empty' };
 
 const missingStatus = (reason: string, refId = '', kind?: StatusProblemKind, missingAttr?: string): Status => ({
   state: 'missing',
@@ -285,14 +285,14 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     }
     const snapshot = snapshotV4(data, refId, input.settled);
     found = { snapshot, series: [], selected: new Set() };
-    if (snapshot.state === 'error' || snapshot.state === 'unsupported') {
+    if (snapshot.state === 'error') {
       // Grafana 12.3 and 12.4 set only the deprecated `error` for a request that threw (see panelSnapshot)
       // eslint-disable-next-line @typescript-eslint/no-deprecated
       const errors = [...(data.errors ?? []), ...(data.error ? [data.error] : [])];
       const error = errors.find((e) => e.refId === refId) ?? errors.find((e) => !e.refId);
       const message = error?.message ?? snapshot.message;
       report.once({ kind: 'query-unavailable', refId, state: 'error', message });
-    } else if (snapshot.state === 'loading' || snapshot.state === 'idle') {
+    } else if (snapshot.state === 'loading') {
       report.once({ kind: 'query-unavailable', refId, state: 'loading', message: 'Loading data' });
     } else if (snapshot.state === 'ready') {
       const indexed = indexSeries(snapshot.frames, refId);
@@ -597,9 +597,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     const statusUnavailable =
       !!statusResult &&
       (statusResult.snapshot.state === 'error' ||
-        statusResult.snapshot.state === 'unsupported' ||
         statusResult.snapshot.state === 'loading' ||
-        statusResult.snapshot.state === 'idle' ||
         (!statusResult.problem && statusResult.series.length === 0));
     templates(meta, eff, scope, patch, uses, end?.end === 'none' ? end.needs : [], statusUnavailable);
     if (end?.end === 'none' && !uses.length && !patch.urls.length && !patch.rows?.length) {

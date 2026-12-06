@@ -66,9 +66,6 @@ export function statusOfUse(snapshot: QuerySnapshot, series: Series[], opts: Sta
   switch (snapshot.state) {
     case 'error':
       return noValue(QUERY_FAILED, 'query-failed');
-    case 'unsupported':
-      return noValue('Unsupported data', 'unsupported-data');
-    case 'idle':
     case 'loading':
       return noValue(LOADING_DATA, 'loading');
   }

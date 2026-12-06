@@ -84,10 +84,10 @@ export const CAPACITY_QUERY_FAILED = 'query failed';
  */
 function speedOf(result: { snapshot: QuerySnapshot; series: Series[] }): { bits: number } | { reason?: string } {
   const { snapshot, series } = result;
-  if (snapshot.state === 'error' || snapshot.state === 'unsupported') {
+  if (snapshot.state === 'error') {
     return { reason: CAPACITY_QUERY_FAILED };
   }
-  if (snapshot.state === 'idle' || snapshot.state === 'loading') {
+  if (snapshot.state === 'loading') {
     return {};
   }
   if (snapshot.state === 'empty' || series.length === 0) {

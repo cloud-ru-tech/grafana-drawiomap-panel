@@ -4,7 +4,7 @@ import type { QuerySnapshot, Series } from '../query/snapshot';
 import { capacityV4, type CapacityV4Input, type EndCapacity } from './capacity';
 import { linkFeeds } from './linkFeeds';
 
-const READY: QuerySnapshot = { state: 'ready', frames: [], fetchedAt: 0, fromCache: false };
+const READY: QuerySnapshot = { state: 'ready', frames: [] };
 const speed = (values: Array<number | null>, unit: string | undefined = 'bps', refId = 'S'): Series => ({
   refId,
   labels: { ifname: 'eth0' },
@@ -19,7 +19,7 @@ const ready = (...series: Series[]): Result => ({ snapshot: READY, series });
 const queries =
   (by: Record<string, Result>): CapacityV4Input['series'] =>
   (refId) =>
-    by[refId] ?? { snapshot: { state: 'empty', fetchedAt: 0, fromCache: false }, series: [] };
+    by[refId] ?? { snapshot: { state: 'empty' }, series: [] };
 const input = (over: Partial<CapacityV4Input>): CapacityV4Input => ({
   series: queries({}),
   cls: 'uplink',
@@ -107,12 +107,7 @@ describe('capacityV4: a speed that falls through gives capacity-fallback with th
     ['a negative speed', ready(speed([-1e9])), 'not positive'],
     ['two speed series', ready(speed([1e9]), speed([1e9])), 'many series'],
     ['a failed speed query', { snapshot: { state: 'error', message: 'timeout' }, series: [] }, 'query failed'],
-    [
-      'an unsupported speed query',
-      { snapshot: { state: 'unsupported', message: 'no time' }, series: [] },
-      'query failed',
-    ],
-    ['an empty speed query', { snapshot: { state: 'empty', fetchedAt: 0, fromCache: false }, series: [] }, 'no series'],
+    ['an empty speed query', { snapshot: { state: 'empty' }, series: [] }, 'no series'],
     ['a ready query with no series', ready(), 'no series'],
     ['a speed with only nulls', ready(speed([null, null])), 'not finite'],
     ['an infinite speed', ready(speed([Infinity])), 'not finite'],

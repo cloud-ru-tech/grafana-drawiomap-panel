@@ -19,8 +19,6 @@ const series = (latestValue: number | undefined, unit?: string): HistoryModel =>
   timestamps: [],
   values: [],
   latestValue,
-  fetchedAt: 0,
-  fromCache: false,
 });
 
 describe('inFieldUnit', () => {

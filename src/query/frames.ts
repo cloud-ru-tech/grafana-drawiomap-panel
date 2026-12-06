@@ -13,19 +13,19 @@ import {
 import type { QuerySnapshot } from './snapshot';
 
 export type HistoryModel =
+  /** a row that cannot draw its series (mixed units, a binding problem): the card shows the message */
+  | { state: 'unsupported'; message: string }
   | Exclude<QuerySnapshot, { state: 'ready' }>
   | {
       state: 'ready';
       field: Field<number | null>;
       timeField: Field<number>;
-      /** The arrays of the result (the boundary copy of the controller), shared by every model: nobody writes to them. */
+      /** The arrays of the result (the boundary copy of the panel frames), shared by every model: nobody writes to them. */
       timestamps: readonly number[];
       values: ReadonlyArray<number | null>;
       latestValue?: number;
       latestDisplayValue?: DisplayValue;
       sampleAt?: number;
-      fetchedAt: number;
-      fromCache: boolean;
     };
 
 const defaultTheme = createTheme();
