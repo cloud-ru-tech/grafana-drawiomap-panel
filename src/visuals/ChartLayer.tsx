@@ -144,10 +144,14 @@ class RegionPass {
   }
 }
 
-/** A region on the watch: its shape and the update that reads its geometry and its visibility. */
+/**
+ * A region on the watch: its shape, and `measure`, which reads the geometry and the visibility of the region and
+ * writes nothing. It returns the write of what it read (the style of the region, its state). A pass measures every
+ * region before the first write, so N regions cost one layout, not one for each region.
+ */
 interface Watcher {
   shape: SVGGraphicsElement;
-  update: (pass: RegionPass) => void;
+  measure: (pass: RegionPass) => () => void;
 }
 
 /**
@@ -195,6 +199,9 @@ function relevant(records: MutationRecord[]): MutationRecord[] {
  * viewport, one `ResizeObserver`, one `IntersectionObserver` for every shape, and the document and window listeners.
  * A mutation runs only the regions under its target, so a hover class on another cell runs none, and the marks of the
  * panel (`MARKS`) run none. Not the subtree of the root: a paint, a label layer or a focus layer writes there.
+ *
+ * A scroll of the page, or of an element around the stage, runs one pass in the next frame: not a pass for each scroll
+ * event, and none for a scroll inside a card, the legend or another panel.
  */
 interface StageWatch {
   add(watcher: Watcher): () => void;
@@ -211,23 +218,69 @@ function createStageWatch(root: SVGSVGElement, viewport: HTMLElement): StageWatc
   const watchers = new Set<Watcher>();
   const fresh = new Set<Watcher>();
   const seen = new Map<Element, boolean>();
+  // The regions of each shape, and the regions under each node from a shape up to the root: a callback of an observer
+  // finds the regions of its targets with no loop over all the regions. A shape keeps its place in the tree while its
+  // region is on the watch (a new stage has a new root and a new watch).
+  const byShape = new Map<Element, Set<Watcher>>();
+  const under = new Map<Node, Set<Watcher>>();
+  const link = (map: Map<Node, Set<Watcher>>, node: Node, watcher: Watcher) => {
+    const set = map.get(node);
+    if (set) {
+      set.add(watcher);
+    } else {
+      map.set(node, new Set([watcher]));
+    }
+  };
+  const unlink = (map: Map<Node, Set<Watcher>>, node: Node, watcher: Watcher) => {
+    const set = map.get(node);
+    if (set?.delete(watcher) && !set.size) {
+      map.delete(node);
+    }
+  };
+  /** The shape and each node above it up to the root; none for a shape outside the root. */
+  const chain = (shape: Element): Element[] => {
+    const nodes: Element[] = [];
+    if (root.contains(shape)) {
+      for (let node: Element | null = shape; node; node = node === root ? null : node.parentElement) {
+        nodes.push(node);
+      }
+    }
+    return nodes;
+  };
   const hasIntersection = typeof IntersectionObserver !== 'undefined';
   let intersection: IntersectionObserver | undefined;
   const run = (only?: Iterable<Watcher>) => {
     const pass = new RegionPass(viewport);
+    // every read before the first write: a write of a region style between two reads would force a layout for each
+    const writes: Array<() => void> = [];
     for (const w of only ?? watchers) {
       fresh.delete(w);
-      w.update(pass);
+      writes.push(w.measure(pass));
+    }
+    for (const write of writes) {
+      write();
     }
   };
   const runAll = () => run();
+  // the pending pass of a scroll; the stop cancels it
+  let frame: number | undefined;
+  const onFrame = () => {
+    frame = undefined;
+    run();
+  };
+  // Only a scroll of the page or of an element around the stage (the stage too) moves the regions in the view: not a
+  // scroll inside a card, the legend, a dialog or another panel. The browser can send some scroll events in one
+  // frame: they run one pass.
+  const onScroll = (e: Event) => {
+    const t = e.target;
+    if (t === document || t === window || (t instanceof Node && t.contains(viewport))) {
+      frame ??= requestAnimationFrame(onFrame);
+    }
+  };
   let observer: MutationObserver | undefined;
   // a shape and each node above it; a node that a removed region left keeps its observation: its records hit no region
   const observeShape = (shape: Element) => {
-    if (!root.contains(shape)) {
-      return;
-    }
-    for (let node: Element | null = shape; node; node = node === root ? null : node.parentElement) {
+    for (const node of chain(shape)) {
       observer?.observe(node, SHAPE_ATTRS);
     }
   };
@@ -237,9 +290,17 @@ function createStageWatch(root: SVGSVGElement, viewport: HTMLElement): StageWatc
       return;
     }
     const hit = new Set<Watcher>();
-    for (const w of watchers) {
-      if (records.some((r) => r.target === w.shape || r.target.contains(w.shape))) {
-        hit.add(w);
+    for (const target of new Set(records.map((r) => r.target))) {
+      const below = under.get(target);
+      if (below) {
+        below.forEach((w) => hit.add(w));
+      } else if (target.contains(viewport)) {
+        // a node above the stage (its visibility, its clip): every region below it
+        for (const w of watchers) {
+          if (target.contains(w.shape)) {
+            hit.add(w);
+          }
+        }
       }
     }
     if (hit.size) {
@@ -248,18 +309,27 @@ function createStageWatch(root: SVGSVGElement, viewport: HTMLElement): StageWatc
   };
   return {
     add(watcher) {
+      const { shape } = watcher;
       watchers.add(watcher);
       fresh.add(watcher);
-      if (!seen.has(watcher.shape)) {
-        seen.set(watcher.shape, !hasIntersection);
+      link(byShape, shape, watcher);
+      const nodes = chain(shape);
+      nodes.forEach((node) => link(under, node, watcher));
+      if (!seen.has(shape)) {
+        seen.set(shape, !hasIntersection);
       }
-      intersection?.observe(watcher.shape);
-      observeShape(watcher.shape);
+      intersection?.observe(shape);
+      nodes.forEach((node) => observer?.observe(node, SHAPE_ATTRS));
       return () => {
         watchers.delete(watcher);
         fresh.delete(watcher);
-        intersection?.unobserve(watcher.shape);
-        seen.delete(watcher.shape);
+        unlink(byShape, shape, watcher);
+        nodes.forEach((node) => unlink(under, node, watcher));
+        // another region of the same shape keeps the observation and the state of the shape
+        if (!byShape.has(shape)) {
+          intersection?.unobserve(shape);
+          seen.delete(shape);
+        }
       };
     },
     run,
@@ -292,31 +362,33 @@ function createStageWatch(root: SVGSVGElement, viewport: HTMLElement): StageWatc
             for (const entry of entries) {
               // an entry names its shape; an observer double that reports none counts for every shape
               const target = entry.target as Element | undefined;
-              for (const w of watchers) {
-                if (!target || w.shape === target) {
-                  seen.set(w.shape, entry.isIntersecting);
-                  hit.add(w);
-                }
+              for (const w of target ? (byShape.get(target) ?? []) : watchers) {
+                seen.set(w.shape, entry.isIntersecting);
+                hit.add(w);
               }
             }
             run(hit);
           })
         : undefined;
-      for (const w of watchers) {
-        intersection?.observe(w.shape);
+      for (const shape of byShape.keys()) {
+        intersection?.observe(shape);
       }
       document.addEventListener('visibilitychange', runAll);
       window.addEventListener('resize', runAll);
-      window.addEventListener('scroll', runAll, true);
+      window.addEventListener('scroll', onScroll, { capture: true, passive: true });
       return () => {
         mutations.disconnect();
         observer = undefined;
         resize?.disconnect();
         intersection?.disconnect();
         intersection = undefined;
+        if (frame !== undefined) {
+          cancelAnimationFrame(frame);
+          frame = undefined;
+        }
         document.removeEventListener('visibilitychange', runAll);
         window.removeEventListener('resize', runAll);
-        window.removeEventListener('scroll', runAll, true);
+        window.removeEventListener('scroll', onScroll, { capture: true });
       };
     },
   };
@@ -569,31 +641,38 @@ function useRegion(
     // The portal target is DOM of the stage and exists only after attachment.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPortal(region);
-    const update = (pass: RegionPass) => {
+    // the reads of the region: its box, its matrix, and whether its shape shows on the screen
+    const measure = (pass: RegionPass) => {
       const box = readChartAnchor(cell, parent);
       const matrix = box && toRoot(shape, root);
-      if (!box || !matrix) {
-        setGeometry(undefined);
-        return;
-      }
-      const anchor = { ...box, matrix };
-      const style = {
-        width: `${anchor.width}px`,
-        height: `${anchor.height}px`,
-        transform: `${css(matrix)} translate(${anchor.x}px, ${anchor.y}px)`,
-      };
-      // the engine writes a style in its own form (translate(0px)): compare with what this region wrote last
-      for (const [name, value] of Object.entries(style)) {
-        if (written[name] !== value) {
-          written[name] = value;
-          region.style.setProperty(name, value);
+      const next =
+        box && matrix
+          ? { anchor: { ...box, matrix }, visible: watch.intersecting(shape) && pass.displayed(shape) }
+          : undefined;
+      // the writes, after the reads of every region of the pass
+      return () => {
+        if (!next) {
+          setGeometry(undefined);
+          return;
         }
-      }
-      const next = { anchor, visible: watch.intersecting(shape) && pass.displayed(shape) };
-      setGeometry((old) => (sameGeometry(old, next) ? old : next));
+        const { anchor } = next;
+        const style = {
+          width: `${anchor.width}px`,
+          height: `${anchor.height}px`,
+          transform: `${css(anchor.matrix)} translate(${anchor.x}px, ${anchor.y}px)`,
+        };
+        // the engine writes a style in its own form (translate(0px)): compare with what this region wrote last
+        for (const [name, value] of Object.entries(style)) {
+          if (written[name] !== value) {
+            written[name] = value;
+            region.style.setProperty(name, value);
+          }
+        }
+        setGeometry((old) => (sameGeometry(old, next) ? old : next));
+      };
     };
     // the first read comes with the pass of the layer, after every region registered
-    const release = watch.add({ shape, update });
+    const release = watch.add({ shape, measure });
     return () => {
       release();
       region.remove();
