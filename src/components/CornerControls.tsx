@@ -17,6 +17,7 @@ import { ProblemList } from './ProblemList';
 import { problemColor, worstSeverity, type ProblemItem } from '../stage/problems';
 import type { RowLight } from './rowHighlight';
 import { followTop } from '../util/followViewport';
+import { CONTROL_OPEN_ATTR } from '../interact/useCardState';
 
 /** Height in px of every item in the top-left row (32 px touch target). */
 const ROW_SIZE = 32;
@@ -327,6 +328,8 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
       // the row stays in the visible part of a panel that is scrolled partly out of view
       style={{ left: 4, top: 4, maxHeight: 'calc(100% - 8px)', translate: followTop }}
       data-testid="dmap-corner"
+      // the pinned list is in a portal: the mark tells the card of this panel that the open list is its own
+      {...{ [CONTROL_OPEN_ATTR]: isPinned && hasProblems ? '' : undefined }}
     >
       {showRow ? (
         <div ref={rowRef} className={styles.cornerRow} data-testid="dmap-corner-row">

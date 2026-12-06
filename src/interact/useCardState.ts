@@ -5,7 +5,7 @@ import { paintedClientBox } from '../render/paintedBox';
 import { LAYOUT_EVENT } from '../stage/useStageLayout';
 import type { CellIndex, CellPatch, PatchMap } from '../types';
 import { createCardStore, type CardAction } from './cardState';
-import { inPortalControl, PORTAL_CONTROL_ATTR } from '../visuals/ChartHover';
+import { inPortalControl } from '../visuals/ChartHover';
 import { patchAt } from './hit';
 import { NearLinkFinder } from './nearLink';
 
@@ -26,6 +26,19 @@ const canHover = () => {
   }
   return !hoverQuery.list.matches;
 };
+
+/**
+ * The mark of a control in the panel while its portal control is open (the corner row while the problem list is
+ * pinned). The list is in a portal outside the panel: the mark tells the panel that the open list is its own.
+ */
+export const CONTROL_OPEN_ATTR = 'data-dmap-control-open';
+
+/**
+ * The elements that take Esc for themselves: a field, a menu or a dialog. Outside the panel and its card (a select of
+ * the dashboard, a query editor, the bindings popup), Esc in one of them is not for the card.
+ */
+const TAKES_ESCAPE =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="listbox"], [role="dialog"], [role="menu"]';
 
 /** A pointer on a chart region: a chart covers the links below it, so no link is near. */
 const onChart = (t: EventTarget | null): boolean => t instanceof Element && !!t.closest(`[${CHART_LAYER_ATTR}]`);
@@ -377,19 +390,29 @@ export function useCardDismiss({ open, pinned, finish, outside, wrapperRef, card
     }
     // Capture phase: Esc closes the card only, Grafana does not also leave the panel view.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        // a chart with a tooltip hides the tooltip first (ChartHover); the next Esc closes the card
-        if ((e.target as Element | null)?.closest?.('[data-tooltip-open="true"]')) {
-          return;
-        }
-        // an open warning list closes first (also when a press on its edge left the focus on the page); the next Esc
-        // closes the card
-        if (inPortalControl(e.target) || document.querySelector(`[${PORTAL_CONTROL_ATTR}]`)) {
-          return;
-        }
-        e.stopPropagation();
-        finish({ type: 'escape' });
+      if (e.key !== 'Escape') {
+        return;
       }
+      const target = e.target instanceof Element ? e.target : null;
+      const wrapper = wrapperRef.current;
+      // a chart with a tooltip hides the tooltip first (ChartHover); the next Esc closes the card
+      if (target?.closest('[data-tooltip-open="true"]')) {
+        return;
+      }
+      // An open problem list closes first; the next Esc closes the card. The key is in a list (of any panel), or the
+      // list of this panel is open (also when a press on its edge left the focus on the page). A list of another
+      // panel does not count: it must not keep this card open.
+      if (inPortalControl(target) || wrapper?.querySelector(`[${CONTROL_OPEN_ATTR}]`)) {
+        return;
+      }
+      // The key is in a field, a menu or a dialog outside this panel and its card: Esc is for that element. The card
+      // stays, and the event goes on to it and to Grafana.
+      const own = !!target && (!!wrapper?.contains(target) || !!cardRef.current?.contains(target));
+      if (!own && target?.closest(TAKES_ESCAPE)) {
+        return;
+      }
+      e.stopPropagation();
+      finish({ type: 'escape' });
     };
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;

@@ -3,6 +3,7 @@ import { createTheme } from '@grafana/data';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CornerControls, LIST_FADED } from './CornerControls';
+import { CONTROL_OPEN_ATTR } from '../interact/useCardState';
 import { createHighlightStore } from '../legend/highlightStore';
 import { rowLight } from './rowHighlight';
 import { ProblemList } from './ProblemList';
@@ -228,6 +229,16 @@ describe('the problem icon and tooltip', () => {
     fireEvent.click(icon);
     fireEvent.pointerDown(document.body);
     expect(list()).toBeNull();
+  });
+
+  it('marks the corner while its list is pinned: the card of the panel knows that the open list is its own', () => {
+    const icon = setup();
+    const cornerEl = screen.getByTestId('dmap-corner');
+    expect(cornerEl.hasAttribute(CONTROL_OPEN_ATTR)).toBe(false);
+    fireEvent.click(icon);
+    expect(cornerEl.hasAttribute(CONTROL_OPEN_ATTR)).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(cornerEl.hasAttribute(CONTROL_OPEN_ATTR)).toBe(false);
   });
 
   it('computes stale sample age at render time when disclosed', () => {
