@@ -21,7 +21,12 @@ vi.mock('../binding/bind', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../binding/bind')>();
   return {
     ...actual,
-    bind: () => ({ patches: bound.patches, uses: new Map(), series: new Map(), report: [], deadlines: [] }),
+    bind: () => ({
+      cells: new Map([...bound.patches].map(([id, patch]) => [id, { patch, uses: [] }])),
+      byClass: new Map(),
+      report: [],
+      deadlines: [],
+    }),
   };
 });
 vi.mock('../render/applier', async (importOriginal) => {

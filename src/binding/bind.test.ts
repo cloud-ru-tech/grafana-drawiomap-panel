@@ -19,7 +19,8 @@ import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { netL2Pilot } from '../fixtures/pilots';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
-import { bind } from './bind';
+import { bind, boundUse } from './bind';
+import { seriesByPath, seriesOf, usesOf } from './boundTestKit';
 import { withValue } from './halfTestKit';
 import { bindContextFor } from './context';
 import type { ReportEntry } from './report';
@@ -94,7 +95,7 @@ function run(config: unknown, cells: Cell[], frames: DataFrame[] = [], opts: Dat
 
 const entries = <K extends ReportEntry['kind']>(report: ReportEntry[], kind: K) =>
   report.filter((e): e is Extract<ReportEntry, { kind: K }> => e.kind === kind);
-const patch = (r: ReturnType<typeof bind>, id: string) => r.patches.get(id)!;
+const patch = (r: ReturnType<typeof bind>, id: string) => r.cells.get(id)!.patch!;
 
 const HOST = { match: { key: 'job' }, status: 'up' };
 const hostConfig = (classes: Record<string, unknown> = { host: HOST }, overrides?: Record<string, unknown>) => ({
@@ -115,7 +116,7 @@ describe('bind: the report kinds of spec 4', () => {
     );
     expect(entries(r.report, 'class-no-match')).toEqual([{ kind: 'class-no-match', cls: 'base', cellIds: ['a'] }]);
     expect(patch(r, 'a').status).toMatchObject({ state: 'missing' });
-    expect(r.uses.get('a')).toBeUndefined();
+    expect(usesOf(r, 'a')).toBeUndefined();
   });
 
   it('unknown-class: the cells with a bind that names no class', () => {
@@ -125,7 +126,7 @@ describe('bind: the report kinds of spec 4', () => {
       ['c', {}],
     ]);
     expect(entries(r.report, 'unknown-class')).toEqual([{ kind: 'unknown-class', cellIds: ['a', 'b'], bind: 'nope' }]);
-    expect(r.patches.has('c')).toBe(false);
+    expect(!!r.cells.get('c')?.patch).toBe(false);
   });
 
   it('unknown-override: an override for a cell id that does not exist', () => {
@@ -171,7 +172,7 @@ describe('bind: the report kinds of spec 4', () => {
         cellIds: ['a'],
       },
     ]);
-    expect(r.series.get('a')?.get('classes.host.status')).toEqual([]);
+    expect(seriesOf(r, 'a', 'classes.host.status')).toEqual([]);
   });
 
   it('template-unresolved: ${labels.x} when the status use selects many series', () => {
@@ -466,7 +467,7 @@ describe('bind: the report kinds of spec 4', () => {
     expect(entries(r.report, 'class-no-cells')).toEqual(
       parent === 'base' ? [{ kind: 'class-no-cells', cls: 'middle' }] : []
     );
-    expect([...r.cells]).toEqual([['host', ['a']]]);
+    expect([...r.byClass]).toEqual([['host', ['a']]]);
   });
 
   it('class-no-cells: an unused base chain still reports each concrete class', () => {
@@ -504,10 +505,10 @@ describe('bind: the owner chain (spec 4, S3)', () => {
     ]);
     expect(entries(r.report, 'missing-attr')).toEqual([]);
     expect(entries(r.report, 'no-series')).toEqual([]);
-    const selected = [...r.series.get('p')!.values()].flat();
+    const selected = [...seriesByPath(r, 'p')!.values()].flat();
     expect(selected.map((s) => s.labels.device)).toEqual(['eth1']);
-    expect(r.inherited.get('p')?.get('key')).toEqual({ value: 'node-rtr-a', cellId: 'n', via: 'owner' });
-    expect(r.inherited.get('p')?.has('port')).toBe(false);
+    expect(r.cells.get('p')?.inherited?.get('key')).toEqual({ value: 'node-rtr-a', cellId: 'n', via: 'owner' });
+    expect(r.cells.get('p')?.inherited?.has('port')).toBe(false);
   });
 
   it('a shape in a container reads key from the container, and the container from its own container', () => {
@@ -523,7 +524,7 @@ describe('bind: the owner chain (spec 4, S3)', () => {
       { xml }
     );
     expect(r.report).toEqual([]);
-    expect(r.inherited.get('s')?.get('key')).toMatchObject({ value: 'outer', cellId: 'g1', via: 'owner' });
+    expect(r.cells.get('s')?.inherited?.get('key')).toMatchObject({ value: 'outer', cellId: 'g1', via: 'owner' });
   });
 
   it('a template ${site} reads the container', () => {
@@ -538,7 +539,7 @@ describe('bind: the owner chain (spec 4, S3)', () => {
       { xml }
     );
     expect(patch(r, 's').urls.map((u) => u.url)).toEqual(['/d/x?site=hq']);
-    expect(r.inherited.get('s')?.get('site')).toMatchObject({ value: 'hq', cellId: 'g' });
+    expect(r.cells.get('s')?.inherited?.get('site')).toMatchObject({ value: 'hq', cellId: 'g' });
   });
 
   it('an own-only name is never read from an owner: missing-attr', () => {
@@ -553,15 +554,15 @@ describe('bind: the owner chain (spec 4, S3)', () => {
       { xml }
     );
     expect(entries(r.report, 'missing-attr')).toMatchObject([{ attr: 'cap', cellIds: ['s'] }]);
-    expect(r.inherited.get('s')).toBeUndefined();
+    expect(r.cells.get('s')?.inherited).toBeUndefined();
   });
 
   it('an own value wins over the owner, and an empty own value counts', () => {
     const cells = portCells();
     cells[2][1].key = '';
     const r = run(hostConfig({ iface: PORT }), cells, [frame('up', { job: '', device: 'eth1' })]);
-    expect([...r.series.get('p')!.values()].flat()).toHaveLength(1);
-    expect(r.inherited.size).toBe(0);
+    expect([...seriesByPath(r, 'p')!.values()].flat()).toHaveLength(1);
+    expect([...r.cells.values()].filter((cell) => cell.inherited)).toEqual([]);
   });
 
   it('an edge reads its measured end after S4b', () => {
@@ -573,7 +574,7 @@ describe('bind: the owner chain (spec 4, S3)', () => {
       frame('up', { job: 'node-rtr-a' }),
     ]);
     expect(entries(r.report, 'missing-attr')).toEqual([]);
-    expect(r.inherited.get('l')?.get('key')).toMatchObject({ value: 'node-rtr-a', via: 'end' });
+    expect(r.cells.get('l')?.inherited?.get('key')).toMatchObject({ value: 'node-rtr-a', via: 'end' });
   });
 
   it('${from.key} of an edge still reads the geometric end', () => {
@@ -589,7 +590,7 @@ describe('bind: the owner chain (spec 4, S3)', () => {
       frame('up', { name: 'node-rtr-a' }),
     ]);
     expect(entries(r.report, 'missing-attr')).toEqual([]);
-    expect([...r.series.get('l')!.values()].flat()).toHaveLength(1);
+    expect([...seriesByPath(r, 'l')!.values()].flat()).toHaveLength(1);
   });
 
   it('a bind where each cell has its attributes never asks for the ends', () => {
@@ -605,7 +606,7 @@ describe('bind: the owner chain (spec 4, S3)', () => {
       { xml: compressed }
     );
     expect(entries(r.report, 'no-edge-ends')).toEqual([]);
-    expect(r.inherited.size).toBe(0);
+    expect([...r.cells.values()].filter((cell) => cell.inherited)).toEqual([]);
   });
 
   it('a vertex that lacks a name gives no-edge-ends on a compressed page', () => {
@@ -684,13 +685,8 @@ describe('bind: the engine', () => {
       ],
       [frame('up', { job: 'a' }), frame('up', { job: 'b' }), frame('extra', { job: 'a' }), frame('extra', { job: 'b' })]
     );
-    expect(
-      r.series
-        .get('a')
-        ?.get('overrides.a.rows[0]')
-        ?.map((s) => s.labels)
-    ).toEqual([{ job: 'a' }]);
-    expect(r.series.get('b')?.has('overrides.a.rows[0]')).toBe(false);
+    expect(seriesOf(r, 'a', 'overrides.a.rows[0]')?.map((s) => s.labels)).toEqual([{ job: 'a' }]);
+    expect(seriesByPath(r, 'b')?.has('overrides.a.rows[0]')).toBe(false);
     expect(entries(r.report, 'orphan-series')).toEqual([
       { kind: 'orphan-series', refId: 'extra', labels: [{ job: 'b' }], more: 0 },
     ]);
@@ -708,8 +704,8 @@ describe('bind: the engine', () => {
       [['a', { bind: 'lan', key: 'sw-a', port: '3' }]],
       [frame('up', { name: 'sw-a', port_num: '3' }), frame('clients', { name: 'sw-a' })]
     );
-    expect(r.series.get('a')?.get('classes.lan.rows[0]')).toHaveLength(1);
-    expect(r.series.get('a')?.get('classes.lan.status')).toHaveLength(1);
+    expect(seriesOf(r, 'a', 'classes.lan.rows[0]')).toHaveLength(1);
+    expect(seriesOf(r, 'a', 'classes.lan.status')).toHaveLength(1);
   });
 
   it('an explicit reduce gives no many-series; the text shows the sum (P1.9)', () => {
@@ -804,7 +800,7 @@ describe('bind: the engine', () => {
       expect(l.labelMode).toBe('percent');
       expect(l.a2b).toMatchObject({ status: 'ok', value: 4e7, percent: 40, capacitySource: 'series' });
       expect(l.b2a).toMatchObject({ status: 'ok', value: 8e6, percent: 8 });
-      expect(r.series.get('l')?.get('classes.lan.rows[0].a2b')?.[0].refId).toBe('lan_tx');
+      expect(seriesOf(r, 'l', 'classes.lan.rows[0].a2b')?.[0].refId).toBe('lan_tx');
     });
 
     it('at=target flips the halves, the link label and the card row feed together', () => {
@@ -813,8 +809,8 @@ describe('bind: the engine', () => {
       expect(l.a2b).toMatchObject({ value: 8e6, percent: 8 });
       expect(l.a2b?.label).toContain(' · 8% of ');
       expect(l.b2a).toMatchObject({ value: 4e7, percent: 40 });
-      expect(r.series.get('l')?.get('classes.lan.rows[0].a2b')?.[0].refId).toBe('lan_rx');
-      expect(r.series.get('l')?.get('classes.lan.rows[0].b2a')?.[0].refId).toBe('lan_tx');
+      expect(seriesOf(r, 'l', 'classes.lan.rows[0].a2b')?.[0].refId).toBe('lan_rx');
+      expect(seriesOf(r, 'l', 'classes.lan.rows[0].b2a')?.[0].refId).toBe('lan_tx');
     });
 
     it('a half with no series is grey "no data"; the other half keeps its value', () => {
@@ -845,12 +841,7 @@ describe('bind: the engine', () => {
       [frame('up', { name: 'sw-a' }), frame('up', { name: 'sw-b' })],
       { xml }
     );
-    expect(
-      r.series
-        .get('e')
-        ?.get('classes.wire.status')
-        ?.map((s) => s.labels)
-    ).toEqual([{ name: 'sw-a' }]);
+    expect(seriesOf(r, 'e', 'classes.wire.status')?.map((s) => s.labels)).toEqual([{ name: 'sw-a' }]);
     expect(entries(r.report, 'missing-attr')).toEqual([]);
   });
 
@@ -880,12 +871,7 @@ describe('bind: the engine', () => {
       ]
     );
     expect(entries(r.report, 'missing-attr')).toEqual([]);
-    expect(
-      r.series
-        .get('l')
-        ?.get('classes.lan.up')
-        ?.map((s) => s.labels)
-    ).toEqual([{ job: 'sw-a', device: 'eth1' }]);
+    expect(seriesOf(r, 'l', 'classes.lan.up')?.map((s) => s.labels)).toEqual([{ job: 'sw-a', device: 'eth1' }]);
     expect(patch(r, 'l').link?.a2b).toMatchObject({ status: 'ok', value: 5 });
     expect(patch(r, 'l').link?.b2a).toMatchObject({ status: 'ok', value: 7 });
   });
@@ -930,20 +916,17 @@ describe('bind: the engine', () => {
         { xml }
       );
       expect(entries(r.report, 'missing-attr')).toEqual([]);
-      expect(
-        r.series
-          .get('e')
-          ?.get('classes.wire.status')
-          ?.map((s) => s.labels)
-      ).toEqual([{ name: 'sw-a' }, { name: 'sw-b' }]);
+      expect(seriesOf(r, 'e', 'classes.wire.status')?.map((s) => s.labels)).toEqual([
+        { name: 'sw-a' },
+        { name: 'sw-b' },
+      ]);
     });
   });
 
   it('reports a version schema error and binds nothing for a version 3 config', () => {
     const r = run({ version: 3, classes: {} }, [['a', { bind: 'host', key: 'a' }]], [frame('up', { job: 'a' })]);
     expect(r.report).toEqual([{ kind: 'schema', path: 'version', message: 'Invalid literal value, expected 4' }]);
-    expect(r.patches.size).toBe(0);
-    expect(r.uses.size).toBe(0);
+    expect(r.cells.size).toBe(0);
   });
 
   it('uses with the same refId and match block share one selection', () => {
@@ -954,7 +937,7 @@ describe('bind: the engine', () => {
       [['a', { bind: 'host', key: 'a' }]],
       [frame('up', { job: 'a' }), frame('up', { job: 'b' })]
     );
-    const byPath = r.series.get('a')!;
+    const byPath = seriesByPath(r, 'a')!;
     expect(byPath.get('classes.host.status')).toHaveLength(1);
     expect(byPath.get('classes.host.rows[0]')).toBe(byPath.get('classes.host.status'));
     expect(byPath.get('classes.host.chart')).toBe(byPath.get('classes.host.status'));
@@ -977,18 +960,8 @@ describe('bind: the engine', () => {
         frame('up', { name: 'sw-a', port_num: '4' }),
       ]
     );
-    expect(
-      r.series
-        .get('a')
-        ?.get('classes.host.status')
-        ?.map((s) => s.labels)
-    ).toEqual([{ instance: 'node-a:9100' }]);
-    expect(
-      r.series
-        .get('b')
-        ?.get('classes.sw.status')
-        ?.map((s) => s.labels)
-    ).toEqual([{ name: 'sw-a', port_num: '3' }]);
+    expect(seriesOf(r, 'a', 'classes.host.status')?.map((s) => s.labels)).toEqual([{ instance: 'node-a:9100' }]);
+    expect(seriesOf(r, 'b', 'classes.sw.status')?.map((s) => s.labels)).toEqual([{ name: 'sw-a', port_num: '3' }]);
   });
 
   it('the status carries the exact colour and text of the value mapping', () => {
@@ -1133,7 +1106,7 @@ describe('bind: the engine', () => {
     const r = run(netL2Pilot(), [['h', { bind: 'host', key: 'node-a' }]], [], {
       refs: ['scrape_up', 'host_cpu', 'host_mem', 'host_uptime'],
     });
-    expect(r.uses.get('h')?.map((u) => u.path)).toEqual([
+    expect(usesOf(r, 'h')?.map((u) => u.path)).toEqual([
       'classes.host.status',
       'classes.host.rows[0]',
       'classes.host.rows[1]',
@@ -1156,7 +1129,7 @@ describe('bind: the cells of a class and the origin of the match of a cell', () 
       ],
       [frame('up', { job: 'a' })]
     );
-    expect(r.cells).toEqual(
+    expect(r.byClass).toEqual(
       new Map([
         ['host', ['a', 'bad', 'b']],
         ['base', ['z']],
@@ -1174,9 +1147,9 @@ describe('bind: the cells of a class and the origin of the match of a cell', () 
       ],
       [frame('up', { job: 'a' })]
     );
-    expect(r.matchOrigins.get('a')).toBe('classes.host.match');
-    expect(r.matchOrigins.get('b')).toBe('overrides.b.match');
-    expect(r.matchOrigins.has('z')).toBe(false);
+    expect(r.cells.get('a')?.matchOrigin).toBe('classes.host.match');
+    expect(r.cells.get('b')?.matchOrigin).toBe('overrides.b.match');
+    expect(r.cells.get('z')?.matchOrigin !== undefined).toBe(false);
   });
 });
 
@@ -1206,13 +1179,13 @@ describe('bind: measured links (S4b)', () => {
       ],
       { xml: '<mxGraphModel><root><mxCell id="l" edge="1" source="a" target="new"/></root></mxGraphModel>' }
     );
-    expect(r.measured.get('l')).toMatchObject({ end: 'target', reason: 'only', cellId: 'new' });
-    expect(r.inherited.get('l')?.get('key')).toEqual({ value: 'new', cellId: 'c', via: 'end' });
-    expect(r.resolved.get('l')?.get('classes.lan.rows[0]')).toMatchObject({
-      matchers: [{ label: 'site', value: 'new' }],
+    expect(r.cells.get('l')?.measured).toMatchObject({ end: 'target', reason: 'only', cellId: 'new' });
+    expect(r.cells.get('l')?.inherited?.get('key')).toEqual({ value: 'new', cellId: 'c', via: 'end' });
+    expect(boundUse(r.cells.get('l'), 'classes.lan.rows[0]')).toMatchObject({
+      resolved: [{ label: 'site', value: 'new' }],
     });
     expect(patch(r, 'l').link).toMatchObject({ a2b: { value: 5 }, b2a: { value: 100 } });
-    expect(r.capacity.get('l')).toEqual({
+    expect(r.cells.get('l')?.capacity).toEqual({
       a2b: { amount: 10e6, source: 'attr', cellId: 'new' },
       b2a: { amount: 50e6, source: 'attr', cellId: 'new' },
     });
@@ -1260,13 +1233,12 @@ describe('bind: measured links (S4b)', () => {
       const inferred = bind(lan, cells(end), traffic(key));
       const explicit = bind(lan, cells(end, { key, port: 'eth1', at: end }), traffic(key));
       expect(inferred.report).toEqual([]);
-      expect(inferred.measured.get('l')).toMatchObject({ end, reason: 'only', needs: ['key', 'port'] });
-      expect(inferred.series.get('l')).toEqual(explicit.series.get('l'));
+      expect(inferred.cells.get('l')?.measured).toMatchObject({ end, reason: 'only', needs: ['key', 'port'] });
+      expect(seriesByPath(inferred, 'l')).toEqual(seriesByPath(explicit, 'l'));
       expect(patch(inferred, 'l').link).toEqual(patch(explicit, 'l').link);
       expect(patch(inferred, 'l').urls).toEqual([{ url: `/d/demo?key=${key}&from=a&to=b&port=p-a` }]);
       expect(
-        inferred.uses
-          .get('l')!
+        usesOf(inferred, 'l')!
           .filter((u) => u.end)
           .every((u) => u.end === end)
       ).toBe(true);
@@ -1277,10 +1249,10 @@ describe('bind: measured links (S4b)', () => {
   it('AC6: drops dependent uses, leaves no patch, and groups by sorted identity names', () => {
     const c = [...cells('none'), ['l2', { bind: 'lan' }, true] as Cell];
     const r = bind({ ...lan, url: undefined }, c, [], {}, { l2: { match: { site: 'site' } } });
-    expect(r.uses.get('l')).toEqual([]);
-    expect(r.patches.has('l')).toBe(false);
-    expect(r.patches.has('l2')).toBe(false);
-    expect(r.cells.get('lan')).toEqual(['l', 'l2']);
+    expect(usesOf(r, 'l')).toEqual([]);
+    expect(!!r.cells.get('l')?.patch).toBe(false);
+    expect(!!r.cells.get('l2')?.patch).toBe(false);
+    expect(r.byClass.get('lan')).toEqual(['l', 'l2']);
     expect(r.report).toEqual([
       { kind: 'unmeasured-link', cls: 'lan', attrs: ['key', 'port'], cellIds: ['l'] },
       { kind: 'unmeasured-link', cls: 'lan', attrs: ['site'], cellIds: ['l2'] },
@@ -1289,7 +1261,7 @@ describe('bind: measured links (S4b)', () => {
 
   it('AC6: a partial own identity still gives missing-attr', () => {
     const r = bind(lan, cells('none', { key: 'a' }), traffic('a'));
-    expect(r.measured.get('l')).toMatchObject({ end: 'source', reason: 'own' });
+    expect(r.cells.get('l')?.measured).toMatchObject({ end: 'source', reason: 'own' });
     expect(entries(r.report, 'missing-attr')).toContainEqual(expect.objectContaining({ attr: 'port' }));
     expect(entries(r.report, 'unmeasured-link')).toEqual([]);
   });
@@ -1304,8 +1276,8 @@ describe('bind: measured links (S4b)', () => {
     };
     const r = bind(cls, cells(end), [frame('tx', { edge: 'l' }, [7e6]), frame('rx', { edge: 'l' }, [2e6])]);
     expect(r.report).toEqual([]);
-    expect(r.measured.get('l')).toEqual({ end: 'source', reason: 'own', needs: [] });
-    expect(r.uses.get('l')!.map((u) => u.refId)).toEqual(['tx', 'tx', 'rx', 'tx']);
+    expect(r.cells.get('l')?.measured).toEqual({ end: 'source', reason: 'own', needs: [] });
+    expect(usesOf(r, 'l')!.map((u) => u.refId)).toEqual(['tx', 'tx', 'rx', 'tx']);
     expect(patch(r, 'l').text).toMatchObject({ status: 'ok', value: 7e6 });
     expect(patch(r, 'l').urls).toEqual([{ url: '/d/demo?edge=l' }]);
   });
@@ -1322,8 +1294,7 @@ describe('bind: measured links (S4b)', () => {
     );
     expect(r.report).toEqual([]);
     expect(
-      r.uses
-        .get('l')!
+      usesOf(r, 'l')!
         .filter((u) => u.kind === 'row')
         .map((u) => [u.refId, u.end])
     ).toEqual([
@@ -1331,8 +1302,7 @@ describe('bind: measured links (S4b)', () => {
       ['rx', 'source'],
     ]);
     expect(
-      r.uses
-        .get('l')!
+      usesOf(r, 'l')!
         .filter((u) => u.kind === 'up' || u.kind === 'down')
         .map((u) => u.end)
     ).toEqual(['target', 'target']);
@@ -1350,7 +1320,7 @@ describe('bind: measured links (S4b)', () => {
       ],
     };
     const r = bind(cls, cells('none'), [frame('own', { edge: 'l' }, [42])]);
-    expect(r.uses.get('l')!.map((u) => u.refId)).toEqual(['own']);
+    expect(usesOf(r, 'l')!.map((u) => u.refId)).toEqual(['own']);
     expect(patch(r, 'l').link).toBeUndefined();
     expect(patch(r, 'l').rows).toEqual([{ path: 'classes.lan.rows[0]', kind: 'value' }]);
     expect(patch(r, 'l').urls).toEqual(
@@ -1398,7 +1368,7 @@ describe('bind: measured links (S4b)', () => {
       const cls = { match: { key: 'job', port: 'device' }, status: 'tx' };
       const c = r === 'only' ? cells('target') : cells('both', { at: 'target' });
       const result = bind(cls, c, [frame('tx', { job: 'other', device: 'none' })], { refs: ['tx'] });
-      expect(result.measured.get('l')?.reason).toBe(r);
+      expect(result.cells.get('l')?.measured?.reason).toBe(r);
       expect(entries(result.report, 'no-series').length).toBe(1);
       expect(entries(result.report, 'end-ambiguous')).toEqual([]);
     }
@@ -1407,7 +1377,7 @@ describe('bind: measured links (S4b)', () => {
   it('AC11: a URL without query uses never has an ambiguous end', () => {
     const r = bind({ match: { key: 'job' }, url: '/d/demo?id=${id}' }, cells('both'));
     expect(r.report).toEqual([]);
-    expect(r.measured.get('l')?.reason).toBe('own');
+    expect(r.cells.get('l')?.measured?.reason).toBe('own');
   });
 
   it('AC25: records all shared, directional, unknown and failed use paths', () => {
@@ -1428,22 +1398,28 @@ describe('bind: measured links (S4b)', () => {
     const c = cells('target', { cap: '50M/10M' });
     c[0][1] = {};
     const r = bind(cls, c, [frame('tx', { job: 'b' }), frame('rx', { job: 'b' })]);
-    const resolved = r.resolved.get('l')!;
-    expect([...resolved.keys()]).toEqual(r.uses.get('l')!.map((u) => u.path));
-    for (const use of r.uses.get('l')!) {
-      expect(resolved.get(use.path)).toEqual({
-        matchers: [
-          {
-            label: use.path.endsWith('rows[3]') ? 'cap' : 'job',
-            op: '=',
-            value: use.path.endsWith('rows[3]') ? '50M/10M' : 'b',
-          },
-        ],
-      });
+    const uses = r.cells.get('l')!.uses;
+    expect(uses.map((u) => u.use.path)).toContain('classes.lan.rows[2]');
+    for (const { use, resolved, problem } of uses) {
+      expect(resolved).toEqual([
+        {
+          label: use.path.endsWith('rows[3]') ? 'cap' : 'job',
+          op: '=',
+          value: use.path.endsWith('rows[3]') ? '50M/10M' : 'b',
+        },
+      ]);
+      // the unknown query keeps its resolved matchers next to its problem
+      expect(problem).toEqual(
+        use.path.endsWith('rows[2]') ? { kind: 'unknown-query', reason: 'Unknown query' } : undefined
+      );
     }
-    expect(resolved.get('classes.lan.status')).toEqual(resolved.get('classes.lan.text'));
+    expect(boundUse(r.cells.get('l'), 'classes.lan.status')?.resolved).toEqual(
+      boundUse(r.cells.get('l'), 'classes.lan.text')?.resolved
+    );
     const failed = bind({ match: { cap: 'cap' }, status: 'tx' }, [['l', { bind: 'lan' }, true]], [], { refs: ['tx'] });
-    expect(failed.resolved.get('l')?.get('classes.lan.status')).toEqual({ problem: 'Missing attribute cap' });
+    const status = boundUse(failed.cells.get('l'), 'classes.lan.status')!;
+    expect(status.problem).toEqual({ kind: 'missing-attr', reason: 'Missing attribute cap', attr: 'cap' });
+    expect(status.resolved).toBeUndefined();
   });
 
   it.each(['none', 'at', 'site'] as const)('AC28: unions dependent names, variant %s', (variant) => {
@@ -1464,14 +1440,14 @@ describe('bind: measured links (S4b)', () => {
       frame('siteRx', { site: 'hq' }),
     ]);
     if (variant === 'none') {
-      expect(r.measured.get('l')).toEqual({ end: 'none', reason: 'none', needs: ['key', 'port', 'site'] });
+      expect(r.cells.get('l')?.measured).toEqual({ end: 'none', reason: 'none', needs: ['key', 'port', 'site'] });
       expect(entries(r.report, 'unmeasured-link')).toEqual([
         { kind: 'unmeasured-link', cls: 'lan', attrs: ['key', 'port', 'site'], cellIds: ['l'] },
       ]);
-      expect(r.uses.get('l')!.map((u) => u.refId)).toEqual(['own']);
+      expect(usesOf(r, 'l')!.map((u) => u.refId)).toEqual(['own']);
       expect(entries(r.report, 'missing-attr')).toEqual([]);
     } else {
-      expect(r.measured.get('l')).toMatchObject({ end: 'target', reason: variant === 'at' ? 'at' : 'only' });
+      expect(r.cells.get('l')?.measured).toMatchObject({ end: 'target', reason: variant === 'at' ? 'at' : 'only' });
       expect(entries(r.report, 'unmeasured-link')).toEqual([]);
       expect(entries(r.report, 'missing-attr').length).toBe(variant === 'at' ? 2 : 0);
       expect(withValue(patch(r, 'l').link?.a2b).value).toBe(2e6);
@@ -1506,8 +1482,8 @@ describe('bind: capacity from the end (S5, I14, I25)', () => {
 
   it('AC24: a link with only an updown row and a port cap has a capacity with the cell of the port', () => {
     const r = bind({ match: { id: 'id' }, rows: cls.rows }, cells({}, {}, {}, { cap: '50M/10M' }));
-    expect(r.patches.get('l')?.link).toBeUndefined();
-    expect(r.capacity.get('l')).toEqual({
+    expect(r.cells.get('l')?.patch?.link).toBeUndefined();
+    expect(r.cells.get('l')?.capacity).toEqual({
       a2b: { amount: 50e6, source: 'attr', cellId: 'pa' },
       b2a: { amount: 10e6, source: 'attr', cellId: 'pa' },
     });
@@ -1516,19 +1492,19 @@ describe('bind: capacity from the end (S5, I14, I25)', () => {
 
   it('AC10: cap=50M/10M on a port measured at the target maps receive to a→b', () => {
     const r = bind(cls, cells({ key: 'tgt' }, { cap: '50M/10M' }, {}));
-    expect(r.measured.get('l')).toMatchObject({ end: 'target', reason: 'only' });
-    expect(r.capacity.get('l')?.a2b).toEqual({ amount: 10e6, source: 'attr', cellId: 'pb' });
-    expect(r.capacity.get('l')?.b2a).toEqual({ amount: 50e6, source: 'attr', cellId: 'pb' });
+    expect(r.cells.get('l')?.measured).toMatchObject({ end: 'target', reason: 'only' });
+    expect(r.cells.get('l')?.capacity?.a2b).toEqual({ amount: 10e6, source: 'attr', cellId: 'pb' });
+    expect(r.cells.get('l')?.capacity?.b2a).toEqual({ amount: 50e6, source: 'attr', cellId: 'pb' });
   });
 
   it('AC10: the link cap wins over the end, and a cap of the link that does not parse does not read the end', () => {
-    expect(bind(cls, cells({ key: 'tgt' }, { cap: '50M' }, { cap: '5M' })).capacity.get('l')?.a2b).toEqual({
+    expect(bind(cls, cells({ key: 'tgt' }, { cap: '50M' }, { cap: '5M' })).cells.get('l')?.capacity?.a2b).toEqual({
       amount: 5e6,
       source: 'attr',
       cellId: 'l',
     });
     const bad = bind(cls, cells({ key: 'tgt' }, { cap: '50M' }, { cap: 'abc' }));
-    expect(bad.capacity.get('l')?.a2b).toEqual({ source: 'none' });
+    expect(bad.cells.get('l')?.capacity?.a2b).toEqual({ source: 'none' });
     expect(entries(bad.report, 'bad-cap')).toEqual([{ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l'] }]);
   });
 
@@ -1546,7 +1522,7 @@ describe('bind: capacity from the end (S5, I14, I25)', () => {
       ...frames,
       frame('speed', { job: 'tgt' }, [1e9], { unit: 'bps' }),
     ]);
-    expect(r.capacity.get('l')?.a2b).toEqual({ amount: 1e9, source: 'series' });
+    expect(r.cells.get('l')?.capacity?.a2b).toEqual({ amount: 1e9, source: 'series' });
   });
 
   it('AC26 (from S5): the inferred capacity query gives 1G with the source series', () => {
@@ -1555,7 +1531,7 @@ describe('bind: capacity from the end (S5, I14, I25)', () => {
       frame('speed', { job: 'tgt' }, [1e9], { unit: 'bps' }),
     ]);
     expect(r.report).toEqual([]);
-    expect(r.capacity.get('l')).toEqual({
+    expect(r.cells.get('l')?.capacity).toEqual({
       a2b: { amount: 1e9, source: 'series' },
       b2a: { amount: 1e9, source: 'series' },
     });
@@ -1566,9 +1542,9 @@ describe('bind: capacity from the end (S5, I14, I25)', () => {
       ...frames,
       frame('speed', { job: 'tgt' }, [1e9], { unit: 'bps' }),
     ]);
-    expect(r.measured.get('l')).toMatchObject({ end: 'none' });
-    expect(r.uses.get('l')!.some((u) => u.kind === 'capacity')).toBe(false);
-    expect(r.capacity.get('l')).toEqual({
+    expect(r.cells.get('l')?.measured).toMatchObject({ end: 'none' });
+    expect(usesOf(r, 'l')!.some((u) => u.kind === 'capacity')).toBe(false);
+    expect(r.cells.get('l')?.capacity).toEqual({
       a2b: { amount: 50e6, source: 'attr', cellId: 'l' },
       b2a: { amount: 10e6, source: 'attr', cellId: 'l' },
     });
@@ -1577,7 +1553,7 @@ describe('bind: capacity from the end (S5, I14, I25)', () => {
 
   it('an unmeasured link has no end cell: a port cap gives nothing', () => {
     const r = bind(cls, cells({}, { cap: '50M' }, {}, { cap: '50M' }));
-    expect(r.capacity.get('l')).toEqual({ a2b: { source: 'none' }, b2a: { source: 'none' } });
+    expect(r.cells.get('l')?.capacity).toEqual({ a2b: { source: 'none' }, b2a: { source: 'none' } });
   });
 
   it('AC24: a link whose capacity query gives both directions never reads the ends', () => {
@@ -1588,7 +1564,7 @@ describe('bind: capacity from the end (S5, I14, I25)', () => {
     expect(entries(read.report, 'no-edge-ends').length).toBe(1);
     const all = cells({}, {}, { key: 'tgt' });
     const r = run(hostConfig({ link: cls }), all, [...frames, speed], { xml: compressed });
-    expect(r.capacity.get('l')?.a2b).toEqual({ amount: 1e9, source: 'series' });
+    expect(r.cells.get('l')?.capacity?.a2b).toEqual({ amount: 1e9, source: 'series' });
     expect(entries(r.report, 'no-edge-ends')).toEqual([]);
   });
 });

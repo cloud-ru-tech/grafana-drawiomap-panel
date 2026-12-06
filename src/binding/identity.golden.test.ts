@@ -37,6 +37,8 @@ import { validateConfig } from '../model/validate';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import type { CellEntry, CellIndex, CellMeta, HalfState } from '../types';
 import { bind, type BindResult } from './bind';
+import { allUses, patchIds, seriesByPath, seriesOf, usesOf } from './boundTestKit';
+import type { Use } from './uses';
 import { bindContextFor } from './context';
 
 const theme = createTheme();
@@ -156,7 +158,7 @@ interface FrameOptions {
  * One series for each use of each cell, from the uses of a bind with no frames. The values differ for each pair of a
  * cell and a refId, so an `up` and a `down` series of one cell never have the same value.
  */
-function framesFor(index: CellIndex, uses: BindResult['uses'], options: FrameOptions = {}): DataFrame[] {
+function framesFor(index: CellIndex, uses: Map<string, Use[]>, options: FrameOptions = {}): DataFrame[] {
   const refIds = [...new Set([...uses.values()].flatMap((list) => list.map((u) => u.refId)))].sort();
   const frames = new Map<string, DataFrame>();
   for (const [cellId, list] of uses) {
@@ -239,12 +241,12 @@ const cardRow = (row: CardRow | undefined) =>
   };
 
 /** The record of one bind: one entry for each cell, then the report. */
-function record({ index, validated, data, result }: Env) {
-  const cardCtx: CardContext = { theme, replaceVariables: (s) => s, index, validated, data };
+function record({ index, result }: Env) {
+  const cardCtx: CardContext = { theme, replaceVariables: (s) => s, index };
   const cells: Record<string, unknown> = {};
-  for (const id of [...result.patches.keys()].sort()) {
-    const patch = result.patches.get(id)!;
-    const uses = result.uses.get(id) ?? [];
+  for (const id of patchIds(result).sort()) {
+    const patch = result.cells.get(id)!.patch!;
+    const uses = usesOf(result, id) ?? [];
     const card = buildCard(id, result, cardCtx);
     const chartUse = uses.find((u) => u.kind === 'chart');
     const chart = chartUse
@@ -259,7 +261,7 @@ function record({ index, validated, data, result }: Env) {
     cells[id] = {
       uses: uses.map((u) => ({ path: u.path, refId: u.refId })),
       series: Object.fromEntries(
-        [...(result.series.get(id) ?? [])].map(([path, list]) => [path, list.map((s) => labelText(s.labels)).sort()])
+        [...(seriesByPath(result, id) ?? [])].map(([path, list]) => [path, list.map((s) => labelText(s.labels)).sort()])
       ),
       status: patch.status && { state: patch.status.state, text: patch.status.text },
       text: patch.text && { status: patch.text.status, text: patch.text.text },
@@ -276,7 +278,7 @@ function record({ index, validated, data, result }: Env) {
     };
   }
   return JSON.parse(
-    JSON.stringify({ classes: Object.fromEntries(result.cells), cells, report: result.report })
+    JSON.stringify({ classes: Object.fromEntries(result.byClass), cells, report: result.report })
   ) as Record<string, unknown>;
 }
 
@@ -287,7 +289,7 @@ interface CaseSpec {
   index?: CellIndex;
   xml?: string;
   /** the frames; by default one series for each use of each cell */
-  frames?: DataFrame[] | ((uses: BindResult['uses'], index: CellIndex) => DataFrame[]);
+  frames?: DataFrame[] | ((uses: Map<string, Use[]>, index: CellIndex) => DataFrame[]);
   options?: FrameOptions;
 }
 
@@ -301,11 +303,12 @@ function bindCase(spec: CaseSpec): Env {
     data: { series: [], state: LoadingState.Done, timeRange: range },
     ctx: bindCtx,
   });
+  const uses = allUses(first);
   const frames =
     typeof spec.frames === 'function'
-      ? spec.frames(first.uses, index)
-      : (spec.frames ?? framesFor(index, first.uses, spec.options));
-  const refIds = [...new Set([...first.uses.values()].flatMap((list) => list.map((u) => u.refId)))];
+      ? spec.frames(uses, index)
+      : (spec.frames ?? framesFor(index, uses, spec.options));
+  const refIds = [...new Set([...uses.values()].flatMap((list) => list.map((u) => u.refId)))];
   const data = panelData(frames, refIds);
   const result = bind({ index, xml: spec.xml, validated, data, ctx: bindCtx });
   return { index, validated, data, result };
@@ -316,15 +319,18 @@ const pretty = (entries: unknown) => JSON.stringify(entries, null, 1);
 /** The report of a compatibility case is empty (S0). */
 function expectEmptyReport(env: Env) {
   expect(pretty(env.result.report)).toBe('[]');
-  expect(env.result.inherited.size).toBe(0);
-  expect([...env.result.measured.values()].every((end) => end.reason === 'at' || end.reason === 'own')).toBe(true);
+  const cells = [...env.result.cells.values()];
+  expect(cells.filter((cell) => cell.inherited)).toEqual([]);
+  expect(cells.every((cell) => !cell.measured || cell.measured.reason === 'at' || cell.measured.reason === 'own')).toBe(
+    true
+  );
 }
 
 /** Every bound cell has the uses and the series that its class gives: a case with no series proves nothing. */
 function expectSeriesBound(env: Env) {
-  for (const [id, byPath] of env.result.series) {
-    for (const [path, list] of byPath) {
-      expect(list.length, `${id} ${path}`).toBeGreaterThan(0);
+  for (const [id, cell] of env.result.cells) {
+    for (const { use, series } of cell.uses) {
+      expect(series.length, `${id} ${use.path}`).toBeGreaterThan(0);
     }
   }
 }
@@ -388,9 +394,9 @@ describe('golden record: compatibility cases (AC4)', () => {
     });
     expectEmptyReport(env);
     expectSeriesBound(env);
-    expect([...env.result.cells.keys()].sort()).toEqual(['camera', 'host', 'lan', 'unifi-client', 'unifi-switch']);
-    expect(env.result.series.get('pg-link~l1')?.get('classes.lan.up')).toHaveLength(1);
-    expect(env.result.series.get('pg-link~l1')?.get('classes.lan.up')?.[0].labels).toEqual({
+    expect([...env.result.byClass.keys()].sort()).toEqual(['camera', 'host', 'lan', 'unifi-client', 'unifi-switch']);
+    expect(seriesOf(env.result, 'pg-link~l1', 'classes.lan.up')).toHaveLength(1);
+    expect(seriesOf(env.result, 'pg-link~l1', 'classes.lan.up')?.[0].labels).toEqual({
       name: 'sw-a1',
       port_num: '3',
     });
@@ -419,7 +425,7 @@ describe('golden record: compatibility cases (AC4)', () => {
     const env = bindCase({ config: boilerPilot(), cells, xml, options: { units: { volt: 'volt' } } });
     expectEmptyReport(env);
     expectSeriesBound(env);
-    expect(env.result.series.get('out1')?.get('classes.relay-output.text')?.[0].labels).toEqual({
+    expect(seriesOf(env.result, 'out1', 'classes.relay-output.text')?.[0].labels).toEqual({
       entity: 'switch.wb_mr6cu_m1_k1',
     });
     expect(record(env)).toMatchSnapshot();
@@ -485,7 +491,7 @@ describe('golden record: compatibility cases (AC4)', () => {
     ];
     // the refIds come from the config: bind once with no frames and read the uses
     const probe = bindCase({ config: demoConfig, index, xml, frames: [] });
-    const refIds = [...new Set([...probe.result.uses.values()].flatMap((list) => list.map((u) => u.refId)))].sort();
+    const refIds = [...new Set([...allUses(probe.result).values()].flatMap((list) => list.map((u) => u.refId)))].sort();
     expect(refIds).toEqual(
       ['cpu', 'lan_rx', 'lan_tx', 'load', 'speed', 'up', 'v4_nine', 'v4_samples', 'wan_rx', 'wan_tx'].sort()
     );
@@ -560,8 +566,6 @@ describe('golden record: compatibility cases (AC4)', () => {
       theme,
       replaceVariables: (s) => s,
       index: env.index,
-      validated: env.validated,
-      data: env.data,
     }).rows[0];
     expect(row.directions?.[0].text).toContain('14%');
     expect(record(env)).toMatchSnapshot();
@@ -637,7 +641,7 @@ describe('golden record: compatibility cases (AC4)', () => {
     expectEmptyReport(env);
     expectSeriesBound(env);
     // at=target flips the feeds: the a2b half of the row reads rx
-    expect(env.result.uses.get('vertex-1')?.map((u) => [u.path.slice(-4), u.refId])).toEqual([
+    expect(usesOf(env.result, 'vertex-1')?.map((u) => [u.path.slice(-4), u.refId])).toEqual([
       ['.a2b', 'rx'],
       ['.b2a', 'tx'],
       ['.a2b', 'rx'],
@@ -679,9 +683,12 @@ describe('golden record: the case that changes in S4b', () => {
     ];
     const env = bindCase({ config, cells, frames });
     expect(env.result.report).toEqual([]);
-    expect(env.result.measured.get('link-8')).toMatchObject({ end: 'target', reason: 'only' });
-    expect(env.result.inherited.get('link-8')?.get('key')).toMatchObject({ value: 'tgt', cellId: 'pg-node~dst' });
-    expect(env.result.uses.get('link-8')?.find((u) => u.path.endsWith('rows[0].a2b'))).toMatchObject({
+    expect(env.result.cells.get('link-8')?.measured).toMatchObject({ end: 'target', reason: 'only' });
+    expect(env.result.cells.get('link-8')?.inherited?.get('key')).toMatchObject({
+      value: 'tgt',
+      cellId: 'pg-node~dst',
+    });
+    expect(usesOf(env.result, 'link-8')?.find((u) => u.path.endsWith('rows[0].a2b'))).toMatchObject({
       refId: 'tx',
       end: 'source',
     });
@@ -689,8 +696,6 @@ describe('golden record: the case that changes in S4b', () => {
       theme,
       replaceVariables: (s) => s,
       index: env.index,
-      validated: env.validated,
-      data: env.data,
     }).rows[0];
     expect(row.directions?.[0].text).toBe('7 Mb/s · 1% of 1 Gb/s');
     expect(record(env)).toMatchSnapshot();

@@ -12,7 +12,7 @@ import {
 } from '@grafana/data';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
-import { bind } from '../binding/bind';
+import { bind, type BindResult } from '../binding/bind';
 import { bindContextFor } from '../binding/context';
 import { buildCard } from '../interact/cardModel';
 import { REPORT_KINDS, type ReportEntry } from '../binding/report';
@@ -159,17 +159,19 @@ describe('useBoundDiagram', () => {
       const { result, rerender } = renderHook(() => useBoundDiagram(inputs));
       expect(result.current.bound.deadlines).toEqual([180_000]);
       expect(result.current.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'normal' });
-      // before the deadline the stale pass gives the map of the bind: no copy
-      expect(result.current.patches).toBe(result.current.bound.patches);
+      // before the deadline the stale pass gives the result of the bind: no copy
+      const atBind = vi.mocked(bind).mock.results[0].value as BindResult;
+      expect(result.current.bound).toBe(atBind);
       // one timer, for the deadline of the bind
       expect(vi.getTimerCount()).toBe(1);
-      const before = result.current.bound;
+      const patches = result.current.patches;
 
       // at the deadline the sample is not yet past it
       act(() => {
         vi.advanceTimersByTime(80_000);
       });
-      expect(result.current.patches).toBe(before.patches);
+      expect(result.current.bound).toBe(atBind);
+      expect(result.current.patches).toBe(patches);
       act(() => {
         vi.advanceTimersByTime(20_000);
       });
@@ -177,11 +179,13 @@ describe('useBoundDiagram', () => {
       expect(patch?.status).toMatchObject({
         state: 'stale',
         kind: 'stale',
-        text: before.patches.get('node-rtr-a')?.status?.text,
+        text: atBind.cells.get('node-rtr-a')?.patch?.status?.text,
       });
-      // the bind patch stays as it was
-      expect(result.current.bound).toBe(before);
-      expect(result.current.bound.patches.get('node-rtr-a')?.status).toMatchObject({ state: 'normal' });
+      // the one result at the clock: its cell has the patch that the painter gets, and the report of the bind
+      expect(result.current.bound.cells.get('node-rtr-a')?.patch).toBe(patch);
+      expect(result.current.bound.report).toBe(atBind.report);
+      // the result of the bind stays as it was
+      expect(atBind.cells.get('node-rtr-a')?.patch?.status).toMatchObject({ state: 'normal' });
       expect(bind).toHaveBeenCalledTimes(1);
       // the last deadline is past: no timer is left, and a render with no tick gives the same patches
       expect(vi.getTimerCount()).toBe(0);
@@ -290,7 +294,6 @@ describe('useBoundDiagram', () => {
       editing = false
     ) =>
       buildProblems({
-        patches: current.patches,
         bound: current.bound,
         config: current.validated.parsed.config,
         data,

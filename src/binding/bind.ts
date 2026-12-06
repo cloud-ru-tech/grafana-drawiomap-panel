@@ -30,7 +30,7 @@ import {
   type AttrOrigin,
   type MeasuredEnd,
 } from './identity';
-import { scaleSpeedWidths } from './linkWidth';
+import { autoSpeed, scaleSpeedWidths } from './linkWidth';
 import { halfState } from './engine';
 import { freshnessMs, staleCheck } from './freshness';
 import { linkFeeds } from './linkFeeds';
@@ -55,27 +55,79 @@ export interface BindInput {
   settled?: ReadonlySet<string>;
 }
 
+/**
+ * One binding use of one cell with what the bind found for it: the snapshot of its query, the series that its match
+ * selects, or why it is not usable. The card, the chart regions and the inspector read it and derive nothing again.
+ */
+export interface BoundUse {
+  use: Use;
+  /** the snapshot of the query, the same object that the bind read: a refresh keeps the last good result */
+  snapshot: QuerySnapshot;
+  /** the series that the use selects for the cell, in the order of spec 3.7 */
+  series: Series[];
+  /** set when the use is not usable for the cell: an unknown refId, a missing attribute, a bad regex */
+  problem?: { kind: StatusProblemKind; reason: string; attr?: string; detail?: string };
+  /** set when the series have units that do not convert (spec 3.7) */
+  mixed?: boolean;
+  /** the matchers of the use with the attributes of the cell put in (I26); absent when the match fails */
+  resolved?: ResolvedMatcher[];
+  /** why the match fails, when the refId is unknown too: `problem` then names the unknown query */
+  matchProblem?: { reason: string; detail?: string };
+  /** the freshness limit of a status, row or chart use whose query is ready; absent with no limit */
+  freshnessMs?: number;
+  /** the cadence of the query that the freshness limit read */
+  cadenceMs?: number;
+  /** a row or chart use: its series are stale at the time of the bind (spec 3.5 step 6) */
+  stale?: boolean;
+  /** a row or chart use on a relative range: its series turn stale after this time (ms) */
+  staleAfter?: number;
+}
+
+/**
+ * What the bind found for one cell. A cell that binds has its effective class (`cls`) and its uses. A configured
+ * cell that cannot bind has only the patch that paints it as unavailable.
+ */
+export interface BoundCell {
+  /** what the painter, the card, the legend and the problem list read; absent for an unmeasured link with nothing to show */
+  patch?: CellPatch;
+  /** the uses of the cell (spec 3.2 step 4), each with its series */
+  uses: BoundUse[];
+  /** the class of the cell after its override */
+  cls?: ResolvedClass;
+  /** a bound edge: the capacity of each geometric direction, with the cell that gave an attribute (I25) */
+  capacity?: { a2b: LinkCapacity; b2a: LinkCapacity };
+  /** a bound edge: its measured end, also for an unmeasured link (I26) */
+  measured?: MeasuredEnd;
+  /** each name that the bind read from another cell, with the cell that gave it (I26); absent with no such name */
+  inherited?: Map<string, AttrOrigin>;
+  /** the YAML path of the `match` of the cell after its override */
+  matchOrigin?: string;
+}
+
 export interface BindResult {
-  patches: PatchMap;
-  /** cell id → the uses of the cell (spec 3.2 step 4) */
-  uses: Map<string, Use[]>;
-  /** cell id → use path → the series that the use selects for the cell, in the order of spec 3.7 */
-  series: Map<string, Map<UsePath, Series[]>>;
+  /** cell id → what the bind found for the cell, in the order of the patches */
+  cells: Map<string, BoundCell>;
   /** class name → the ids of the cells whose `bind` names it, in the order of the index (spec 3.2 step 3), also a cell with an invalid override */
-  cells: Map<string, string[]>;
-  /** cell id → the YAML path of the `match` of the cell after its override; no entry for a cell that does not bind */
-  matchOrigins: Map<string, string>;
-  /** cell id → each name that the bind read from another cell, with the cell that gave it (spec I26) */
-  inherited: Map<string, Map<string, AttrOrigin>>;
-  /** Bound edge id to the capacity of each geometric direction, with the cell that gave an attribute (I25). */
-  capacity: Map<string, { a2b: LinkCapacity; b2a: LinkCapacity }>;
-  /** Bound edge id to its measured end, including unmeasured links (I26). */
-  measured: Map<string, MeasuredEnd>;
-  /** Cell id to each use path and its resolved matchers or problem (I26). */
-  resolved: Map<string, Map<UsePath, { matchers: ResolvedMatcher[] } | { problem: string; detail?: string }>>;
+  byClass: Map<string, string[]>;
   report: ReportEntry[];
   /** the sorted unique moments after which a status turns stale; the clock reads again after each */
   deadlines: number[];
+}
+
+/** The patches of the bound cells, in the order of the cells: the input of the painter, the legend and the problems. */
+export function patchesOf(cells: ReadonlyMap<string, Pick<BoundCell, 'patch'>>): PatchMap {
+  const patches: PatchMap = new Map();
+  for (const [id, cell] of cells) {
+    if (cell.patch) {
+      patches.set(id, cell.patch);
+    }
+  }
+  return patches;
+}
+
+/** The use of a cell at a use path (`classes.lan.rows[0].a2b`), with what the bind found for it. */
+export function boundUse(cell: Pick<BoundCell, 'uses'> | undefined, path: UsePath): BoundUse | undefined {
+  return cell?.uses.find((u) => u.use.path === path);
 }
 
 /** The reason of the cells that cannot bind (spec 2.5 step 4). */
@@ -136,21 +188,6 @@ interface Selection {
   resolved?: ResolvedMatcher[];
   problem?: UseProblem;
   entry?: (cls: string, path: UsePath) => CellsFree;
-}
-
-/** One use of one cell with what the bind found for it. */
-interface BoundUse {
-  use: Use;
-  snapshot: QuerySnapshot;
-  series: Series[];
-  /** set when the binding of the use is not usable for the cell: an unknown refId, a missing attribute, a bad regex */
-  problem?: { kind: StatusProblemKind; reason: string; attr?: string; detail?: string };
-  /** set when the series have units that do not convert (spec 3.7) */
-  mixed?: boolean;
-  /** the matchers of the use with the attributes of the cell put in; absent when the match fails */
-  resolved?: ResolvedMatcher[];
-  /** why the match fails, when the refId is unknown too: `problem` then names the unknown query */
-  matchProblem?: { reason: string; detail?: string };
 }
 
 /**
@@ -420,6 +457,9 @@ function selectUses(run: BindRun, meta: CellMeta, eff: ResolvedClass): CellRun {
     } else if (!selection.problem && answered(bound)) {
       checkCount(run, eff, meta.id, bound);
     }
+    if (use.kind === 'row' || use.kind === 'chart') {
+      rowStale(run, eff, q, bound);
+    }
     return bound;
   });
   const cell: CellRun = { meta, eff, uses, attr, end: listed.end, required: listed.required };
@@ -435,6 +475,40 @@ function limitOf(run: BindRun, q: Query, eff: ResolvedClass): number | undefined
     q.limit = { policy, ms: freshnessMs(policy, q.snapshot.cadenceMs) };
   }
   return q.limit.ms;
+}
+
+/**
+ * The stale check of a use whose query is ready (spec 3.5). The use keeps the limit and the cadence that the check
+ * read, so no reader finds them a second time.
+ */
+function staleCheckOf(run: BindRun, eff: ResolvedClass, q: Query, bound: BoundUse): ReturnType<typeof staleCheck> {
+  const limitMs = limitOf(run, q, eff);
+  if (limitMs !== undefined) {
+    bound.freshnessMs = limitMs;
+    bound.cadenceMs = q.snapshot.cadenceMs;
+  }
+  return staleCheck(bound.series, {
+    range: () => run.panel.range,
+    freshnessMs: limitMs,
+    instant: q.snapshot.instant,
+  });
+}
+
+/**
+ * Spec 3.5 step 6: a row or a chart is stale when one of its series is stale. A relative range gives the time after
+ * which it turns stale: the card and the chart region read the clock, the bind gets no deadline.
+ */
+function rowStale(run: BindRun, eff: ResolvedClass, q: Query, bound: BoundUse): void {
+  if (bound.problem || bound.snapshot.state !== 'ready') {
+    return;
+  }
+  const check = staleCheckOf(run, eff, q, bound);
+  if (check.stale) {
+    bound.stale = true;
+  }
+  if (check.deadline !== undefined) {
+    bound.staleAfter = check.deadline;
+  }
 }
 
 /**
@@ -461,16 +535,11 @@ function statusOf(
   if (bound.snapshot.state !== 'ready') {
     return { value, status: value };
   }
-  const q = queryOf(run, refId);
-  const limitMs = limitOf(run, q, cell.eff);
-  const check = staleCheck(bound.series, {
-    range: () => run.panel.range,
-    freshnessMs: limitMs,
-    instant: q.snapshot.instant,
-  });
+  const check = staleCheckOf(run, cell.eff, queryOf(run, refId), bound);
   if (check.reason !== undefined) {
     return { value, status: missingStatus(check.reason, refId, 'missing-timestamp') };
   }
+  const limitMs = bound.freshnessMs;
   // no sample with a time, or no limit: nothing is stale and the clock gets no deadline
   if (check.oldest === undefined || limitMs === undefined) {
     return { value, status: value };
@@ -682,16 +751,8 @@ function templatesOf(
   return { urls, rows };
 }
 
-/** What the bind found for one cell of a class with a match. */
-interface CellResult {
-  cell: CellRun;
-  /** absent for an unmeasured link with nothing to show */
-  patch?: CellPatch;
-  capacity?: { a2b: LinkCapacity; b2a: LinkCapacity };
-}
-
 /** One cell of a class with a match: its uses, then each section of its patch, in the order of the report. */
-function bindCell(run: BindRun, meta: CellMeta, eff: ResolvedClass): CellResult {
+function bindCell(run: BindRun, meta: CellMeta, eff: ResolvedClass): BoundCell {
   const cell = selectUses(run, meta, eff);
   const { uses, end } = cell;
   const patch: CellPatch = { cellId: meta.id, urls: [] };
@@ -722,8 +783,17 @@ function bindCell(run: BindRun, meta: CellMeta, eff: ResolvedClass): CellResult 
   const { urls, rows } = templatesOf(run, cell, scope, unmeasured ? end.needs : [], statusUnavailable);
   patch.urls = urls;
   patch.rows = rows;
-  // an unmeasured link with no use, no link and no row shows nothing
-  return unmeasured && !uses.length && !urls.length && !rows.length ? { cell, capacity } : { cell, patch, capacity };
+  return {
+    // an unmeasured link with no use, no link and no row shows nothing
+    patch: unmeasured && !uses.length && !urls.length && !rows.length ? undefined : patch,
+    uses,
+    cls: eff,
+    capacity,
+    measured: end,
+    // the editor reads these; the bind found them already, so they cost a reference each
+    inherited: run.identity.inherited.get(meta.id),
+    matchOrigin: eff.origins.match,
+  };
 }
 
 /** The patch of a configured cell that cannot bind: the no-data colour and a `missing` status with the reason. */
@@ -753,31 +823,19 @@ function reportOrphans(run: BindRun): void {
 
 /**
  * The bind (spec 3.2 steps 3–12, 3.6–3.8, 4). It groups the cells by `bind`, lists the uses of each cell from its
- * effective class, selects the series of each use, and gives the patches, the series of each use, the match report
- * and the stale deadlines. The clock is not an input: `atClock` applies the deadlines. The cells of an
- * invalid class, of an unknown class, of an abstract class and the cell of an invalid override are unavailable.
+ * effective class, selects the series of each use, and gives one record for each cell (its patch and its bound uses),
+ * the match report and the stale deadlines. The clock is not an input: `atClock` applies the deadlines. The cells of
+ * an invalid class, of an unknown class, of an abstract class and the cell of an invalid override are unavailable.
  */
 export function bind(input: BindInput): BindResult {
   const { index, ctx } = input;
   const { parsed, classes } = input.validated;
   const report = new Report(input.validated.report);
-  const out: BindResult = {
-    patches: new Map(),
-    uses: new Map(),
-    series: new Map(),
-    cells: new Map(),
-    matchOrigins: new Map(),
-    inherited: new Map(),
-    measured: new Map(),
-    capacity: new Map(),
-    resolved: new Map(),
-    report: [],
-    deadlines: [],
-  };
+  const cells = new Map<string, BoundCell>();
+  const byClass = new Map<string, string[]>();
   const config = parsed.config;
   if (!config) {
-    out.report = report.entries;
-    return out;
+    return { cells, byClass, report: report.entries, deadlines: [] };
   }
   let endContext: EndContext | undefined;
   const ends = (): EndContext => {
@@ -801,9 +859,8 @@ export function bind(input: BindInput): BindResult {
     ends,
     deadlines: new Set(),
   };
-  out.inherited = run.identity.inherited;
   const unavailable = (meta: CellMeta, reason: string, kind: StatusProblemKind) =>
-    out.patches.set(meta.id, unavailablePatch(run, meta, reason, kind));
+    cells.set(meta.id, { patch: unavailablePatch(run, meta, reason, kind), uses: [] });
 
   // 3.2 step 3: group the cells by `bind`. A cell with an invalid override does not bind, but its class has a cell.
   const cellsOf = new Map<string, CellMeta[]>();
@@ -816,11 +873,11 @@ export function bind(input: BindInput): BindResult {
         withCells.add(name);
       }
       if (classes.has(bind)) {
-        const ids = out.cells.get(bind);
+        const ids = byClass.get(bind);
         if (ids) {
           ids.push(meta.id);
         } else {
-          out.cells.set(bind, [meta.id]);
+          byClass.set(bind, [meta.id]);
         }
       }
     }
@@ -853,8 +910,8 @@ export function bind(input: BindInput): BindResult {
     }
   }
 
-  for (const [name, cells] of cellsOf) {
-    for (const meta of cells) {
+  for (const [name, metas] of cellsOf) {
+    for (const meta of metas) {
       const eff = effectiveClass(classes.get(name)!, config.overrides[meta.id], meta.id);
       if (eff.abstract) {
         report.cell({ kind: 'class-no-match', cls: name }, meta.id);
@@ -868,43 +925,16 @@ export function bind(input: BindInput): BindResult {
           }
         }
       }
-      const { cell, patch, capacity } = bindCell(run, meta, eff);
-      out.matchOrigins.set(meta.id, eff.origins.match);
-      out.uses.set(
-        meta.id,
-        cell.uses.map((u) => u.use)
-      );
-      out.series.set(meta.id, new Map(cell.uses.map((u) => [u.use.path, u.series])));
-      out.resolved.set(
-        meta.id,
-        new Map(
-          cell.uses.map((u) => {
-            const failed = u.matchProblem ?? (u.resolved ? undefined : u.problem);
-            return [
-              u.use.path,
-              failed
-                ? { problem: failed.reason, ...(failed.detail ? { detail: failed.detail } : {}) }
-                : { matchers: u.resolved! },
-            ];
-          })
-        )
-      );
-      if (cell.end) {
-        out.measured.set(meta.id, cell.end);
-      }
-      if (capacity) {
-        out.capacity.set(meta.id, capacity);
-      }
-      if (patch) {
-        out.patches.set(meta.id, patch);
-      }
+      cells.set(meta.id, bindCell(run, meta, eff));
     }
   }
 
   reportOrphans(run);
-  out.report = report.entries;
-  out.deadlines = [...run.deadlines].sort((a, b) => a - b);
   // the automatic Link speed widths need all the capacities of the panel
-  scaleSpeedWidths(out.patches, ctx.linkWidth);
-  return out;
+  if (autoSpeed(ctx.linkWidth)) {
+    for (const [id, patch] of scaleSpeedWidths(patchesOf(cells), ctx.linkWidth)) {
+      cells.get(id)!.patch = patch;
+    }
+  }
+  return { cells, byClass, report: report.entries, deadlines: [...run.deadlines].sort((x, y) => x - y) };
 }

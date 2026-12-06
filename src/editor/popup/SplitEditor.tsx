@@ -3,7 +3,6 @@ import { css } from '@emotion/css';
 import type { FieldConfigSource, PanelData, PanelProps } from '@grafana/data';
 import { Alert, Button, CodeEditor, ConfirmModal, useTheme2, type Monaco, type MonacoEditor } from '@grafana/ui';
 import { isMap, isNode, isScalar, type Document } from 'yaml';
-import type { BindResult } from '../../binding/bind';
 import { bindContextFor } from '../../binding/context';
 import { endContextOf, type EndContext } from '../../binding/edgeEnds';
 import { useYamlMarkers, type EditorInstance } from '../../options/useYamlMarkers';
@@ -211,12 +210,17 @@ export function SplitEditor({
     data,
     bindContext,
   });
-  const shown = useMemo((): BindResult => ({ ...bound, patches }), [bound, patches]);
   // The edge ends of the inspector (spec 3.8.1): once per diagram, not per open of the inspector.
   const ends = useMemo((): EndContext => endContextOf(diagram?.xml, stage.index), [diagram?.xml, stage.index]);
   const chartLayer = useMemo(
-    () => ({ charts: chartUses(bound), bound: shown, ctx: cardContext }),
-    [bound, shown, cardContext]
+    () => ({
+      charts: chartUses(bound),
+      bound,
+      ctx: cardContext,
+      timeRange: data.timeRange,
+      timeZone: data.request?.timezone,
+    }),
+    [bound, cardContext, data.timeRange, data.request?.timezone]
   );
   const entries = useMemo(() => [...yamlEntries, ...bound.report], [yamlEntries, bound.report]);
   const queries = panelQueries(data);

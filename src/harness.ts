@@ -2,11 +2,13 @@ import type { DataFrame } from '@grafana/data';
 import { candidatesFor as findCandidates, type Candidate, type CandidateContext } from './binding/candidates';
 import { indexSeries } from './query/seriesIndex';
 import type { Series } from './query/snapshot';
-import { bind as bindPanel, type BindInput, type BindResult } from './binding/bind';
-import { createRegexCache, parseMatchBlock, resolveBlock } from './binding/matcher';
+import { bind as bindPanel, type BindInput, type BindResult, type BoundCell, type BoundUse } from './binding/bind';
+import type { AttrOrigin, MeasuredEnd } from './binding/identity';
+import { createRegexCache, parseMatchBlock, resolveBlock, type ResolvedMatcher } from './binding/matcher';
+import type { UsePath } from './binding/report';
 import type { Status, StatusState } from './binding/status';
 import type { Use } from './binding/uses';
-import { chartRow } from './interact/cardModel';
+import { buildCard as buildPanelCard, chartRow, type CardContext, type CardModel } from './interact/cardModel';
 import type { CellPatch, RowSlot, TextState } from './types';
 
 export { attrOf } from './binding/cellAttrs';
@@ -26,7 +28,6 @@ export {
 export { validateConfig } from './model/validate';
 export { buildCellIndex, cellMetas, mountSvg } from './render/svgStage';
 export { sanitizeSvg } from './render/sanitize';
-export { buildCard } from './interact/cardModel';
 export { buildLegend } from './legend/model';
 export { fnv1a } from './util/hash';
 export { setCellAttrs } from './editor/setCellAttrs';
@@ -120,18 +121,89 @@ function withEarlierNames(patch: CellPatch): HarnessPatch {
   return Object.defineProperties(patch, EARLIER_PATCH_NAMES) as HarnessPatch;
 }
 
+/** A bound cell as consumer scripts read it: its patch also answers to the earlier field names. */
+type HarnessCell = Omit<BoundCell, 'patch'> & { patch?: HarnessPatch };
+
+/**
+ * The result of the bind as consumer scripts read it: the bound cells of the panel (`cells`, `byClass`), and the
+ * maps that earlier versions of the harness gave, one for each part of a bound cell. Each map is a view of `cells`:
+ * the two never give different data.
+ */
+export interface HarnessBindResult extends Omit<BindResult, 'cells'> {
+  cells: Map<string, HarnessCell>;
+  /** cell id → the patch of the cell */
+  patches: Map<string, HarnessPatch>;
+  /** cell id → the uses of a cell that binds */
+  uses: Map<string, Use[]>;
+  /** cell id → use path → the series that the use selects for the cell */
+  series: Map<string, Map<UsePath, Series[]>>;
+  /** cell id → the YAML path of the `match` of the cell after its override */
+  matchOrigins: Map<string, string>;
+  /** cell id → each name that the bind read from another cell, with the cell that gave it */
+  inherited: Map<string, Map<string, AttrOrigin>>;
+  /** bound edge id → the capacity of each geometric direction */
+  capacity: Map<string, NonNullable<BoundCell['capacity']>>;
+  /** bound edge id → its measured end */
+  measured: Map<string, MeasuredEnd>;
+  /** cell id → use path → the resolved matchers of the use, or why the match fails */
+  resolved: Map<string, Map<UsePath, { matchers: ResolvedMatcher[] } | { problem: string; detail?: string }>>;
+}
+
+/** The resolved matchers of a use, or why its match fails, in the shape of the earlier `resolved` map. */
+function resolvedOf(use: BoundUse): { matchers: ResolvedMatcher[] } | { problem: string; detail?: string } {
+  const failed = use.matchProblem ?? (use.resolved ? undefined : use.problem);
+  return failed
+    ? { problem: failed.reason, ...(failed.detail ? { detail: failed.detail } : {}) }
+    : { matchers: use.resolved ?? [] };
+}
+
 /**
  * The bind of the panel (`binding/bind.ts`) for consumer scripts. Each patch is the patch of the panel, and it also answers
- * to the field names that earlier versions of the harness gave. The panel code has only the present names: the
- * earlier ones are added here and nowhere else.
+ * to the field names that earlier versions of the harness gave. The result has the bound cells of the panel and the
+ * earlier maps (`patches`, `uses`, `series`, `matchOrigins`, `inherited`, `capacity`, `measured`, `resolved`). The
+ * panel code has only the present names and shapes: the earlier ones are added here and nowhere else.
  */
-export function bind(input: BindInput): Omit<BindResult, 'patches'> & { patches: Map<string, HarnessPatch> } {
+export function bind(input: BindInput): HarnessBindResult {
   const bound = bindPanel(input);
-  const patches = new Map<string, HarnessPatch>();
-  for (const [id, patch] of bound.patches) {
-    patches.set(id, withEarlierNames(patch));
+  const out: HarnessBindResult = {
+    ...bound,
+    cells: bound.cells as Map<string, HarnessCell>,
+    patches: new Map(),
+    uses: new Map(),
+    series: new Map(),
+    matchOrigins: new Map(),
+    inherited: new Map(),
+    capacity: new Map(),
+    measured: new Map(),
+    resolved: new Map(),
+  };
+  for (const [id, cell] of bound.cells) {
+    if (cell.patch) {
+      out.patches.set(id, withEarlierNames(cell.patch));
+    }
+    // only a cell that binds has a class: a cell that cannot bind has only its patch
+    if (cell.cls) {
+      out.uses.set(
+        id,
+        cell.uses.map((u) => u.use)
+      );
+      out.series.set(id, new Map(cell.uses.map((u) => [u.use.path, u.series])));
+      out.resolved.set(id, new Map(cell.uses.map((u) => [u.use.path, resolvedOf(u)])));
+    }
+    if (cell.matchOrigin !== undefined) {
+      out.matchOrigins.set(id, cell.matchOrigin);
+    }
+    if (cell.inherited) {
+      out.inherited.set(id, cell.inherited);
+    }
+    if (cell.capacity) {
+      out.capacity.set(id, cell.capacity);
+    }
+    if (cell.measured) {
+      out.measured.set(id, cell.measured);
+    }
   }
-  return { ...bound, patches };
+  return out;
 }
 
 /** Parse a v4 match block, then resolve its cell attributes with the shared matcher. */
@@ -145,12 +217,19 @@ export function compileMatcher(
   return parsed.ok ? resolveBlock(parsed.block, attrs, cache) : parsed;
 }
 
+/**
+ * The context of a card as consumer scripts give it. Earlier versions read the config (`validated`), the panel data
+ * (`data`) and the settled refIds a second time; the card now reads all of it from the bound cells, so these fields
+ * are accepted and not read.
+ */
+export type HarnessCardContext = CardContext & { validated?: unknown; data?: unknown; settled?: unknown };
+
+/** The card of a cell (`interact/cardModel.ts`), with the context that consumer scripts give. */
+export function buildCard(cellId: string, bound: Pick<BindResult, 'cells'>, ctx: HarnessCardContext): CardModel {
+  return buildPanelCard(cellId, bound, ctx);
+}
+
 /** Read one bound use as a history row with the same rules as the v4 card. */
-export function historyOf(
-  cellId: string,
-  use: Use,
-  bound: Parameters<typeof chartRow>[1],
-  ctx: Parameters<typeof chartRow>[2]
-) {
+export function historyOf(cellId: string, use: Use, bound: Pick<BindResult, 'cells'>, ctx: HarnessCardContext) {
   return chartRow({ cellId, path: use.path, chart: { kind: 'history', query: use.refId } }, bound, ctx);
 }

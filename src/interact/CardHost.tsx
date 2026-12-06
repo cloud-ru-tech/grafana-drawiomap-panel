@@ -21,7 +21,7 @@ interface CardHostProps {
   /** The cell of the pinned card that the panel view read, and its model: the host builds no model a second time. */
   pinnedCell: string | undefined;
   pinnedModel: CardModel | undefined;
-  /** The bind result at the current clock: its patches name the cells that a card can show. */
+  /** The bind result at the current clock: a cell with a patch can show a card. */
   bound: BindResult;
   ctx: CardContext;
   /** Shift hides the hover card (the hover focus mode `on`). */
@@ -50,7 +50,7 @@ export function CardHost(props: CardHostProps) {
   const { store, cardRef, pinnedCell, pinnedModel, bound, ctx, width, height } = props;
   const card = useSyncExternalStore(store.subscribe, store.get);
   // the cell has no patch: the panel drops the state in the same render (a new diagram or new bindings)
-  const cell = card && bound.patches.has(card.cellId) ? card.cellId : undefined;
+  const cell = card && bound.cells.get(card.cellId)?.patch ? card.cellId : undefined;
   const fromPanel = !!card?.pinned && cell === pinnedCell;
   // The card resolves its rows only for the open cell. A data refresh updates it in place.
   const ownCell = fromPanel ? undefined : cell;

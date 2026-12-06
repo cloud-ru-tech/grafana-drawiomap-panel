@@ -52,12 +52,30 @@ const defaultInfo = (map: Record<string, QueryInfo> = {}): ((refId: string) => Q
     };
 };
 
-function run(over: Partial<BuildProblemsInput> = {}): ProblemItem[] {
+/** The inputs of a test: the patches and the uses of the cells, as two maps. `run` gives them as bound cells. */
+type RunInput = Partial<Omit<BuildProblemsInput, 'bound'>> & {
+  patches?: PatchMap;
+  bound?: { report: ReportEntry[]; uses: Map<string, Use[]> };
+};
+
+/** The bound cells of the patches and the uses: the cells with a patch first, in their order. */
+function cellsOf(patches: PatchMap, uses: Map<string, Use[]>): BuildProblemsInput['bound']['cells'] {
+  return new Map(
+    [...new Set([...patches.keys(), ...uses.keys()])].map((id) => [
+      id,
+      {
+        patch: patches.get(id),
+        uses: (uses.get(id) ?? []).map((use) => ({ use, snapshot: { state: 'empty' }, series: [] })),
+      },
+    ])
+  );
+}
+
+function run(over: RunInput = {}): ProblemItem[] {
   const patches: PatchMap = over.patches ?? new Map();
   const ids = [...patches.keys()];
   return buildProblems({
-    patches,
-    bound: over.bound ?? { report: [], uses: new Map() },
+    bound: { report: over.bound?.report ?? [], cells: cellsOf(patches, over.bound?.uses ?? new Map()) },
     config: over.config ?? null,
     index: over.index ?? indexOf(...ids),
     data: over.data ?? { timeRange: defaultRange() },

@@ -53,7 +53,6 @@ const KNOWN_UPWARD_EDGES = [
   'options/lazyEditors.tsx -> editor/lazyChunk.tsx',
   'query/reduce.ts -> binding/units.ts',
   'query/seriesIndex.ts -> binding/report.ts',
-  'stage/useBoundDiagram.ts -> interact/cardModel.ts',
   'stage/useBoundDiagram.ts -> visuals/useSampleStale.ts',
   'stage/useStagePaint.ts -> visuals/useOsDark.ts',
   'types.ts -> binding/status.ts',

@@ -16,7 +16,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bindContextFor } from '../binding/context';
-import { bind } from '../binding/bind';
+import { bind, type BoundUse } from '../binding/bind';
 import { validateConfig } from '../model/validate';
 import type { Status } from '../binding/status';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
@@ -76,7 +76,7 @@ function card(cls: Record<string, unknown>, frames: DataFrame[], over: Partial<C
   const validated = validateConfig({ version: 4, classes: { rtr: { match: { key: 'job' }, ...cls } } });
   const data = panelData(frames);
   const bound = bind({ index, validated, data, ctx: bindCtx });
-  const ctx: CardContext = { theme, replaceVariables: (s) => s, index, validated, data, ...over };
+  const ctx: CardContext = { theme, replaceVariables: (s) => s, index, ...over };
   return buildCard('rtr', bound, ctx);
 }
 
@@ -365,8 +365,13 @@ describe('opensCard', () => {
       return { refId: 'tx', labels: job, field, frameIndex: 0, fieldIndex: 1, times: [0], values: [1] };
     };
     const links = [{ title: 'Interface details', url: '/d/iface' }];
-    expect(opensCard(bare(), new Map([['classes.lan.up', [series({ links })]]]))).toBe(true);
-    expect(opensCard(bare(), new Map([['classes.lan.up', [series({})]]]))).toBe(false);
-    expect(opensCard(bare(), new Map([['classes.lan.up', []]]))).toBe(false);
+    const up = (list: Series[]): BoundUse => ({
+      use: { kind: 'up', refId: 'tx', match: {}, path: 'classes.lan.up' },
+      snapshot: { state: 'empty' },
+      series: list,
+    });
+    expect(opensCard(bare(), [up([series({ links })])])).toBe(true);
+    expect(opensCard(bare(), [up([series({})])])).toBe(false);
+    expect(opensCard(bare(), [up([])])).toBe(false);
   });
 });

@@ -4,17 +4,21 @@ import type { Use } from '../binding/uses';
 import type { CellIndex } from '../types';
 import type { QueryFailure } from './queryFailures';
 import type { ReportGroup } from './reportView';
-import { cellsOfRefIds, failureCells, groupCells, inIndex } from './problemCells';
+import { cellsOfRefIds, failureCells, groupCells, inIndex, type CellUses } from './problemCells';
 
 const bindsTo = (refId: string, kind: Use['kind'] = 'status'): Use =>
   ({ kind, refId, match: {}, path: `x.${refId}` }) as Use;
 /** cell id -> its uses: a and b read `up`, l reads `tx` and `rx`, c reads nothing */
-const uses = new Map<string, Use[]>([
-  ['a', [bindsTo('up')]],
-  ['b', [bindsTo('up'), bindsTo('cpu', 'row')]],
-  ['l', [bindsTo('tx', 'up'), bindsTo('rx', 'down')]],
-  ['c', []],
-]);
+const uses: CellUses = new Map(
+  (
+    [
+      ['a', [bindsTo('up')]],
+      ['b', [bindsTo('up'), bindsTo('cpu', 'row')]],
+      ['l', [bindsTo('tx', 'up'), bindsTo('rx', 'down')]],
+      ['c', []],
+    ] as Array<[string, Use[]]>
+  ).map(([id, list]) => [id, { uses: list.map((use) => ({ use })) }])
+);
 const group = (...entries: ReportEntry[]): ReportGroup => ({ entries, uses: [] });
 
 describe('the cells of a warning', () => {

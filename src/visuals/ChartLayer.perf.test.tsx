@@ -139,9 +139,17 @@ function mapStage() {
   };
   const data: PanelData = { state: LoadingState.Done, series, timeRange, request };
   const bound = bind({ index: cells, validated, data, ctx: bindCtx });
-  const ctx: CardContext = { theme, replaceVariables: (v) => v, index: cells, validated, data };
+  const ctx: CardContext = { theme, replaceVariables: (v) => v, index: cells };
   const view = render(
-    <ChartLayer root={root} cells={cells} viewport={host} charts={chartUses(bound)} bound={bound} ctx={ctx} />
+    <ChartLayer
+      root={root}
+      cells={cells}
+      viewport={host}
+      charts={chartUses(bound)}
+      bound={bound}
+      ctx={ctx}
+      timeRange={timeRange}
+    />
   );
   const plane = () => host.querySelector<HTMLElement>('[data-dmap-chart-layer] > div')!;
   return { host, root, cells, reads, view, plane };

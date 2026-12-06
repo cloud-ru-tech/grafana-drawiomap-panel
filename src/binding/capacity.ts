@@ -142,7 +142,7 @@ function attrPair(cap: string | undefined, alt: string | undefined, cellId: stri
  * The capacity of a link, per geometric direction (spec 3.8.4, I14): for each direction the first of the
  * `capacity` refId of the class, the cell attribute `cap`, the cell attribute `capacity`, the same two attributes of
  * the measured end cell, else none (the half shows the raw rate and no percent). The one place of this chain: the
- * bind computes it once for each link, the halves and the card read it from `BindResult.capacity`. A speed that
+ * bind computes it once for each link, the halves and the card read it from the bound cell (`BoundCell.capacity`). A speed that
  * falls through gives `capacity-fallback` with the reason; a `cap` (or a `capacity` when `cap` is absent) that does not
  * parse gives `bad-cap` and does not fall through to the end; two attributes with different values give
  * `cap-conflict`. The entries of the link name the link, those of the end cell name the end cell. The capacities
