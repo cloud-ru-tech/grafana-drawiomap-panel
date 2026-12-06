@@ -18,13 +18,14 @@ import type { BindInputV4, BindResultV4 } from '../binding/bindV4';
 import { effectiveClass } from '../binding/classes';
 import { diagramTitle } from '../binding/diagramTitle';
 import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
-import { cadenceOf, freshnessMs, staleCheck } from '../binding/freshness';
+import { freshnessMs, staleCheck } from '../binding/freshness';
 import { linkFeeds } from '../binding/linkFeeds';
 import { isAllowedUrl, opensApp } from '../binding/url';
-import { directionHistory, isInstant, shownField, snapshotV4 } from '../binding/rowData';
+import { directionHistory, shownField } from '../binding/rowData';
 import { defaultReduce } from '../binding/units';
 import type { Use } from '../binding/uses';
 import { reduceAcross, unitFactors } from '../query/reduce';
+import { panelQueries } from '../query/panelQueries';
 import type { QuerySnapshot, Series } from '../query/snapshot';
 import type { ChartV4, RowV4 } from '../model/v4';
 import type { UsePath } from '../binding/report';
@@ -312,16 +313,16 @@ function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseR
   const cls = bind === undefined ? undefined : ctx.validated.classes.get(bind);
   const eff = cls && config ? effectiveClass(cls, config.overrides[cellId], cellId) : undefined;
   const uses = bound.uses.get(cellId) ?? [];
-  const targets = ctx.data.request ? new Set(ctx.data.request.targets.map((t) => t.refId)) : undefined;
+  const panel = panelQueries(ctx.data, ctx.settled);
 
   const dataOf = (path: string): UseData | undefined => {
     const use = uses.find((u) => u.path === path);
     if (!use) {
       return undefined;
     }
-    const snapshot = snapshotV4(ctx.data, use.refId, ctx.settled);
+    const snapshot = panel.query(use.refId);
     const series = bound.series.get(cellId)?.get(path) ?? [];
-    if (targets && !targets.has(use.refId)) {
+    if (panel.hasTargets && !panel.has(use.refId)) {
       return { use, snapshot, series, problem: 'Unknown query' };
     }
     for (const entry of bound.report) {
@@ -348,11 +349,11 @@ function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseR
       if (!eff || !config || d.problem || d.snapshot.state !== 'ready') {
         continue;
       }
+      const query = panel.query(d.use.refId);
       const check = staleCheck(d.series, {
-        timeRange: ctx.data.timeRange,
-        request: ctx.data.request,
-        freshnessMs: freshnessMs(eff.freshness ?? config.freshness, cadenceOf(d.use.refId, ctx.data.request, d.series)),
-        instant: isInstant(ctx.data, d.use.refId),
+        range: panel.range,
+        freshnessMs: freshnessMs(eff.freshness ?? config.freshness, query.cadenceMs),
+        instant: query.instant,
       });
       stale ||= check.stale;
       if (check.deadline !== undefined) {

@@ -1,5 +1,6 @@
 import type { DataQueryError, DataQueryRequest, ScopedVars } from '@grafana/data';
 import type { DataQuery, DataSourceRef } from '@grafana/schema';
+import { expressionOf, panelErrors, queryTargets } from '../query/panelQueries';
 import { CAPACITY_QUERY_FAILED } from '../binding/capacity';
 import type { ReportEntry } from '../binding/report';
 
@@ -61,8 +62,6 @@ export interface QueryFailure {
   queries: Array<{ refId: string; expression?: string; unused?: boolean }>;
 }
 
-/** The text fields that the common datasources use for the query (Prometheus, Loki, SQL, Graphite, Elasticsearch). */
-const EXPRESSION_FIELDS = ['expr', 'query', 'rawSql', 'rawQuery', 'target', 'queryText'] as const;
 /** A long expression is cut: the problem list is narrow. */
 const MAX_EXPRESSION = 160;
 /** A problem lists at most this many queries of one datasource; the rest is a count. */
@@ -82,7 +81,7 @@ export function describeQueries(
   name: (ref: DataSourceRef | string) => string | undefined,
   interpolate: (text: string, scopedVars?: ScopedVars) => string = (t) => t
 ): (refId: string) => QueryInfo {
-  const targets = new Map<string, DataQuery>((request?.targets ?? []).map((t) => [t.refId, t]));
+  const targets = queryTargets(request?.targets);
   const apply = (text: string) => interpolate(text, request?.scopedVars);
   const resolve = (ref: DataSourceRef | string): DataSourceRef | string => {
     if (typeof ref === 'string') {
@@ -108,9 +107,7 @@ export function describeQueries(
         }
       }
     }
-    const raw = EXPRESSION_FIELDS.map((f) => (target as unknown as Record<string, unknown> | undefined)?.[f]).find(
-      (v): v is string => typeof v === 'string' && v.trim() !== ''
-    );
+    const raw = expressionOf(target);
     const text = raw === undefined ? undefined : apply(raw).replace(/\s+/g, ' ').trim();
     const expression = text && text.length > MAX_EXPRESSION ? `${text.slice(0, MAX_EXPRESSION - 1)}…` : text;
     return { datasource, datasourceKind, expression };
@@ -164,29 +161,27 @@ export function classifyFailure(message: string): { kind: FailureCauseKind; stat
 /**
  * The failed queries of a bind report, with the error of each from the panel data. A refId with an error of its own
  * gets that error. A refId that failed with an error that has no refId (or with no error text) gets the request-wide
- * error. Grafana 12.3 and 12.4 set only the deprecated `error` for a request that threw. A query of the request that
- * no cell uses is not in the report: its failure comes from the errors, marked `unused`.
+ * error (`panelErrors`). A query of the request that no cell uses is not in the report: its failure comes from the
+ * errors, marked `unused`.
  */
 export function failedQueries(
   report: readonly ReportEntry[],
   data: { errors?: DataQueryError[]; error?: DataQueryError; request?: { targets?: DataQuery[] } }
 ): FailedQuery[] {
-  const errors = [...(data.errors ?? []), ...(data.error ? [data.error] : [])];
+  const { byRefId, requestWide } = panelErrors(data);
   const out: FailedQuery[] = [];
   for (const entry of report) {
     if (entry.kind !== 'query-unavailable' || entry.state !== 'error') {
       continue;
     }
-    const own = errors.find((e) => e.refId === entry.refId);
-    const wide = errors.find((e) => !e.refId);
+    const own = byRefId.get(entry.refId);
     out.push(
       own
         ? { refId: entry.refId, message: own.message || entry.message }
-        : { refId: entry.refId, message: wide?.message || entry.message, requestWide: true }
+        : { refId: entry.refId, message: requestWide?.message || entry.message, requestWide: true }
     );
   }
   const reported = new Set(report.flatMap((entry) => (entry.kind === 'query-unavailable' ? [entry.refId] : [])));
-  const wide = errors.find((e) => !e.refId);
   const targets = data.request?.targets ?? [];
   // A Grafana expression and its inputs: a failed input fails the expression, and the expression warns if it is used.
   const expressions = targets.filter(isExpression);
@@ -195,11 +190,16 @@ export function failedQueries(
     if (target.hide || reported.has(target.refId) || isExpression(target) || inputs.has(target.refId)) {
       continue;
     }
-    const own = errors.find((e) => e.refId === target.refId);
+    const own = byRefId.get(target.refId);
     if (own) {
       out.push({ refId: target.refId, message: own.message ?? 'Query failed', unused: true });
-    } else if (wide) {
-      out.push({ refId: target.refId, message: wide.message ?? 'Query failed', requestWide: true, unused: true });
+    } else if (requestWide) {
+      out.push({
+        refId: target.refId,
+        message: requestWide.message ?? 'Query failed',
+        requestWide: true,
+        unused: true,
+      });
     }
   }
   return out;

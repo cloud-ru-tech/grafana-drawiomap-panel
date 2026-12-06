@@ -1,13 +1,13 @@
-import { FieldType, LoadingState, type Field, type PanelData } from '@grafana/data';
+import { FieldType, type Field } from '@grafana/data';
 import type { HistoryModel } from '../query/frames';
-import { panelSnapshot } from '../query/panelSnapshot';
+import { PANEL_QUERY_FAILED } from '../query/panelQueries';
 import { alignUpdown, reduceAcross, type AcrossReduce } from '../query/reduce';
 import type { QuerySnapshot, Series } from '../query/snapshot';
 import { defaultReduce } from './units';
 
 /**
- * The helpers that the bind and the card share for the data of one use: the snapshot of a refId, the display field of
- * a row, the instant check and the history of an `updown` direction.
+ * The helpers that the bind and the card share for the data of one use: the display field of a row and the history of
+ * an `updown` direction.
  */
 
 /** The value fields of a row, a text or a chart that format a value. */
@@ -54,35 +54,6 @@ function shownFieldOf(field: Field, show: Show): Field {
   return { ...field, config, display: undefined };
 }
 
-/** A target with `instant` and no `range` is never stale (spec 3.5 step 3). */
-export function isInstant(data: PanelData, refId: string): boolean {
-  const target = data.request?.targets.find((t) => t.refId === refId) as
-    { instant?: unknown; range?: unknown } | undefined;
-  return target?.instant === true && target.range !== true;
-}
-
-/** A refId whose frames have not arrived yet (A18): the first load, a refresh, a stream. */
-export const isLoading = (data: PanelData) =>
-  data.state === LoadingState.Loading ||
-  data.state === LoadingState.NotStarted ||
-  data.state === LoadingState.Streaming;
-
-const LOADING: QuerySnapshot = { state: 'loading' };
-const CACHED_EMPTY: QuerySnapshot = { state: 'empty' };
-
-/**
- * The snapshot of one refId. While the panel loads, a refId that has not settled yet and has no frame is `loading`,
- * not `empty` (A18). A refId in `settled` already completed an earlier load, so its previous empty result stays
- * `empty` during a refresh instead of flickering to `loading`.
- */
-export function snapshotV4(data: PanelData, refId: string, settled?: ReadonlySet<string>): QuerySnapshot {
-  const snapshot = panelSnapshot(data, refId);
-  if (settled?.has(refId)) {
-    return snapshot.state === 'loading' && data.state === LoadingState.Loading ? CACHED_EMPTY : snapshot;
-  }
-  return snapshot.state === 'empty' && isLoading(data) ? LOADING : snapshot;
-}
-
 /**
  * The values of one series that alignUpdown gives back unchanged: each value is null or finite. A negative zero stays
  * only for the max reduce: a sum or a mean adds it to zero. indexSeries gives such values, a unit conversion may not.
@@ -104,8 +75,13 @@ export function directionHistory(
   r: { snapshot: QuerySnapshot; series: Series[] },
   reduce?: AcrossReduce
 ): HistoryModel {
-  if (r.snapshot.state !== 'ready' || !r.series.length) {
-    return r.snapshot.state === 'ready' ? { state: 'empty' } : r.snapshot;
+  const { state } = r.snapshot;
+  if (state === 'error') {
+    // the history never carries the error text of the datasource: the problem list shows it
+    return { state, message: PANEL_QUERY_FAILED };
+  }
+  if (state !== 'ready' || !r.series.length) {
+    return { state: state === 'loading' ? 'loading' : 'empty' };
   }
   const first = r.series[0];
   const how = reduce ?? defaultReduce(first.field.config.unit);

@@ -2,7 +2,8 @@ import { formattedValueToString, type Field, type PanelData } from '@grafana/dat
 import type { MatchV4 } from '../model/v4';
 import type { validateConfig } from '../model/validate';
 import { reduceAcross } from '../query/reduce';
-import { equalityKey, indexSeries } from '../query/seriesIndex';
+import { equalityKey } from '../query/seriesIndex';
+import { panelQueries } from '../query/panelQueries';
 import type { QuerySnapshot, Series } from '../query/snapshot';
 import type {
   BindContext,
@@ -30,13 +31,13 @@ import {
 } from './identity';
 import { scaleSpeedWidths } from './linkWidth';
 import { halfState } from './engine';
-import { cadenceOf, freshnessMs, staleCheck } from './freshness';
+import { freshnessMs, staleCheck } from './freshness';
 import { linkFeeds } from './linkFeeds';
 import { createRegexCache, parseMatchBlock, resolveBlock, type ParseResult, type ResolvedMatcher } from './matcher';
 import type { ReportEntry, UsePath } from './report';
 import type { StaleAge, Status, StatusProblemKind } from './status';
 import { NO_DATA_TEXT, statusOfUse } from './statusV4';
-import { directionHistory, isInstant, shownField, snapshotV4 } from './rowData';
+import { directionHistory, shownField } from './rowData';
 import { resolveTemplateV4, type TemplateScopeV4 } from './template';
 import { defaultReduce } from './units';
 import { fieldPath, LINK_FIELDS, listUses, type Use } from './uses';
@@ -158,8 +159,6 @@ interface Query {
   series: Series[];
   /** the series that at least one cell selects */
   selected: Set<Series>;
-  /** the cadence of the refId, found on first use: without a request step it scans every sample of every series */
-  cadence?: { ms: number | undefined };
 }
 
 /** A match block of one refId, parsed once per bind, with its label-tuple map built on first use. */
@@ -260,7 +259,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
   }
   const deadlines = new Set<number>();
   const regexCache = createRegexCache();
-  const targets = data.request ? new Set(data.request.targets.map((t) => t.refId)) : undefined;
+  const panel = panelQueries(data, input.settled);
   const queries = new Map<string, Query>();
   const blocks = new Map<string, Block>();
   let endContext: EndContext | undefined;
@@ -283,29 +282,16 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     if (found) {
       return found;
     }
-    const snapshot = snapshotV4(data, refId, input.settled);
-    found = { snapshot, series: [], selected: new Set() };
+    const snapshot = panel.query(refId);
+    found = { snapshot, series: snapshot.series, selected: new Set() };
     if (snapshot.state === 'error') {
-      // Grafana 12.3 and 12.4 set only the deprecated `error` for a request that threw (see panelSnapshot)
-      // eslint-disable-next-line @typescript-eslint/no-deprecated
-      const errors = [...(data.errors ?? []), ...(data.error ? [data.error] : [])];
-      const error = errors.find((e) => e.refId === refId) ?? errors.find((e) => !e.refId);
-      const message = error?.message ?? snapshot.message;
-      report.once({ kind: 'query-unavailable', refId, state: 'error', message });
+      report.once({ kind: 'query-unavailable', refId, state: 'error', message: snapshot.message });
     } else if (snapshot.state === 'loading') {
       report.once({ kind: 'query-unavailable', refId, state: 'loading', message: 'Loading data' });
-    } else if (snapshot.state === 'ready') {
-      const indexed = indexSeries(snapshot.frames, refId);
-      found.series = indexed.series;
-      indexed.report.forEach((entry) => report.once(entry));
     }
+    snapshot.report.forEach((entry) => report.once(entry));
     queries.set(refId, found);
     return found;
-  };
-
-  const cadenceOfQuery = (refId: string, q: Query): number | undefined => {
-    q.cadence ??= { ms: cadenceOf(refId, data.request, q.series) };
-    return q.cadence.ms;
   };
 
   const blockOf = (use: Use): Block => {
@@ -480,7 +466,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     out.resolved.set(meta.id, resolved);
 
     for (const use of uses) {
-      const unknown = targets && !targets.has(use.refId);
+      const unknown = panel.hasTargets && !panel.has(use.refId);
       const q = unknown ? { snapshot: NO_TARGET, series: [], selected: new Set<Series>() } : query(use.refId);
       const key = selections && JSON.stringify([use.refId, use.match]);
       let selection = key === undefined ? undefined : selections!.get(key);
@@ -636,13 +622,12 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     if (r.problem || r.snapshot.state !== 'ready') {
       return status;
     }
-    const q = query(use.refId);
-    const limitMs = freshnessMs(eff.freshness ?? config!.freshness, cadenceOfQuery(use.refId, q));
+    const q = panel.query(use.refId);
+    const limitMs = freshnessMs(eff.freshness ?? config!.freshness, q.cadenceMs);
     const check = staleCheck(r.series, {
-      timeRange: data.timeRange,
-      request: data.request,
+      range: panel.range,
       freshnessMs: limitMs,
-      instant: isInstant(data, use.refId),
+      instant: q.instant,
     });
     if (check.reason !== undefined) {
       return missingStatus(check.reason, use.refId, 'missing-timestamp');
