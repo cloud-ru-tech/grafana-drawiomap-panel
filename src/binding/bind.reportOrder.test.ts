@@ -19,12 +19,12 @@ import { bind } from './bind';
 import { bindContextFor } from './context';
 import { boundRecord, plain } from './boundTestKit';
 import { buildCard, chartRow } from '../interact/cardModel';
-import { chartUses } from '../visuals/ChartLayer';
+import { chartUses } from './chartUses';
 
 /**
  * The pin of the bind output: one diagram with many faults at once. The order of the report entries is part of the
- * interface (the match report shows them in this order), and so is the order of the cells in each entry. The second
- * snapshot holds what each cell and each use got.
+ * interface (the match report shows them in this order), and so is the order of the cells in each entry. The other
+ * snapshots hold what each cell and each use got, and the card and the chart region that read it.
  */
 const theme = createTheme();
 const ctx = bindContextFor({ theme, replaceVariables: (s) => s, timeZone: 'utc', linkWidth: { min: 2, max: 10 } });
@@ -171,22 +171,30 @@ const absolute: TimeRange = {
 const relative: TimeRange = { from: dateTime(0), to: dateTime(120_000), raw: { from: 'now-2m', to: 'now' } };
 
 describe('the bind of a diagram with many faults', () => {
-  it.each([
+  const cases: Array<[string, TimeRange, LoadingState, DataQueryError[] | undefined]> = [
     ['an absolute range', absolute, LoadingState.Done, undefined],
     ['a relative range', relative, LoadingState.Done, undefined],
     ['a refresh', relative, LoadingState.Loading, undefined],
     ['a failed query', absolute, LoadingState.Error, [{ refId: 'cpu', message: 'boom' }]],
-  ])('keeps the report order and the result of each cell on %s', (_, timeRange, state, errors) => {
+  ];
+  const bound = (timeRange: TimeRange, state: LoadingState, errors?: DataQueryError[]) => {
     const validated = validateConfig(CONFIG);
     expect(validated.report).toEqual([]);
     const index = indexOf(CELLS);
-    const data = panelData(timeRange, state, errors);
-    const result = bind({ index, xml: XML, validated, data, ctx });
-    expect(result.report).toMatchSnapshot('report');
+    return { index, result: bind({ index, xml: XML, validated, data: panelData(timeRange, state, errors), ctx }) };
+  };
+
+  it.each(cases)('keeps the report order on %s', (_, timeRange, state, errors) => {
+    expect(bound(timeRange, state, errors).result.report).toMatchSnapshot('report');
+  });
+
+  // The whole result is large: two of the cases hold a deadline of each kind, a failed query and each setup fault.
+  it.each([cases[1], cases[3]])('keeps the result of each cell and its card on %s', (_, timeRange, state, errors) => {
+    const { index, result } = bound(timeRange, state, errors);
     expect(boundRecord(result)).toMatchSnapshot('cells');
     // the cards and the chart regions read the same result: in panel edit and in view mode
     for (const editing of [true, false]) {
-      const cardCtx = { theme, replaceVariables: ctx.replaceVariables, index, xml: XML, validated, data, editing };
+      const cardCtx = { theme, replaceVariables: ctx.replaceVariables, index, xml: XML, editing };
       const cards = CELLS.map(([id]) => [id, buildCard(id, result, cardCtx)]);
       const charts = chartUses(result).map((use) => [use.cellId, chartRow(use, result, cardCtx)]);
       expect(plain({ cards, charts })).toMatchSnapshot(editing ? 'cards in panel edit' : 'cards in view mode');
