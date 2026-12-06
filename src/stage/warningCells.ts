@@ -3,30 +3,6 @@ import type { CellIndex } from '../types';
 import type { QueryFailure } from './queryFailures';
 import { entryTarget, type ReportGroup } from './reportView';
 
-/**
- * One warning of the badge: its text (the first line is the short line, the lines after it are the details) and the
- * cells of the diagram that it is about. A panel-level warning (the config, the YAML, the series, the SVG) has no
- * cells: its row in the warning list lights nothing on the map.
- */
-export interface WarningItem {
-  /**
-   * The identity of the warning across a refresh: not its text, which has counts. The list keeps the row (its focus
-   * and its light) while the key stays.
-   */
-  key: string;
-  /** Other identities of the same warning (a report group that merged): a row that lost its key finds it by them. */
-  ids?: readonly string[];
-  text: string;
-  cells: readonly string[];
-}
-
-/** A warning about the whole panel: no cells. The key is the text, or `key` when the text has a count. */
-export const panelWarning = (text: string, key = text): WarningItem => ({
-  key: JSON.stringify(['panel', key]),
-  text,
-  cells: [],
-});
-
 /** The key of a failed query group: its datasource and its cause (not the count of its queries). */
 export const failureKey = (failure: QueryFailure): string =>
   JSON.stringify(['failure', failure.datasourceKind, failure.datasource, failure.causeKind, failure.status ?? null]);

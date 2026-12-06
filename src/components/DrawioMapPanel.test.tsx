@@ -978,8 +978,8 @@ describe('DrawioMapPanel live zoom', () => {
       expect(svgEl.getAttribute('height')).toBe('886.6px');
       expect(svgEl.getAttribute('viewBox')).toBe('0 0 1178 682');
       expect(stage.style.overflow).toBe('auto');
-      // the status band is not in the scroll container
-      expect(stage.contains(screen.queryByTestId('dmap-status-band'))).toBe(false);
+      // the problem icon floats above the scroll container
+      expect(stage.contains(screen.queryByTestId('dmap-problem-icon'))).toBe(false);
     });
 
     it('fit-width: the height is the sheet height times the minimum scale', async () => {
@@ -1041,7 +1041,7 @@ describe('DrawioMapPanel live zoom', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  // a saved rule of version 1 gives the warning badge
+  // a saved rule of version 1 gives the problem icon in panel edit
   const withWarning = (legend?: Options['legend']) =>
     props({ options: { ...options, ...(legend ? { legend } : {}), rules: [{ name: 'old' }] } });
 
@@ -1141,7 +1141,7 @@ describe('DrawioMapPanel live zoom', () => {
     await waitFor(() => expect(top()).toBe(rowTop + 32 + 4));
   });
 
-  it('on a narrow panel the top-right legend goes below the reset button and the badge', async () => {
+  it('on a narrow panel the top-right legend goes below the reset button and the problem icon', async () => {
     const { wrapper } = await setup({
       ...withWarning({ show: true, corner: 'top-right' }),
       width: 400,
@@ -1160,14 +1160,14 @@ describe('DrawioMapPanel live zoom', () => {
   });
 
   describe.each(['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const)('legend in the %s corner', (c) => {
-    it('does not cover the reset button, the warning badge or the right-hand menu area', async () => {
+    it('does not cover the reset button, the problem icon or the right-hand menu area', async () => {
       const { wrapper } = await setup(withWarning({ show: true, corner: c }));
       wheel(wrapper, { deltaY: -10, ctrlKey: true });
       const btn = await screen.findByRole('button', { name: 'Reset zoom' });
       const corner = screen.getByTestId('dmap-corner');
       const legend = screen.getByTestId('dmap-legend');
       expect(legend.getAttribute('data-dmap-corner')).toBe(c);
-      // its own corner: not in the top-left stack. The top-left legend starts below the button and the badge.
+      // its own corner: not in the top-left stack. The top-left legend starts below the button and the problem icon.
       expect(corner.contains(legend)).toBe(false);
       if (c === 'top-left') {
         expect(legend.style.left).toBe('4px');

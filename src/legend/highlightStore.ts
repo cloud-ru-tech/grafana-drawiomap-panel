@@ -6,14 +6,14 @@ export interface HighlightState {
   /** The marks of the active legend row of the diagram; null: no row. */
   rows: RowMarks | null;
   /**
-   * The last claim of a warning row or a status band row (a pointer enter or a focus): the list of the row, the token
-   * of the claim and the cells of the row now (empty: a row that lights nothing); null: no row.
+   * The last claim of a problem list row (a pointer enter or a focus): the owner of the row, the token of the claim
+   * and the cells of the row now (empty: a row that lights nothing); null: no row.
    */
   warning: { owner: WarningOwner; token: number; cells: readonly string[] } | null;
 }
 
-/** The list that lights a warning: the pinned warning list or the status band. */
-export type WarningOwner = 'list' | 'band';
+/** The list that lights a problem row: the pinned problem list. */
+export type WarningOwner = 'list';
 
 export interface HighlightStore {
   /** The same object until a change. */

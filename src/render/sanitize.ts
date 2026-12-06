@@ -4,7 +4,6 @@ export interface SanitizeResult {
   svg: string;
   removed: { elements: number; attributes: number; images: number };
   foreignObjects: number;
-  warnings: string[];
 }
 
 import { extractThemeVars } from './themeVars';
@@ -134,12 +133,6 @@ export function sanitizeSvgUncached(text: string): SanitizeResult {
     throw new Error('Not an SVG document');
   }
   const foreignObjects = svg.querySelectorAll('foreignObject').length;
-  const warnings: string[] = [];
-  if (foreignObjects) {
-    warnings.push(
-      `${foreignObjects} HTML labels (foreignObject). Turn off Formatted Text (html=0) on labels for smaller, native text.`
-    );
-  }
   // XML serialisation: the output must parse again as image/svg+xml (stored diagrams are sanitised twice).
   // Literal xmlns attributes (e.g. on HTML label divs) make XMLSerializer write xmlns twice; it declares namespaces itself.
   for (const el of [svg, ...Array.from(svg.querySelectorAll('*'))]) {
@@ -151,7 +144,7 @@ export function sanitizeSvgUncached(text: string): SanitizeResult {
     const current = (svg.getAttribute('style') ?? '').trim();
     svg.setAttribute('style', current ? `${current}${current.endsWith(';') ? '' : ';'} ${decls}` : decls);
   }
-  return { svg: new XMLSerializer().serializeToString(svg), removed, foreignObjects, warnings };
+  return { svg: new XMLSerializer().serializeToString(svg), removed, foreignObjects };
 }
 
 /**
@@ -180,7 +173,6 @@ const copyOf = (r: SanitizeResult): SanitizeResult => ({
   svg: r.svg,
   removed: { ...r.removed },
   foreignObjects: r.foreignObjects,
-  warnings: [...r.warnings],
 });
 
 /**

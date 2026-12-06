@@ -23,7 +23,7 @@ export interface RowHandlers {
   onBlur: () => void;
 }
 
-/** The warning light of one list (the warning list or the status band): see `HighlightStore.claimWarning`. */
+/** The problem highlight of the pinned problem list: see `HighlightStore.claimWarning`. */
 export interface RowLight {
   claim(cells: readonly string[]): number;
   update(token: number, cells: readonly string[]): void;
@@ -51,12 +51,11 @@ export function rowLight(store: HighlightStore, owner: WarningOwner): RowLight {
 const SEP = '\u0000';
 
 /**
- * The rows of one list light their cells with `light`. A pointer enter or a focus on a row claims the light, also
- * from a row of the other list: the last claim wins. A leave or a blur releases only the claim of its own row. The
- * cells come from the current rows, so a refresh that changes the cells of the claimed row lights the new cells, but
- * only while that claim is the last one. A row that goes (a refresh, a new diagram, the list or the band closes)
- * releases its claim: React sends no leave or blur for a removed element. A row with no cells claims the light and
- * lights nothing.
+ * The rows of the problem list light their cells with `light`. A pointer enter or a focus on a row claims the light:
+ * the last claim wins. A leave or a blur releases only the claim of its own row. The cells come from the current rows,
+ * so a refresh that changes the cells of the claimed row lights the new cells, but only while that claim is the last
+ * one. A row that goes (a refresh, a new diagram, or the list closes) releases its claim: React sends no leave or blur
+ * for a removed element. A row with no cells claims the light and lights nothing.
  */
 export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key: string) => RowHandlers {
   // the claim of this list: the key of the row at the claim (it never changes), the key of the row that has it now
@@ -87,7 +86,7 @@ export function useRowHighlight(rows: readonly LitRow[], light?: RowLight): (key
       held.current = null;
     }
   }, [cells, rowKey, light]);
-  // the list or the band goes: release its claim
+  // the list goes: release its claim
   useEffect(() => {
     const claim = held;
     return () => {

@@ -68,10 +68,18 @@ export const isLoading = (data: PanelData) =>
   data.state === LoadingState.Streaming;
 
 const LOADING: QuerySnapshot = { state: 'loading' };
+const CACHED_EMPTY: QuerySnapshot = { state: 'empty', fetchedAt: 0, fromCache: true };
 
-/** The snapshot of one refId. While the panel loads, a refId with no frame is `loading`, not `empty` (A18). */
-export function snapshotV4(data: PanelData, refId: string): QuerySnapshot {
+/**
+ * The snapshot of one refId. While the panel loads, a refId that has not settled yet and has no frame is `loading`,
+ * not `empty` (A18). A refId in `settled` already completed an earlier load, so its previous empty result stays
+ * `empty` (`fromCache: true`) during a refresh instead of flickering to `loading`.
+ */
+export function snapshotV4(data: PanelData, refId: string, settled?: ReadonlySet<string>): QuerySnapshot {
   const snapshot = panelSnapshot(data, refId);
+  if (settled?.has(refId)) {
+    return snapshot.state === 'loading' && data.state === LoadingState.Loading ? CACHED_EMPTY : snapshot;
+  }
   return snapshot.state === 'empty' && isLoading(data) ? LOADING : snapshot;
 }
 

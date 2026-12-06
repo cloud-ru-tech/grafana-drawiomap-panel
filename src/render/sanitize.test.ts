@@ -104,14 +104,12 @@ describe('sanitizeSvg: draw.io export', () => {
     expect(r.removed.images).toBe(52);
     expect(r.svg).not.toMatch(/<image[^>]*data:image\/png/);
     expect(r.foreignObjects).toBeGreaterThan(0);
-    expect(r.warnings[0]).toMatch(/foreignObject/);
     expect(r.svg.length).toBeLessThan(legacy.length / 2);
   });
-  it('passes native text labels through with no warning', () => {
+  it('passes native text labels through with zero foreignObject count', () => {
     const r = sanitizeSvg(l3);
     expect(r.foreignObjects).toBe(0);
     expect(r.removed.images).toBe(0);
-    expect(r.warnings).toEqual([]);
     expect((r.svg.match(/<text/g) ?? []).length).toBe((l3.match(/<text/g) ?? []).length);
   });
   it('keeps data-cell-id, data-meta-*, pointer-events and light-dark styles', () => {
@@ -139,7 +137,6 @@ describe('sanitizeSvg: idempotence', () => {
   it('produces output that sanitizes again without a parse error', () => {
     const once = sanitizeSvg(legacy);
     const twice = sanitizeSvg(once.svg);
-    expect(twice.warnings.join(' ')).not.toMatch(/Not an SVG/i);
     expect(twice.svg).toContain('data-cell-id="pg-node~rtr-a"');
     expect(twice.foreignObjects).toBe(once.foreignObjects);
   });

@@ -1,6 +1,7 @@
 import { createTheme, type GrafanaTheme2 } from '@grafana/data';
 import type { CellEntry, CellIndex, CellPatch, HalfState, PatchMap } from '../types';
 import { diagramTitle } from '../binding/diagramTitle';
+import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
 import {
   alphaOf,
   linkStatusPaint,
@@ -288,14 +289,26 @@ function tag(
   patch: CellPatch,
   target: string | undefined,
   interactive: boolean,
-  label: string
+  label: string,
+  editing: boolean
 ): void {
   if (target) {
     entry.group.setAttribute('data-dmap-target', target);
   }
   // Keyboard access: Tab moves to the cell, Enter or Space opens its card. A cell without a card is not a button.
   // tabindex, role and aria-label go into the applier layer: the binding editor writes the same attributes.
-  const view = patch.unavailable ? { state: 'unavailable', reason: patch.unavailable.reason } : patch.statusView;
+  const view = patch.unavailable
+    ? {
+        state: 'unavailable',
+        reason: patch.statusView
+          ? statusShortText(patch.statusView, editing)
+          : editing
+            ? patch.unavailable.reason
+            : NO_DATA_LABEL,
+      }
+    : patch.statusView
+      ? { state: patch.statusView.state, reason: statusShortText(patch.statusView, editing) }
+      : undefined;
   setOwnedAttrs(entry.group, 'applier', {
     ...(interactive ? { tabindex: '0', role: 'button' } : {}),
     'aria-label': view ? `${label}: ${view.state}. ${view.reason}` : label,
@@ -396,6 +409,8 @@ export interface ApplyContext {
   osDark: boolean;
   /** The current diagram XML for the accessible link title. */
   xml?: string;
+  /** True in panel edit: setup reasons show on cell `aria-label` and `data-dmap-reason`. */
+  editing?: boolean;
 }
 
 let fallbackTheme: GrafanaTheme2 | undefined;
@@ -418,7 +433,7 @@ const sameScheme = (a: ColourScheme, b: ColourScheme) =>
  * new XML can change `aria-label` with the same index. The status part holds each status field that a write reads: a new colour with
  * the same state and text paints the cell again (spec 3.4).
  */
-export function applyKey(patch: CellPatch, interactive: boolean, title?: string): string {
+export function applyKey(patch: CellPatch, interactive: boolean, title?: string, editing = false): string {
   // not the width: the overlay draws the halves with their widths; the applier writes only colours. A width that
   // changes with the load on each refresh would otherwise reset and write every link again.
   const half = (h: HalfState | undefined) => (h ? [h.status, h.color, h.stepIndex] : null);
@@ -430,9 +445,22 @@ export function applyKey(patch: CellPatch, interactive: boolean, title?: string)
     s ? [s.status, s.stepIndex, s.target, s.color, s.text ?? null] : null,
     u ? [u.color, u.reason] : null,
     l ? [half(l.a2b), half(l.b2a)] : null,
-    v ? [v.state, v.severity, v.color ?? null, v.text ?? null, v.refId, v.reason] : null,
+    v
+      ? [
+          v.state,
+          v.severity,
+          v.color ?? null,
+          v.text ?? null,
+          v.refId,
+          v.reason,
+          v.statusKind ?? null,
+          v.missingAttr ?? null,
+          v.partial ? [v.partial.empty, v.partial.total] : null,
+        ]
+      : null,
     interactive,
     title,
+    editing,
   ]);
 }
 
@@ -467,7 +495,7 @@ export function applyPatches(
     }
     const title = diagramTitle(entry.meta, index, ctx.xml);
     titles.set(id, title);
-    const key = applyKey(patch, !interactive || interactive.has(id), title);
+    const key = applyKey(patch, !interactive || interactive.has(id), title, Boolean(ctx.editing));
     keys.set(id, key);
     if (all || before.get(id) !== key) {
       changed.add(id);
@@ -531,7 +559,7 @@ export function applyPatches(
     if (border) {
       applyStatus(entry, border, width, tint);
     }
-    tag(entry, patch, target, button, titles.get(entry.meta.id)!);
+    tag(entry, patch, target, button, titles.get(entry.meta.id)!, Boolean(ctx.editing));
   });
   return { index, scheme, keys };
 }

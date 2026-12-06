@@ -13,21 +13,19 @@ describe('followOffsets', () => {
   const panel = { top: 100, bottom: 900 };
 
   it('is 0 for a panel that the view shows whole', () => {
-    expect(followOffsets(panel, { top: 100, bottom: 900 }, 20)).toEqual({ top: 0, bottom: 0 });
+    expect(followOffsets(panel, { top: 100, bottom: 900 })).toEqual({ top: 0, bottom: 0 });
   });
 
   it('moves the bottom items up by the hidden part of the bottom', () => {
-    expect(followOffsets(panel, { top: 100, bottom: 560 }, 20)).toEqual({ top: 0, bottom: 340, visible: 460 });
+    expect(followOffsets(panel, { top: 100, bottom: 560 })).toEqual({ top: 0, bottom: 340, visible: 460 });
   });
 
-  it('moves the top items down by the hidden part of the top less the status band, which scrolls away first', () => {
-    expect(followOffsets(panel, { top: 112, bottom: 900 }, 20)).toEqual({ top: 0, bottom: 0 });
-    expect(followOffsets(panel, { top: 300, bottom: 900 }, 20)).toEqual({ top: 180, bottom: 0, visible: 600 });
-    expect(followOffsets(panel, { top: 300, bottom: 900 }, 0)).toEqual({ top: 200, bottom: 0, visible: 600 });
+  it('moves the top items down by the hidden part of the top', () => {
+    expect(followOffsets(panel, { top: 300, bottom: 900 })).toEqual({ top: 200, bottom: 0, visible: 600 });
   });
 
   it('moves both in a panel taller than the view', () => {
-    expect(followOffsets({ top: -200, bottom: 1200 }, { top: 112, bottom: 560 }, 0)).toEqual({
+    expect(followOffsets({ top: -200, bottom: 1200 }, { top: 112, bottom: 560 })).toEqual({
       top: 312,
       bottom: 640,
       visible: 448,
@@ -35,15 +33,15 @@ describe('followOffsets', () => {
   });
 
   it('moves nothing when the visible part is too small for the items, or there is none', () => {
-    expect(followOffsets(panel, { top: 790, bottom: 900 }, 0)).toEqual({ top: 0, bottom: 0 });
-    expect(followOffsets(panel, { top: 600, bottom: 560 }, 0)).toEqual({ top: 0, bottom: 0 });
+    expect(followOffsets(panel, { top: 790, bottom: 900 })).toEqual({ top: 0, bottom: 0 });
+    expect(followOffsets(panel, { top: 600, bottom: 560 })).toEqual({ top: 0, bottom: 0 });
   });
 
   it('never moves the items out of the panel', () => {
     // a short panel: the top items stop 40 px above its bottom, the bottom items 40 px below its top
     const short = { top: 0, bottom: 200 };
-    expect(followOffsets(short, { top: 180, bottom: 320 }, 0).top).toBeLessThanOrEqual(160);
-    expect(followOffsets({ top: 0, bottom: 1000 }, { top: 0, bottom: 130 }, 0).bottom).toBe(870);
+    expect(followOffsets(short, { top: 180, bottom: 320 }).top).toBeLessThanOrEqual(160);
+    expect(followOffsets({ top: 0, bottom: 1000 }, { top: 0, bottom: 130 }).bottom).toBe(870);
   });
 });
 
@@ -74,24 +72,14 @@ describe('useFollowViewport', () => {
     return panel;
   }
 
-  it('writes the offsets before the first frame, and a new band height changes them with no frame without them', () => {
+  it('writes the offsets before the first frame and removes them on unmount', () => {
     const panel = tallPanel();
     const frame = vi.spyOn(window, 'requestAnimationFrame');
-    const removed = vi.spyOn(panel.style, 'removeProperty');
-    const { rerender, unmount } = renderHook(({ band }) => useFollowViewport(panel, band), {
-      initialProps: { band: 0 },
-    });
+    const { unmount } = renderHook(() => useFollowViewport(panel));
     // no frame ran: the offsets are there for the first paint
     expect(frame).not.toHaveBeenCalled();
     expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('100px');
     expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('52px');
-    // the first data brings the status band: the top items move less, nothing is removed, nothing waits for a frame
-    rerender({ band: 24 });
-    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('76px');
-    expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('52px');
-    expect(removed).not.toHaveBeenCalledWith(FOLLOW_TOP);
-    expect(removed).not.toHaveBeenCalledWith(FOLLOW_BOTTOM);
-    expect(frame).not.toHaveBeenCalled();
     // the unmount removes them
     unmount();
     expect(panel.style.getPropertyValue(FOLLOW_BOTTOM)).toBe('');
@@ -122,16 +110,12 @@ describe('useFollowViewport', () => {
     };
   }
 
-  it('a band change while a frame is pending, then the unmount: the frame writes nothing after the unmount', () => {
+  it('a pending frame writes nothing after unmount', () => {
     const panel = tallPanel();
     const f = frames();
-    const { rerender, unmount } = renderHook(({ band }) => useFollowViewport(panel, band), {
-      initialProps: { band: 0 },
-    });
+    const { unmount } = renderHook(() => useFollowViewport(panel));
     window.dispatchEvent(new Event('resize'));
     expect(f.pending()).toBe(1);
-    rerender({ band: 24 });
-    expect(panel.style.getPropertyValue(FOLLOW_TOP)).toBe('76px');
     unmount();
     expect(f.pending()).toBe(0);
     // the panel moves after the unmount; a frame that ran now would write the offsets again
@@ -143,22 +127,21 @@ describe('useFollowViewport', () => {
     panel.remove();
   });
 
-  it('a band change while a frame is pending, then a new panel element: the old element gets no offsets again', () => {
+  it('a new panel element clears the old element and drops pending frames on it', () => {
     const first = tallPanel();
     const second = tallPanel();
     const f = frames();
-    const { rerender, unmount } = renderHook(({ panel, band }) => useFollowViewport(panel, band), {
-      initialProps: { panel: first, band: 0 },
+    const { rerender, unmount } = renderHook(({ panel }) => useFollowViewport(panel), {
+      initialProps: { panel: first },
     });
     window.dispatchEvent(new Event('resize'));
-    rerender({ panel: first, band: 24 });
-    rerender({ panel: second, band: 24 });
+    rerender({ panel: second });
     expect(first.style.getPropertyValue(FOLLOW_TOP)).toBe('');
-    expect(second.style.getPropertyValue(FOLLOW_TOP)).toBe('76px');
+    expect(second.style.getPropertyValue(FOLLOW_TOP)).toBe('100px');
     first.getBoundingClientRect = () => new DOMRect(0, -200, 600, 1020);
     f.run();
     expect(first.style.getPropertyValue(FOLLOW_TOP)).toBe('');
-    expect(second.style.getPropertyValue(FOLLOW_TOP)).toBe('76px');
+    expect(second.style.getPropertyValue(FOLLOW_TOP)).toBe('100px');
     unmount();
     f.restore();
     first.remove();

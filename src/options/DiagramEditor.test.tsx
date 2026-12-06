@@ -59,10 +59,10 @@ describe('DiagramEditor Edit bindings button', () => {
 });
 
 describe('DiagramEditor HTML labels note', () => {
-  it('shows a note when the SVG has foreignObject labels and hides it without them', () => {
+  it('shows a note when the SVG has foreignObject labels and ignores comments or plain text', () => {
     const withHtml: Diagram = {
       xml: '<mxfile/>',
-      svg: '<svg><g data-cell-id="1"><switch><foreignObject><div>a</div></foreignObject></switch><switch><foreignObject><div>b</div></foreignObject></switch></g></svg>',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><!-- <foreignObject/> --><g data-cell-id="1"><switch><foreignObject><div>a</div></foreignObject></switch><switch><foreignObject><div>b</div></foreignObject></switch></g></svg>',
       hash: 'abc',
       updatedAt: '2026-10-17T00:00:00Z',
     };

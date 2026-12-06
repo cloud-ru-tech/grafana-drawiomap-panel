@@ -79,12 +79,12 @@ const getPinnedStyles = (theme: GrafanaTheme2) => ({
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: ${theme.spacing(0.5)};
     min-width: ${ROW_SIZE}px;
     min-height: ${ROW_SIZE}px;
     padding: 0 ${theme.spacing(0.75)};
     margin: 0;
-    border-radius: 4px;
+    border-radius: ${theme.shape.radius.default};
     background: ${theme.colors.background.primary};
     border: 1px solid ${theme.colors.border.medium};
     font-size: ${theme.typography.bodySmall.fontSize};
@@ -421,16 +421,24 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
             id={tipId}
             testId="dmap-problem-tooltip"
           >
-            {problems.map((problem, i) => (
-              <div key={i} className={tipLineStyles.line}>
-                <span
-                  className={tipLineStyles.dot}
-                  style={{ background: problemColor(problem.severity, theme, staleColor) }}
-                  aria-hidden="true"
-                />
-                <span>{problem.summary}</span>
-              </div>
-            ))}
+            {(() => {
+              const seen = new Map<string, number>();
+              return problems.map((problem) => {
+                const count = seen.get(problem.key) ?? 0;
+                seen.set(problem.key, count + 1);
+                const rowKey = count ? `${problem.key}\n${count}` : problem.key;
+                return (
+                  <div key={rowKey} className={tipLineStyles.line}>
+                    <span
+                      className={tipLineStyles.dot}
+                      style={{ background: problemColor(problem.severity, theme, staleColor) }}
+                      aria-hidden="true"
+                    />
+                    <span>{problem.summary}</span>
+                  </div>
+                );
+              });
+            })()}
           </TooltipBox>
         </SandboxPortal>
       ) : null}

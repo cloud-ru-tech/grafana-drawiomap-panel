@@ -24,7 +24,7 @@ export function noDataColor(theme: GrafanaTheme2): string {
 }
 
 /**
- * The marker of the stale state in the status band and the legend: a clock. Stale and missing are both grey by default,
+ * The marker of the stale state in the legend: a clock. Stale and missing are both grey by default,
  * so the marker tells them apart (missing has `?`).
  */
 export const STALE_MARKER = '◷';
@@ -101,7 +101,7 @@ export function schemeColor(theme: GrafanaTheme2, text: string): string | undefi
 /**
  * The colour of a status state, from the theme: the palette red for down and critical, the palette orange for
  * warning, the no-data grey for missing. Stale has the colour of the panel option **Stale colour** (`staleColor`,
- * resolved), else the default grey. The elements, the status band and the legend share it.
+ * resolved), else the default grey. The elements, the problem icon and the legend share it.
  */
 export function statusColor(status: Pick<StatusView, 'state'>, theme: GrafanaTheme2, staleColor?: string): string {
   if (status.state === 'stale') {
@@ -117,7 +117,7 @@ export function statusColor(status: Pick<StatusView, 'state'>, theme: GrafanaThe
 
 /**
  * The colour of a status word as text: the semantic text colours of the theme, which keep their contrast in both
- * themes (the palette orange is too light for text on a white card). The paint, the band and the legend use
+ * themes (the palette orange is too light for text on a white card). The paint, the problem icon and the legend use
  * `statusColor`. Stale is grey text, as its default paint.
  */
 export function statusTextColor(status: Pick<StatusView, 'state'>, theme: GrafanaTheme2): string {

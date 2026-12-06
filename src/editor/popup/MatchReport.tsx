@@ -285,31 +285,97 @@ function GroupBody({
   );
 }
 
+function formatLabels(labels: Record<string, string>): string {
+  return `{${Object.entries(labels)
+    .map(([name, value]) => `${name}=${JSON.stringify(value)}`)
+    .join(', ')}}`;
+}
+
 /** The diagnostic details that the compact panel notice omits (spec 4). */
 function EntryDetails({ entry }: { entry: ReportEntry }) {
   const styles = useStyles2(getStyles);
-  if (entry.kind === 'orphan-series') {
-    return (
-      <span className={styles.details}>
-        {entry.labels.map((labels, i) => (
-          <span key={i}>{`{${Object.entries(labels)
-            .map(([name, value]) => `${name}=${JSON.stringify(value)}`)
-            .join(', ')}}`}</span>
-        ))}
-        {entry.more > 0 ? <span>+{entry.more} more</span> : null}
-      </span>
-    );
+  switch (entry.kind) {
+    case 'yaml':
+    case 'schema':
+    case 'invalid-series':
+    case 'many-fields':
+      return (
+        <span className={styles.details}>
+          <span>{entry.message}</span>
+        </span>
+      );
+    case 'matcher-error':
+      return (
+        <span className={styles.details}>
+          <span>{`${entry.text}: ${entry.message}`}</span>
+        </span>
+      );
+    case 'duplicate-series':
+      return (
+        <span className={styles.details}>
+          <span>{formatLabels(entry.labels)}</span>
+        </span>
+      );
+    case 'unit-mismatch':
+      return (
+        <span className={styles.details}>
+          <span>{`Units: ${entry.units.join(', ')}`}</span>
+        </span>
+      );
+    case 'capacity-fallback':
+    case 'no-edge-ends':
+      return (
+        <span className={styles.details}>
+          <span>{entry.reason}</span>
+        </span>
+      );
+    case 'end-ambiguous':
+      return (
+        <span className={styles.details}>
+          <span>Set at=target if the target end has the counters.</span>
+        </span>
+      );
+    case 'cap-conflict':
+      return (
+        <span className={styles.details}>
+          <span>{`cap="${entry.cap}" and capacity="${entry.capacity}" (cap wins)`}</span>
+        </span>
+      );
+    case 'outdated-config':
+      return (
+        <span className={styles.details}>
+          <span>{`Version ${String(entry.version)} (the panel reads version 4 only)`}</span>
+        </span>
+      );
+    case 'unmeasured-link':
+      if (!entry.attrs.length) {
+        return null;
+      }
+      return (
+        <span className={styles.details}>
+          <span>{`No end gives ${entry.attrs.join(', ')}`}</span>
+        </span>
+      );
+    case 'orphan-series':
+      return (
+        <span className={styles.details}>
+          {entry.labels.map((labels, i) => (
+            <span key={i}>{formatLabels(labels)}</span>
+          ))}
+          {entry.more > 0 ? <span>+{entry.more} more</span> : null}
+        </span>
+      );
+    case 'many-series':
+      return (
+        <span className={styles.details}>
+          {entry.cells.map(({ id, count }) => (
+            <span key={id}>{`${id}: ${count} series`}</span>
+          ))}
+        </span>
+      );
+    default:
+      return null;
   }
-  if (entry.kind === 'many-series') {
-    return (
-      <span className={styles.details}>
-        {entry.cells.map(({ id, count }) => (
-          <span key={id}>{`${id}: ${count} series`}</span>
-        ))}
-      </span>
-    );
-  }
-  return null;
 }
 
 function CountRow(props: { label: string; cells?: number; counts: SeriesCounts; onClick: () => void }) {

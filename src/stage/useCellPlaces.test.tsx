@@ -26,7 +26,7 @@ function stageOf(host: HTMLElement): Stage {
       { group } as unknown as CellEntry,
     ])
   );
-  return { root, index, warnings: [], pending: false };
+  return { root, index, pending: false };
 }
 
 const boxes: Record<string, [number, number, number, number]> = {

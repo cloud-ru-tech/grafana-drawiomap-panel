@@ -1,14 +1,24 @@
-import { createTheme, dateTime, type DataQueryError, type TimeRange } from '@grafana/data';
+import {
+  createTheme,
+  dateTime,
+  LoadingState,
+  type DataQueryError,
+  type PanelData,
+  type TimeRange,
+} from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import type { ReportEntry } from '../binding/report';
+import { statusOfUse } from '../binding/statusV4';
 import type { Use } from '../binding/uses';
 import type { ConfigV4 } from '../model/v4';
+import { snapshotV4 } from '../binding/rowData';
 import type { CellIndex, CellPatch, PatchMap, StatusProblemKind, StatusV4Fields } from '../types';
 import type { StatusView } from '../binding/status';
 import {
   buildProblems,
   formatDuration,
   formatProblemDetails,
+  formatProblemParts,
   problemColor,
   worstSeverity,
   type BuildProblemsInput,
@@ -53,6 +63,7 @@ const statusPatch = (
       sampleAt: opts.sampleAt,
       freshnessMs: opts.freshnessMs,
       relativeRange: opts.relativeRange,
+      lagMs: opts.lagMs,
     },
   },
 ];
@@ -573,15 +584,122 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
         '1 link has no speed from the query: class "l"',
         'Link speed cap="1Gbps" is not valid (1 cell)',
         '1 cell has two different link speeds',
-        '1 link cannot read their end devices',
+        '1 link cannot read its end devices',
         'Link setting "up" has no effect on 1 cell',
       ])
     );
     const notRate = list.find((p) => p.details.includes('not a data rate'))!;
+    expect(notRate.details).toContain('The unit of the speed query is not a data rate.');
+    expect(notRate.details).toContain('Query: query S (VictoriaMetrics).');
+    expect(notRate.details).not.toContain('(query S (');
     expect(notRate.details).toContain('Set the field unit of the speed query to bit/s.');
     const noSeriesCap = list.find((p) => p.details.includes('No action if the links are down'))!;
-    expect(noSeriesCap.details).toContain(
-      'The speed query (query S2 (VictoriaMetrics)) has no data for these links now.'
-    );
+    expect(noSeriesCap.details).toContain('The speed query has no data for these links now.');
+    expect(noSeriesCap.details).toContain('Query: query S2 (VictoriaMetrics).');
+    expect(noSeriesCap.details).not.toContain('(query S2 (');
+  });
+
+  it('uses singular and plural forms for no-edge-ends', () => {
+    const one = run({
+      bound: { report: [{ kind: 'no-edge-ends', reason: 'compressed page', cellIds: ['e1'] }], uses: new Map() },
+      index: indexOf('e1'),
+      editing: true,
+    });
+    expect(one[0].summary).toBe('1 link cannot read its end devices');
+    const two = run({
+      bound: {
+        report: [{ kind: 'no-edge-ends', reason: 'compressed page', cellIds: ['e1', 'e2'] }],
+        uses: new Map(),
+      },
+      index: indexOf('e1', 'e2'),
+      editing: true,
+    });
+    expect(two[0].summary).toBe('2 links cannot read their end devices');
+  });
+
+  it('subtracts the time-shift lag from stale age on a shifted relative range', () => {
+    // Time range ends at now-1h (lag = 1h), freshness limit 5m, sample at t = 1_000_000.
+    // Stale deadline is sampleAt + 5m + 1h = 4_900_000. At now = 4_960_000 (1m past deadline), age is 6m, not 1h 6m.
+    const sampleAt = 1_000_000;
+    const lagMs = 3_600_000;
+    const limitMs = 300_000;
+    const list = run({
+      patches: new Map([
+        statusPatch('n1', {
+          severity: 'stale',
+          refId: 'A',
+          statusKind: 'stale',
+          sampleAt,
+          freshnessMs: limitMs,
+          relativeRange: true,
+          lagMs,
+        }),
+      ]),
+      index: indexOf('n1'),
+    });
+    expect(list).toHaveLength(1);
+    const details = formatProblemDetails(list[0], sampleAt + limitMs + lagMs + 60_000);
+    expect(details).toContain('The last value is 6m old. The limit is 5m.');
+  });
+
+  it('produces no problem for an unsettled query still loading during a partial Loading state (frames from another refId)', () => {
+    const partialLoading: PanelData = {
+      state: LoadingState.Loading,
+      series: [{ refId: 'A', length: 1, fields: [] }],
+      timeRange: { from: dateTime(0), to: dateTime(1000), raw: { from: 'now-1h', to: 'now' } },
+      request: { targets: [{ refId: 'A' }, { refId: 'B' }] } as never,
+    };
+    const snapB = snapshotV4(partialLoading, 'B', new Set());
+    expect(snapB).toEqual({ state: 'loading' });
+    const status = statusOfUse(snapB, [], { refId: 'B', missing: 'down', theme: createTheme() });
+    expect(status.statusKind).toBe('loading');
+    const list = run({
+      patches: new Map([
+        statusPatch('n1', {
+          severity: status.severity,
+          refId: status.refId,
+          reason: status.reason ?? '',
+          statusKind: status.statusKind,
+        }),
+      ]),
+      index: indexOf('n1'),
+      data: partialLoading,
+    });
+    expect(list).toEqual([]);
+  });
+
+  it('omits empty Error line when a failure has blank error text', () => {
+    const list = run({
+      bound: {
+        report: [{ kind: 'query-unavailable', refId: 'A', state: 'error', message: '' }],
+        uses: new Map([['n1', [useOf('status', 'A', 'classes.r.status')]]]),
+      },
+      data: {
+        errors: [{ refId: 'A', message: '   ' }],
+        timeRange: defaultRange(),
+      },
+      index: indexOf('n1'),
+    });
+    expect(list).toHaveLength(1);
+    expect(list[0].details).not.toContain('Error:');
+  });
+
+  it('marks query expressions and datasource errors as literal parts so backticks stay verbatim', () => {
+    const queryInfo = (refId: string) => ({
+      refId,
+      datasource: 'MySQL',
+      datasourceKind: 'name' as const,
+      expression: 'SELECT `host` FROM t',
+    });
+    const list = run({
+      patches: new Map([statusPatch('n1', { severity: 'missing', statusKind: 'no-data-nodata', refId: 'A' })]),
+      index: indexOf('n1'),
+      editing: true,
+      queryInfo,
+    });
+    expect(list).toHaveLength(1);
+    const parts = formatProblemParts(list[0]);
+    expect(parts.some((p) => p.kind === 'literal' && p.text.includes('SELECT `host` FROM t'))).toBe(true);
+    expect(parts.some((p) => p.kind === 'prose' && p.text.includes('`match`'))).toBe(true);
   });
 });

@@ -18,6 +18,7 @@ import { buildCardV4 } from '../interact/cardModel';
 import { REPORT_KINDS, type ReportEntry } from '../binding/report';
 import { validateConfig } from '../model/validate';
 import type { CellEntry, CellIndex } from '../types';
+import { buildProblems } from './problems';
 import { reportLine, useBoundDiagram, type BoundDiagramInputs } from './useBoundDiagram';
 
 vi.mock('../binding/bindV4', async (importOriginal) => {
@@ -179,6 +180,210 @@ describe('useBoundDiagram', () => {
     expect(result.current.bound.report.filter((entry) => entry.kind === 'outdated-config')).toHaveLength(1);
     expect(result.current.patches.size).toBe(0);
   });
+
+  describe('settled refIds across partial first load and refresh', () => {
+    const twoCellIndex = (): CellIndex => {
+      const metas = [
+        cellMetaFromAttrs('node-a', { bind: 'hostA', key: 'node-a' }, false),
+        cellMetaFromAttrs('node-b', { bind: 'hostB', key: 'node-b' }, false),
+      ];
+      applyContract(metas);
+      return new Map(metas.map((meta) => [meta.id, { meta } as CellEntry]));
+    };
+
+    const twoQueryConfig = () => ({
+      version: 4,
+      classes: {
+        hostA: { match: { key: 'job' }, status: 'A' },
+        hostB: {
+          match: { key: 'job' },
+          status: 'B',
+          missing: 'down',
+          rows: [{ kind: 'value', label: 'Status B', query: 'B' }],
+        },
+      },
+    });
+
+    const frameFor = (refId: string, job: string): DataFrame => ({
+      refId,
+      length: 1,
+      fields: [
+        { name: 'Time', type: FieldType.time, config: {}, values: [60_000] },
+        { name: 'Value', type: FieldType.number, config: {}, labels: { job }, values: [1] },
+      ],
+    });
+
+    const twoQueryData = (state: LoadingState, series: DataFrame[]): PanelData => {
+      const timeRange: TimeRange = {
+        from: dateTime(0),
+        to: dateTime(120_000),
+        raw: { from: dateTime(0), to: dateTime(120_000) },
+      };
+      const request: DataQueryRequest = {
+        requestId: 'mixed',
+        app: CoreApp.Dashboard,
+        startTime: 120_000,
+        range: timeRange,
+        timezone: 'utc',
+        scopedVars: {},
+        interval: '1m',
+        intervalMs: 60_000,
+        targets: [{ refId: 'A' }, { refId: 'B' }],
+      };
+      return { state, series, timeRange, request };
+    };
+
+    const problemsOf = (
+      current: ReturnType<typeof useBoundDiagram>,
+      index: CellIndex,
+      data: PanelData,
+      editing = false
+    ) =>
+      buildProblems({
+        patches: current.patches,
+        bound: current.bound,
+        config: current.validated.parsed.config,
+        data,
+        index,
+        editing,
+        showData: true,
+        queryInfo: (refId) => ({ refId, datasource: '', datasourceKind: 'panel' }),
+        legacyRules: 0,
+      });
+
+    it('(a) first load partial Loading (frames of A only, B unsettled): B stays loading with no problem', () => {
+      const index = twoCellIndex();
+      const config = twoQueryConfig();
+      const partial = twoQueryData(LoadingState.Loading, [frameFor('A', 'node-a')]);
+      const { result } = renderHook(() =>
+        useBoundDiagram({ index, xml: undefined, config, data: partial, bindContext })
+      );
+
+      expect(result.current.patches.get('node-a')?.statusView).toMatchObject({ state: 'normal' });
+      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+        state: 'missing',
+        statusKind: 'loading',
+        reason: 'Loading data',
+      });
+      expect(result.current.bound.report.filter((e) => e.kind === 'no-series')).toEqual([]);
+      expect(problemsOf(result.current, index, partial, false)).toEqual([]);
+      expect(problemsOf(result.current, index, partial, true)).toEqual([]);
+      const card = buildCardV4('node-b', result.current.bound, result.current.cardContext);
+      expect(card.rows.find((r) => r.kind === 'value')?.text).toBe('Loading data');
+    });
+
+    it('(b) refresh Loading with no frames for settled refId B keeps its last empty result and problem without flicker', () => {
+      const index = twoCellIndex();
+      const config = twoQueryConfig();
+      const doneEmptyB = twoQueryData(LoadingState.Done, [frameFor('A', 'node-a')]);
+      const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
+        initialProps: { index, xml: undefined, config, data: doneEmptyB, bindContext },
+      });
+
+      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+        state: 'down',
+        statusKind: 'no-data-down',
+      });
+      expect(problemsOf(result.current, index, doneEmptyB, false).map((p) => p.summary)).toEqual([
+        '1 cell is down (no data): query B',
+      ]);
+
+      // Refresh starts: Grafana keeps A's last frame and sends no frame for B.
+      const refreshWithA = twoQueryData(LoadingState.Loading, [frameFor('A', 'node-a')]);
+      rerender({ index, xml: undefined, config, data: refreshWithA, bindContext });
+
+      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+        state: 'down',
+        statusKind: 'no-data-down',
+      });
+      expect(problemsOf(result.current, index, refreshWithA, false).map((p) => p.summary)).toEqual([
+        '1 cell is down (no data): query B',
+      ]);
+      expect(result.current.bound.report.filter((e) => e.kind === 'no-series' && e.refId === 'B')).toHaveLength(2);
+      const card = buildCardV4('node-b', result.current.bound, result.current.cardContext);
+      expect(card.rows.find((r) => r.kind === 'value')?.text).toBe('No data');
+
+      // When every query was empty on Done (`data.series` is empty), a refresh with `series: []` keeps both settled problems.
+      const doneAllEmpty = twoQueryData(LoadingState.Done, []);
+      rerender({ index, xml: undefined, config, data: doneAllEmpty, bindContext });
+      const refreshAllEmpty = twoQueryData(LoadingState.Loading, []);
+      rerender({ index, xml: undefined, config, data: refreshAllEmpty, bindContext });
+      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+        state: 'down',
+        statusKind: 'no-data-down',
+      });
+      expect(problemsOf(result.current, index, refreshAllEmpty, false).map((p) => p.summary)).toEqual([
+        '1 cell is down (no data): query B',
+        '1 cell has no data: query A',
+      ]);
+    });
+
+    it('(c) a settled refId that returns no data after a refresh ends (Done) shows its no-data problem', () => {
+      const index = twoCellIndex();
+      const config = twoQueryConfig();
+      const initialDone = twoQueryData(LoadingState.Done, [frameFor('A', 'node-a'), frameFor('B', 'node-b')]);
+      const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
+        initialProps: { index, xml: undefined, config, data: initialDone, bindContext },
+      });
+
+      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({ state: 'normal' });
+      expect(problemsOf(result.current, index, initialDone, false)).toEqual([]);
+
+      // During refresh, cached frame of B keeps it normal.
+      const refreshing = twoQueryData(LoadingState.Loading, [frameFor('A', 'node-a'), frameFor('B', 'node-b')]);
+      rerender({ index, xml: undefined, config, data: refreshing, bindContext });
+      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({ state: 'normal' });
+      expect(problemsOf(result.current, index, refreshing, false)).toEqual([]);
+
+      // Refresh ends with no frames for B: no-data problem now appears.
+      const doneNoB = twoQueryData(LoadingState.Done, [frameFor('A', 'node-a')]);
+      rerender({ index, xml: undefined, config, data: doneNoB, bindContext });
+      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+        state: 'down',
+        statusKind: 'no-data-down',
+      });
+      expect(problemsOf(result.current, index, doneNoB, false).map((p) => p.summary)).toEqual([
+        '1 cell is down (no data): query B',
+      ]);
+    });
+
+    it('(d) removing query B drops it from settled so a re-added query B counts as a first load again', () => {
+      const index = twoCellIndex();
+      const config = twoQueryConfig();
+      const withTargets = (state: LoadingState, series: DataFrame[], refIds: string[]): PanelData => {
+        const base = twoQueryData(state, series);
+        return {
+          ...base,
+          request: { ...base.request!, targets: refIds.map((refId) => ({ refId })) },
+        };
+      };
+
+      // Initial Done with A and B settled (B empty).
+      const initialDone = withTargets(LoadingState.Done, [frameFor('A', 'node-a')], ['A', 'B']);
+      const { result, rerender } = renderHook((inputs: BoundDiagramInputs) => useBoundDiagram(inputs), {
+        initialProps: { index, xml: undefined, config, data: initialDone, bindContext },
+      });
+      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+        state: 'down',
+        statusKind: 'no-data-down',
+      });
+
+      // Query B is removed from the panel request.
+      const withoutB = withTargets(LoadingState.Done, [frameFor('A', 'node-a')], ['A']);
+      rerender({ index, xml: undefined, config, data: withoutB, bindContext });
+
+      // Query B is added back and starts its first load while A's cached frame is present.
+      const readdedLoading = withTargets(LoadingState.Loading, [frameFor('A', 'node-a')], ['A', 'B']);
+      rerender({ index, xml: undefined, config, data: readdedLoading, bindContext });
+
+      expect(result.current.patches.get('node-b')?.statusView).toMatchObject({
+        state: 'missing',
+        statusKind: 'loading',
+        reason: 'Loading data',
+      });
+      expect(problemsOf(result.current, index, readdedLoading, false)).toEqual([]);
+    });
+  });
 });
 
 describe('reportLine', () => {
@@ -246,16 +451,16 @@ describe('reportLine', () => {
 
   it('names the attribute that does not parse in bad-cap', () => {
     expect(reportLine({ kind: 'bad-cap', attr: 'capacity', value: 'abc', cellIds: ['l'] })).toBe(
-      'capacity "abc" is not a capacity (1 cell)'
+      'Link speed capacity="abc" is not valid (1 cell)'
     );
     expect(reportLine({ kind: 'bad-cap', attr: 'cap', value: 'abc', cellIds: ['l'] })).toBe(
-      'cap "abc" is not a capacity (1 cell)'
+      'Link speed cap="abc" is not valid (1 cell)'
     );
   });
 
-  it('words cap-conflict as attribute precedence only, also when a series wins', () => {
+  it('words cap-conflict with singular/plural count', () => {
     expect(reportLine({ kind: 'cap-conflict', cap: '1G', capacity: '2G', cellIds: ['l'] })).toBe(
-      'cap "1G" and capacity "2G" differ, cap wins over the attribute capacity (1 cell)'
+      '1 cell has two different link speeds'
     );
   });
 

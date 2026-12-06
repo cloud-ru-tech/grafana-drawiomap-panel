@@ -40,7 +40,6 @@ const BARE_VARIABLE = /\$\{[^}]*\}|\$(\w+)|\[\[(\w+?)\]\]/g;
 export const BAD_PLACEHOLDER_MESSAGE =
   'Write ${attr} for a cell attribute, or $var / ${var:format} for a dashboard variable.';
 export const METADATA_VARIABLE_MESSAGE = 'A metadata text cannot read a dashboard variable.';
-export const GRAFANA_VARIABLE_HINT = 'write $__name for a Grafana variable';
 
 /** One `${…}` of a text: a cell attribute, an edge end attribute, a status label, the value, a variable or bad. */
 export type Placeholder =
@@ -147,14 +146,6 @@ export function resolveTemplateV4(
     .map((part) => (typeof part === 'string' ? part : substitute(part.placeholder, part.source)))
     .join('');
   return { text: out, missing: [...missing], unresolved: [...unresolved] };
-}
-
-/**
- * The hint of a `missing-attr` entry. A `${__name}` is a cell attribute (A5), so the user who wants the Grafana
- * global variable must write `$__name`.
- */
-export function missingAttrHint(attr: string): string | undefined {
-  return attr.startsWith('__') ? GRAFANA_VARIABLE_HINT : undefined;
 }
 
 /**

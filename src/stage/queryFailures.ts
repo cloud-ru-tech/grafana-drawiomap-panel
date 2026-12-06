@@ -181,8 +181,8 @@ export function failedQueries(
     const wide = errors.find((e) => !e.refId);
     out.push(
       own
-        ? { refId: entry.refId, message: own.message ?? entry.message }
-        : { refId: entry.refId, message: wide?.message ?? entry.message, requestWide: true }
+        ? { refId: entry.refId, message: own.message || entry.message }
+        : { refId: entry.refId, message: wide?.message || entry.message, requestWide: true }
     );
   }
   const reported = new Set(report.flatMap((entry) => (entry.kind === 'query-unavailable' ? [entry.refId] : [])));

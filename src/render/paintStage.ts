@@ -20,6 +20,8 @@ export interface PaintOptions {
   interactive?: Set<string>;
   /** The resolved **Stale colour** of the panel; the palette orange when absent. */
   staleColor?: string;
+  /** True in panel edit: setup reasons show on cell `aria-label` and `data-dmap-reason`. */
+  editing?: boolean;
 }
 
 /**
@@ -34,8 +36,8 @@ export function paintStage(
   previous: Applied | undefined,
   opts: PaintOptions
 ): Applied {
-  const { theme, osDark, linkWidth, bounds, interactive, xml, staleColor } = opts;
-  const applied = applyPatches(index, patches, previous, interactive, { theme, osDark, xml, staleColor });
+  const { theme, osDark, linkWidth, bounds, interactive, xml, staleColor, editing } = opts;
+  const applied = applyPatches(index, patches, previous, interactive, { theme, osDark, xml, staleColor, editing });
   renderOverlay(root, index, patches, { theme, maxWidth: linkWidth.max, minWidth: linkWidth.min, staleColor });
   renderLinkLabels(root, index, patches, { theme, linkWidth, bounds });
   // the copies of a focused link show its new state

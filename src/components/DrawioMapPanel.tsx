@@ -353,7 +353,7 @@ function DrawioMapPanelView(props: ViewProps) {
   ]);
 
   // The corner row, the legend and the timestamp stay in the part of the panel that the page shows.
-  useFollowViewport(wrapperEl, 0);
+  useFollowViewport(wrapperEl);
   const stageHeight = Math.max(1, height);
 
   // The open card: the bindings or the diagram changed and its cell has no patch now. The card host renders in this
@@ -431,6 +431,7 @@ function DrawioMapPanelView(props: ViewProps) {
     interactive,
     xml: opts.diagram?.xml,
     staleColor,
+    editing,
   });
   // The cells that open a card get the interactive mark. The applier, the overlay and the labels do not read or write
   // it, so its place in the frame does not matter.
@@ -446,7 +447,7 @@ function DrawioMapPanelView(props: ViewProps) {
 
   // After the patches (the same frame order): mark the cells of the legend entry under the pointer. The effect runs
   // again for a new stage or new data; a change of the store paints in the next frame with no render. A warning row or
-  // a status band row comes first, then the rows of the diagram, then the panel legend.
+  // a problem list row comes first, then the rows of the diagram, then the panel legend.
   const hasBlocks = legendBlocks.length > 0;
   useEffect(() => {
     if (!stage.root) {
@@ -461,7 +462,7 @@ function DrawioMapPanelView(props: ViewProps) {
       frame = requestAnimationFrame(() => {
         frame = undefined;
         const { legend, rows, warning } = highlight.get();
-        // a warning row or a band row (the pointer is on the list or the band, not on the map): every other cell dims
+        // a problem list row (the pointer is on the list, not on the map): every other cell dims
         if (warning?.cells.length) {
           highlightCells(root, stage.index, [...stage.index.keys()], [...warning.cells]);
         } else if (rows) {

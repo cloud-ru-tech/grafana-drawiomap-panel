@@ -16,10 +16,7 @@ describe('groupReport', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0].entries).toEqual(entries);
     expect(groups[0].uses.map((use) => use.label)).toEqual(['status', 'rows[0]', 'url']);
-    expect(reportGroupLine(groups[0])).toBe('2 cells have no attribute `key`');
-    expect(reportGroupLine(groups[0], true)).toBe(
-      'dev: 2 cells have no attribute `key` (used by status, rows[0], url)'
-    );
+    expect(reportGroupLine(groups[0])).toBe('2 cells have no attribute "key"');
     expect(JSON.stringify(entries)).toBe(before);
   });
 
@@ -241,10 +238,10 @@ describe('groupReport', () => {
       label ? ['base.rows[0] (load)', 'rows[0] (load)'] : ['base.rows[0]', 'rows[0]']
     );
     expect(row.uses.map((use) => use.target.path)).toEqual(['classes.base.rows[0]', 'classes.child.rows[0]']);
-    expect(reportGroupLine(row, true)).toBe(
+    expect(reportGroupLine(row)).toBe(
       label
-        ? 'child: 1 cell has no series (used by base.rows[0] (load), rows[0] (load))'
-        : 'child: 1 cell has no series (used by base.rows[0], rows[0])'
+        ? '1 cell gets no data: class "child", base.rows[0] (load), rows[0] (load)'
+        : '1 cell gets no data: class "child", base.rows[0], rows[0]'
     );
   });
 
@@ -255,43 +252,44 @@ describe('groupReport', () => {
     const entries: Array<[ReportEntry, string]> = [
       [
         { kind: 'missing-attr', cls: 'dev', path: 'classes.dev.status', attr: 'key', cellIds },
-        `${cells} ${have} no attribute \`key\``,
+        `${cells} ${have} no attribute "key"`,
       ],
-      [{ kind: 'no-series', cls: 'dev', use: 'classes.dev.status', cellIds }, `${cells} ${have} no series`],
+      [
+        { kind: 'no-series', cls: 'dev', use: 'classes.dev.status', cellIds },
+        `${cells} ${count === 1 ? 'gets' : 'get'} no data: class "dev", status`,
+      ],
       [
         { kind: 'many-series', cls: 'dev', use: 'classes.dev.status', cells: cellIds.map((id) => ({ id, count: 2 })) },
-        `${cells} ${have} more than one series`,
+        `${cells} ${count === 1 ? 'gets' : 'get'} several series: class "dev", status`,
       ],
       [
         { kind: 'template-unresolved', cls: 'dev', path: 'classes.dev.url', cellIds },
-        `The template does not resolve for ${cells}`,
+        `${cells}: a link or a text has no value to show`,
       ],
       [
         { kind: 'unknown-class', bind: 'absent', cellIds },
-        `${cells} ${count === 1 ? 'binds' : 'bind'} unknown class absent`,
+        `${cells} ${count === 1 ? 'uses' : 'use'} the unknown class "absent"`,
       ],
-      [
-        { kind: 'unused-field', cls: 'dev', field: 'up', cellIds },
-        `Not used on ${cells} that ${count === 1 ? 'is' : 'are'} not ${count === 1 ? 'an edge' : 'edges'}`,
-      ],
+      [{ kind: 'unused-field', cls: 'dev', field: 'up', cellIds }, `Link setting "up" has no effect on ${cells}`],
       [
         { kind: 'no-edge-ends', reason: 'No XML', cellIds },
-        `${count} ${count === 1 ? 'edge has' : 'edges have'} no ends: No XML`,
+        `${count} ${count === 1 ? 'link' : 'links'} cannot read ${count === 1 ? 'its' : 'their'} end devices`,
       ],
-      [{ kind: 'bad-cap', attr: 'cap', value: 'fast', cellIds }, `cap "fast" is not a capacity (${cells})`],
-      [{ kind: 'bad-cap', attr: 'capacity', value: 'fast', cellIds }, `capacity "fast" is not a capacity (${cells})`],
+      [{ kind: 'bad-cap', attr: 'cap', value: 'fast', cellIds }, `Link speed cap="fast" is not valid (${cells})`],
       [
-        { kind: 'cap-conflict', cap: '1G', capacity: '2G', cellIds },
-        `cap "1G" and capacity "2G" differ, cap wins over the attribute capacity (${cells})`,
+        { kind: 'bad-cap', attr: 'capacity', value: 'fast', cellIds },
+        `Link speed capacity="fast" is not valid (${cells})`,
       ],
+      [{ kind: 'cap-conflict', cap: '1G', capacity: '2G', cellIds }, `${cells} ${have} two different link speeds`],
       [
         { kind: 'orphan-series', refId: 'up', labels: [], more: count },
-        `up: ${count} series ${count === 1 ? 'selects' : 'select'} no cell`,
+        `${count} series of query up ${count === 1 ? 'belongs' : 'belong'} to no cell`,
       ],
+      [{ kind: 'yaml', line: 14, message: 'Map keys must be unique' }, 'The YAML is not valid (line 14)'],
     ];
     for (const [entry, expected] of entries) {
       expect(reportGroupLine(groupReport([entry])[0])).toBe(expected);
-      expect(reportLine(entry)).not.toMatch(/1 cells|1 edges|1 series select /);
+      expect(reportLine(entry)).not.toMatch(/1 cells|1 links|1 edges|1 series belong /);
     }
   });
 });
@@ -304,18 +302,16 @@ it('groups identity causes by name set, targets their class and puts information
   expect(groups[1].entries).toHaveLength(2);
   // the target is the class itself: a use label would repeat the class name
   expect(groups[1].uses).toEqual([]);
-  expect(reportGroupLine(groups[1], true)).not.toContain('used by');
-  expect(reportGroupLine(groups[0], true)).toBe(
-    'lan: 1 link: both ends give the identity, the source end has no series. Set at=target if the target end has the counters.'
-  );
+  expect(reportGroupLine(groups[1])).toBe('1 link has no measured end');
+  expect(reportGroupLine(groups[0])).toBe('1 link gets no data from its source end');
 });
 
 it.each([1, 2])('uses link grammar for identity entries with %s links', (n) => {
   const cellIds = Array.from({ length: n }, (_, i) => `l${i}`);
   expect(reportLine({ kind: 'unmeasured-link', cls: 'lan', attrs: ['key', 'port'], cellIds })).toBe(
-    `${n} ${n === 1 ? 'link has' : 'links have'} no measured end (no end gives key, port)`
+    `${n} ${n === 1 ? 'link has' : 'links have'} no measured end`
   );
   expect(reportLine({ kind: 'end-ambiguous', cls: 'lan', cellIds })).toBe(
-    `${n} ${n === 1 ? 'link' : 'links'}: both ends give the identity, the source end has no series. Set at=target if the target end has the counters.`
+    `${n} ${n === 1 ? 'link gets' : 'links get'} no data from ${n === 1 ? 'its' : 'their'} source end`
   );
 });

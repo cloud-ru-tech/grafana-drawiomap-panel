@@ -17,6 +17,7 @@ import { combinedTop, yDomain, type LowerBound } from '../visuals/domain';
 import type { BindInputV4, BindResultV4, PatchV4 } from '../binding/bindV4';
 import { effectiveClass } from '../binding/classes';
 import { diagramTitle } from '../binding/diagramTitle';
+import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
 import { cadenceOf, freshnessMs, staleCheck } from '../binding/freshness';
 import { linkFeeds } from '../binding/linkFeeds';
 import { opensApp } from '../binding/url';
@@ -27,7 +28,6 @@ import { reduceAcross, unitFactors } from '../query/reduce';
 import type { QuerySnapshot, Series } from '../query/snapshot';
 import type { ChartV4, RowV4 } from '../model/v4';
 import type { UsePath } from '../binding/report';
-import { NO_DATA_ROW } from '../visuals/hoverSample';
 import type { ChartLine } from '../visuals/SparklineView';
 
 export interface ConfiguredCardRow {
@@ -163,7 +163,7 @@ export interface CardModelV4 {
 
 /** The bind inputs give the class, frames, range and optional XML for the drawn link title. */
 export type CardContextV4 = CardContext &
-  Pick<BindInputV4, 'index' | 'xml' | 'validated' | 'data'> & {
+  Pick<BindInputV4, 'index' | 'xml' | 'validated' | 'data' | 'settled'> & {
     /** Panel edit shows setup details in card rows; view mode hides setup internals. */
     editing?: boolean;
   };
@@ -186,49 +186,6 @@ interface UseData {
   snapshot: QuerySnapshot;
   series: Series[];
   problem?: string;
-  problemKind?: 'unknown-query' | 'missing-attr' | 'matcher-error';
-  missingAttr?: string;
-}
-
-/** The status row text for the hover card, aligned with the problem list and hiding setup internals in view mode. */
-function statusCardText(status: NonNullable<PatchV4['statusView']>, fallbackText: string, editing: boolean): string {
-  switch (status.statusKind) {
-    case 'stale':
-      return 'Old data';
-    case 'query-failed':
-    case 'unsupported-data':
-      return 'Query failed';
-    case 'loading':
-      return 'Loading data';
-    case 'no-data-down':
-    case 'no-data-nodata':
-      return NO_DATA_ROW;
-    case 'no-value':
-      return 'No value';
-    case 'partial-no-value':
-      return editing && status.partial
-        ? `Incomplete data (${status.partial.empty} of ${status.partial.total} empty)`
-        : 'Incomplete data';
-    case 'missing-timestamp':
-      return editing ? 'Data has no time' : NO_DATA_ROW;
-    case 'invalid-binding':
-      return editing ? 'Binding is not valid' : NO_DATA_ROW;
-    case 'unknown-class':
-      return editing ? 'Unknown class' : NO_DATA_ROW;
-    case 'class-no-match':
-      return editing ? 'Class has no match' : NO_DATA_ROW;
-    case 'unknown-query':
-      return editing ? 'Unknown query' : NO_DATA_ROW;
-    case 'missing-attr':
-      return editing ? (status.missingAttr ? `No attribute "${status.missingAttr}"` : status.reason) : NO_DATA_ROW;
-    case 'matcher-error':
-      return editing ? 'Regex is not valid' : NO_DATA_ROW;
-    default:
-      if (status.reason === 'Sample is stale') {
-        return 'Old data';
-      }
-      return status.reason || fallbackText;
-  }
 }
 
 /**
@@ -266,7 +223,7 @@ export function buildCardV4(cellId: string, bound: BindResultV4, ctx: CardContex
       kind: 'status',
       status: status.state,
       title: status.state,
-      text: statusCardText(status, patch.statusV4?.text ?? '', !!ctx.editing),
+      text: statusShortText(status, !!ctx.editing, patch.statusV4?.text ?? ''),
       state: 'ready',
       stale: false,
     });
@@ -364,24 +321,17 @@ function readerOf(cellId: string, bound: BindResultV4, ctx: CardContextV4): UseR
     if (!use) {
       return undefined;
     }
-    const snapshot = snapshotV4(ctx.data, use.refId);
+    const snapshot = snapshotV4(ctx.data, use.refId, ctx.settled);
     const series = bound.series.get(cellId)?.get(path) ?? [];
     if (targets && !targets.has(use.refId)) {
-      return { use, snapshot, series, problem: 'Unknown query', problemKind: 'unknown-query' };
+      return { use, snapshot, series, problem: 'Unknown query' };
     }
     for (const entry of bound.report) {
       if ((entry.kind === 'missing-attr' || entry.kind === 'matcher-error') && entry.path === path) {
         if (entry.cellIds.includes(cellId)) {
           return entry.kind === 'missing-attr'
-            ? {
-                use,
-                snapshot,
-                series,
-                problem: `No attribute "${entry.attr}"`,
-                problemKind: 'missing-attr',
-                missingAttr: entry.attr,
-              }
-            : { use, snapshot, series, problem: 'Regex is not valid', problemKind: 'matcher-error' };
+            ? { use, snapshot, series, problem: `No attribute "${entry.attr}"` }
+            : { use, snapshot, series, problem: 'Regex is not valid' };
         }
       }
     }
@@ -422,16 +372,7 @@ type RowFields = { label?: string; unit?: string; decimals?: number; reduce?: 's
 /** Why a use has nothing to show, with the state of the row; undefined when it has series. */
 function noSeries(d: UseData, editing = false): { text: string; state: HistoryModel['state'] } | undefined {
   if (d.problem) {
-    if (!editing) {
-      return { text: NO_DATA_ROW, state: 'empty' };
-    }
-    if (d.problemKind === 'missing-attr' && d.missingAttr) {
-      return { text: `No attribute "${d.missingAttr}"`, state: 'unsupported' };
-    }
-    if (d.problemKind === 'matcher-error') {
-      return { text: 'Regex is not valid', state: 'unsupported' };
-    }
-    return { text: d.problem, state: 'unsupported' };
+    return editing ? { text: d.problem, state: 'unsupported' } : { text: NO_DATA_LABEL, state: 'empty' };
   }
   const state = d.snapshot.state;
   if (state === 'error' || state === 'unsupported') {
@@ -441,7 +382,7 @@ function noSeries(d: UseData, editing = false): { text: string; state: HistoryMo
     return { text: 'Loading data', state: 'loading' };
   }
   if (!d.series.length) {
-    return { text: NO_DATA_ROW, state: 'empty' };
+    return { text: NO_DATA_LABEL, state: 'empty' };
   }
   if ('mismatch' in unitFactors(d.series)) {
     return { text: 'Mixed units', state: 'unsupported' };
@@ -525,7 +466,7 @@ function historyRowV4(
   const last = lines.length === 1 ? lastValue(lines[0].values) : undefined;
   return {
     ...base,
-    text: lines.length === 1 ? (last === undefined ? NO_DATA_ROW : format(last)) : '',
+    text: lines.length === 1 ? (last === undefined ? NO_DATA_LABEL : format(last)) : '',
     state: 'ready',
     lines,
     more: d.series.length - lines.length,
@@ -560,7 +501,7 @@ function valueRowV4(
   const first = d.series[0];
   const reduced = reduceAcross(d.series, row.reduce ?? defaultReduce(first.field.config.unit));
   if ('mismatch' in reduced || reduced.value === null) {
-    return { ...base, text: NO_DATA_ROW, state: 'empty' };
+    return { ...base, text: NO_DATA_LABEL, state: 'empty' };
   }
   const shown = shownField(first.field, row);
   const display = fieldDisplay(shown, ctx.theme)(reduced.value);

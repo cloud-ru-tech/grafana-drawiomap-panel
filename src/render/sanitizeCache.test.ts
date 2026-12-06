@@ -135,12 +135,11 @@ describe('sanitizeSvg cache: bounds', () => {
 });
 
 describe('sanitizeSvg cache: a caller cannot change the cache', () => {
-  it('changing the returned counts and warnings does not change the next result', () => {
+  it('changing the returned counts does not change the next result', () => {
     const text = demo('legacy-html-labels');
     const first = sanitizeSvg(text);
     const snapshot = structuredClone(first);
     first.removed.elements = 999;
-    first.warnings.push('x');
     first.svg = 'changed';
     expect(sanitizeSvg(text)).toEqual(snapshot);
   });

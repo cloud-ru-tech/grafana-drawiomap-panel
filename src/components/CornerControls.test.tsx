@@ -27,7 +27,9 @@ const problem = (
   key: string,
   summary: string,
   details = '',
-  opts: Partial<Pick<ProblemItem, 'severity' | 'group' | 'scope' | 'cells' | 'ids' | 'stale' | 'staleExpression'>> = {}
+  opts: Partial<
+    Pick<ProblemItem, 'severity' | 'group' | 'scope' | 'cells' | 'ids' | 'stale' | 'staleExpression' | 'detailParts'>
+  > = {}
 ): ProblemItem => ({
   key,
   summary,
@@ -36,6 +38,7 @@ const problem = (
   group: opts.group ?? 'data',
   scope: opts.scope ?? 'cell',
   cells: opts.cells ?? [],
+  ...(opts.detailParts ? { detailParts: opts.detailParts } : {}),
   ...(opts.ids ? { ids: opts.ids } : {}),
   ...(opts.stale ? { stale: opts.stale } : {}),
   ...(opts.staleExpression ? { staleExpression: opts.staleExpression } : {}),
@@ -166,9 +169,25 @@ describe('the problem icon and tooltip', () => {
     expect(tip()).toBeNull();
   });
 
-  it('a click pins the problem list; disclosure shows cause and fix; Esc, close, and outside click close it', () => {
-    const noDetails = problem('p-plain', 'Plain problem', '');
-    const icon = setup([FAILED_PROBLEM, noDetails]);
+  it('a click pins the problem list; disclosure renders plugin prose code while keeping user backticks verbatim; Esc, close, and outside click close it', () => {
+    const codeProblem = problem(
+      'p-code',
+      'Config setting is not valid',
+      'Expression: SELECT `host` FROM t. Change `classes.r.match` in draw.io.',
+      {
+        detailParts: [
+          { text: 'Expression: SELECT `host` FROM t. ', kind: 'literal' },
+          { text: 'Change `classes.r.match` in draw.io.', kind: 'prose' },
+        ],
+      }
+    );
+    const backtickFailure = problem(
+      'f-backticks',
+      'Loki rejects query A: 1 cell has no data',
+      'Loki did not accept the text of the query.\nQueries: query A: {job="x"} |= `error`.\nError: parse error near `error`.\nCorrect the query text in panel edit.',
+      { severity: 'error', scope: 'panel', cells: ['a'] }
+    );
+    const icon = setup([backtickFailure, codeProblem]);
     fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
     fireEvent.click(icon);
     expect(tip()).toBeNull();
@@ -177,13 +196,21 @@ describe('the problem icon and tooltip', () => {
     expect(list()!.textContent).toContain('2 problems');
     const items = screen.getAllByTestId('dmap-problem-item');
     expect(items).toHaveLength(2);
-    expect(items[1].querySelector('button')).toBeNull();
     const toggle = items[0].querySelector('button')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByTestId('dmap-problem-details')).toBeNull();
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByTestId('dmap-problem-details').textContent).toBe(FAILED_PROBLEM.details);
+    const failureDetails = screen.getByTestId('dmap-problem-details');
+    // User query expressions and datasource errors keep literal backticks untouched and emit no <code>.
+    expect(failureDetails.querySelectorAll('code')).toHaveLength(0);
+    expect(failureDetails.textContent).toBe(backtickFailure.details);
+
+    // Inline backtick spans render as <code> only in plugin prose; literal expression parts keep their backticks.
+    fireEvent.click(items[1].querySelector('button')!);
+    const codeDetails = screen.getAllByTestId('dmap-problem-details')[1];
+    expect(Array.from(codeDetails.querySelectorAll('code')).map((el) => el.textContent)).toEqual(['classes.r.match']);
+    expect(codeDetails.textContent).toBe('Expression: SELECT `host` FROM t. Change classes.r.match in draw.io.');
 
     // hovering the icon while pinned shows no tooltip
     fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
@@ -222,7 +249,7 @@ describe('the problem icon and tooltip', () => {
 
 describe('the problem list highlight', () => {
   const item = (key: string, summary: string, cells: string[], severity: ProblemSeverity = 'warning'): ProblemItem =>
-    problem(key, summary, '', { cells, severity });
+    problem(key, summary, 'Cause and fix.', { cells, severity });
   const setupStore = () => {
     const store = createHighlightStore();
     return { store, list: rowLight(store, 'list') };
@@ -231,6 +258,7 @@ describe('the problem list highlight', () => {
     <ProblemList problems={problems} onClose={() => {}} light={light} />
   );
   const rows = () => screen.getAllByTestId('dmap-problem-item');
+  const buttonOf = (row: HTMLElement) => row.querySelector('button')!;
   /** A pointer move from one element to another one: React sends leave and enter only up to the shared parent. */
   const move = (from: Element, to: Element) => fireEvent.pointerOut(from, { relatedTarget: to });
 
@@ -249,12 +277,12 @@ describe('the problem list highlight', () => {
   it('a count change (a new text, the same key) keeps the row, its focus and its light', () => {
     const { store, list } = setupStore();
     const view = render(listOf([item('k', '1 cell has no data', ['a'])], list));
-    const row = rows()[0];
-    act(() => row.focus());
+    const btn = buttonOf(rows()[0]);
+    act(() => btn.focus());
     expect(store.get().warning?.cells).toEqual(['a']);
     view.rerender(listOf([item('k', '2 cells have no data', ['a', 'b'])], list));
-    expect(rows()[0]).toBe(row);
-    expect(document.activeElement).toBe(row);
+    expect(buttonOf(rows()[0])).toBe(btn);
+    expect(document.activeElement).toBe(btn);
     expect(store.get().warning?.cells).toEqual(['a', 'b']);
   });
 
@@ -263,22 +291,22 @@ describe('the problem list highlight', () => {
     const first = item('k1', '1 cell has no data', ['a']);
     const second = item('k2', '1 cell has no data', ['b']);
     const view = render(listOf([first, second], list));
-    const row = rows()[1];
-    act(() => row.focus());
+    const btn = buttonOf(rows()[1]);
+    act(() => btn.focus());
     expect(store.get().warning?.cells).toEqual(['b']);
     view.rerender(listOf([item('k0', '1 cell has no data', ['c']), first, second], list));
-    expect(document.activeElement).toBe(row);
+    expect(document.activeElement).toBe(btn);
     expect(store.get().warning?.cells).toEqual(['b']);
     view.rerender(listOf([second], list));
-    expect(rows()[0]).toBe(row);
-    expect(document.activeElement).toBe(row);
+    expect(buttonOf(rows()[0])).toBe(btn);
+    expect(document.activeElement).toBe(btn);
     expect(store.get().warning?.cells).toEqual(['b']);
   });
 
   it('a refresh of the cells of the focused row lights the new cells; a row that goes clears', () => {
     const { store, list } = setupStore();
     const view = render(listOf([item('k', '1 cell has no data', ['a']), item('p', 'panel', [])], list));
-    act(() => rows()[0].focus());
+    act(() => buttonOf(rows()[0]).focus());
     view.rerender(listOf([item('k', '1 cell has no data', ['b']), item('p', 'panel', [])], list));
     expect(store.get().warning?.cells).toEqual(['b']);
     view.rerender(listOf([item('p', 'panel', [])], list));
@@ -290,7 +318,7 @@ describe('the problem list highlight', () => {
       groupReport(entries).map((group) => ({
         ...groupIdentity(group),
         summary: `${group.entries[0].kind} ${group.entries[0].kind === 'no-series' ? group.entries[0].use : ''}`,
-        details: '',
+        details: 'Cause and fix.',
         severity: 'warning',
         group: 'setup',
         scope: 'cell',
@@ -312,12 +340,12 @@ describe('the problem list highlight', () => {
       expect(both).toHaveLength(2);
       expect(both[0].key).not.toBe(both[1].key);
       const view = render(listOf(both, list));
-      const row = rowOf(STATUS);
-      act(() => row.focus());
+      const btn = buttonOf(rowOf(STATUS));
+      act(() => btn.focus());
       expect(store.get().warning?.cells).toEqual(['a']);
       view.rerender(listOf(fromReport([noSeries(STATUS, ['a'])]), list));
-      expect(rowOf(STATUS)).toBe(row);
-      expect(document.activeElement).toBe(row);
+      expect(buttonOf(rowOf(STATUS))).toBe(btn);
+      expect(document.activeElement).toBe(btn);
       expect(store.get().warning?.cells).toEqual(['a']);
       view.rerender(listOf(both, list));
       view.rerender(listOf(fromReport([noSeries(ROW, ['b'])]), list));
@@ -364,9 +392,9 @@ describe('the problem list highlight', () => {
     move(rows()[0], rows()[1]);
     expect(box().classList.contains(LIST_FADED)).toBe(false);
     move(rows()[1], rows()[0].parentElement!);
-    act(() => rows()[0].focus());
+    act(() => buttonOf(rows()[0]).focus());
     expect(box().classList.contains(LIST_FADED)).toBe(true);
-    act(() => rows()[0].blur());
+    act(() => buttonOf(rows()[0]).blur());
     expect(box().classList.contains(LIST_FADED)).toBe(false);
   });
 });

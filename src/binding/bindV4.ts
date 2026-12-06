@@ -59,7 +59,7 @@ export interface RowSlotV4 {
 /**
  * The patch of a bound cell. `statusV4` is the status of the status use and `staleStatusV4` the status after the
  * deadline of a relative range (spec 3.5): the stale pass (`useStaleStatusV4`) applies it. `statusView` carries the
- * same status for the painter, the band and the legend (`statusViewOf`).
+ * same status for the painter, the problem list and the legend (`statusViewOf`).
  */
 export interface PatchV4 extends FreshnessPatch<StatusV4> {
   rowsV4?: RowSlotV4[];
@@ -72,6 +72,8 @@ export interface BindInputV4 {
   validated: ReturnType<typeof validateConfig>;
   data: PanelData;
   ctx: BindContext;
+  /** RefIds that already completed at least one load; keeps their previous empty result during a refresh. */
+  settled?: ReadonlySet<string>;
 }
 
 export interface BindResultV4 {
@@ -120,6 +122,7 @@ export function statusViewOf(status: StatusV4): StatusView & StatusV4Fields {
     sampleAt,
     freshnessMs: limitMs,
     relativeRange,
+    lagMs,
   } = status;
   return {
     state,
@@ -138,6 +141,7 @@ export function statusViewOf(status: StatusV4): StatusView & StatusV4Fields {
     ...(sampleAt === undefined ? {} : { sampleAt }),
     ...(limitMs === undefined ? {} : { freshnessMs: limitMs }),
     ...(relativeRange === undefined ? {} : { relativeRange }),
+    ...(lagMs === undefined ? {} : { lagMs }),
   };
 }
 
@@ -153,7 +157,7 @@ const missingStatus = (reason: string, refId = '', statusKind?: StatusProblemKin
 
 const staleOf = (
   status: StatusV4,
-  staleInfo?: { sampleAt?: number; freshnessMs?: number; relativeRange?: boolean }
+  staleInfo?: { sampleAt?: number; freshnessMs?: number; relativeRange?: boolean; lagMs?: number }
 ): StatusV4 => ({
   state: 'stale',
   severity: 'stale',
@@ -164,6 +168,7 @@ const staleOf = (
   ...(staleInfo?.sampleAt === undefined ? {} : { sampleAt: staleInfo.sampleAt }),
   ...(staleInfo?.freshnessMs === undefined ? {} : { freshnessMs: staleInfo.freshnessMs }),
   ...(staleInfo?.relativeRange === undefined ? {} : { relativeRange: staleInfo.relativeRange }),
+  ...(staleInfo?.lagMs === undefined ? {} : { lagMs: staleInfo.lagMs }),
 });
 
 type CellsEntry = Extract<ReportEntry, { cellIds: string[] }>;
@@ -347,7 +352,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     if (found) {
       return found;
     }
-    const snapshot = snapshotV4(data, refId);
+    const snapshot = snapshotV4(data, refId, input.settled);
     found = { snapshot, series: [], selected: new Set() };
     if (snapshot.state === 'error' || snapshot.state === 'unsupported') {
       // Grafana 12.3 and 12.4 set only the deprecated `error` for a request that threw (see panelSnapshot)
@@ -719,7 +724,7 @@ export function bindV4(input: BindInputV4): BindResultV4 {
     }
     const staleInfo =
       check.oldest !== undefined && limitMs !== undefined
-        ? { sampleAt: check.oldest, freshnessMs: limitMs, relativeRange: check.relative }
+        ? { sampleAt: check.oldest, freshnessMs: limitMs, relativeRange: check.relative, lagMs: check.lag }
         : undefined;
     if (check.stale) {
       return staleOf(status, staleInfo);

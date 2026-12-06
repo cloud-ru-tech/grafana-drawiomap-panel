@@ -2,11 +2,10 @@ import type { GrafanaTheme2, PanelData } from '@grafana/data';
 import type { BindResultV4 } from '../binding/bindV4';
 import { DEFAULT_STALE_COLOR } from '../binding/color';
 import type { ReportEntry } from '../binding/report';
-import { missingAttrHint } from '../binding/template';
 import type { Use } from '../binding/uses';
 import type { ConfigV4 } from '../model/v4';
 import { parsePath } from '../model/yamlPath';
-import type { CellIndex, CellPatch, PatchMap, StatusProblemKind } from '../types';
+import type { CellIndex, PatchMap, StatusProblemKind } from '../types';
 import {
   failedQueries,
   groupQueryFailures,
@@ -15,7 +14,16 @@ import {
   type QueryFailure,
   type QueryInfo,
 } from './queryFailures';
-import { groupIdentity, groupReport, reportUse, type ReportGroup } from './reportView';
+import {
+  counted,
+  groupIdentity,
+  groupReport,
+  have,
+  isAre,
+  reportEntrySummary,
+  reportUse,
+  type ReportGroup,
+} from './reportView';
 import { failureCells, failureKey, groupCells, inIndex } from './warningCells';
 
 export type ProblemSeverity = 'error' | 'warning' | 'stale';
@@ -28,6 +36,19 @@ export interface StaleAgeInfo {
   freshnessMs: number;
   relativeRange: boolean;
   rangeTo: number;
+  /** Shift between request start time and range end in ms on a relative range. */
+  lagMs?: number;
+}
+
+/**
+ * One segment of problem details.
+ * - `prose`: plugin-written text where backtick spans render as inline `<code>`.
+ * - `code`: one inline `<code>` token whose text stays verbatim even when it contains backticks.
+ * - `literal`: user or datasource text (expressions, errors, labels) rendered verbatim with no backtick parsing.
+ */
+export interface ProblemDetailPart {
+  text: string;
+  kind: 'prose' | 'code' | 'literal';
 }
 
 /** One problem shown by the problem icon and problem list. */
@@ -40,6 +61,8 @@ export interface ProblemItem {
   summary: string;
   /** Cause and fix shown in the disclosure (for stale problems, call `formatProblemDetails` at render time). */
   details: string;
+  /** Structured parts separating plugin prose from verbatim user/datasource text. */
+  detailParts?: readonly ProblemDetailPart[];
   severity: ProblemSeverity;
   group: ProblemGroup;
   scope: ProblemScope;
@@ -133,6 +156,36 @@ export function formatDuration(ms: number): string {
   return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
 }
 
+const prose = (text: string): ProblemDetailPart => ({ text, kind: 'prose' });
+const code = (text: string): ProblemDetailPart => ({ text, kind: 'code' });
+const lit = (text: string): ProblemDetailPart => ({ text, kind: 'literal' });
+
+function partsToText(parts: readonly ProblemDetailPart[]): string {
+  return parts.map((p) => (p.kind === 'code' ? `\`${p.text}\`` : p.text)).join('');
+}
+
+/**
+ * Returns the structured detail parts of a problem so UI renderers can format plugin prose without altering backticks
+ * in user or datasource text (expressions, errors, labels).
+ */
+export function formatProblemParts(problem: ProblemItem, now = Date.now()): readonly ProblemDetailPart[] {
+  if (problem.stale) {
+    const { sampleAt, freshnessMs, relativeRange, rangeTo, lagMs = 0 } = problem.stale;
+    const age = formatDuration(Math.max(0, (relativeRange ? now - lagMs : rangeTo) - sampleAt));
+    const limit = formatDuration(freshnessMs);
+    const lead = relativeRange
+      ? `The last value is ${age} old. The limit is ${limit}.`
+      : `The last value is ${age} before the end of the time range. The limit is ${limit}.`;
+    const parts: ProblemDetailPart[] = [lit(lead)];
+    if (problem.staleExpression) {
+      parts.push(lit(` Expression: ${ensurePeriod(problem.staleExpression)}`));
+    }
+    parts.push(lit(' Make sure that the datasource still receives new data for these cells.'));
+    return parts;
+  }
+  return problem.detailParts ?? [lit(problem.details)];
+}
+
 /**
  * Returns the details text of a problem. For a `status:stale` problem with sample time and freshness limit, computes
  * `{age}` at render time from `now` (relative range) or `rangeTo` (absolute range).
@@ -141,19 +194,8 @@ export function formatProblemDetails(problem: ProblemItem, now = Date.now()): st
   if (!problem.stale) {
     return problem.details;
   }
-  const { sampleAt, freshnessMs, relativeRange, rangeTo } = problem.stale;
-  const age = formatDuration(Math.max(0, (relativeRange ? now : rangeTo) - sampleAt));
-  const limit = formatDuration(freshnessMs);
-  const expr = problem.staleExpression ? ` Expression: ${ensurePeriod(problem.staleExpression)}` : '';
-  const lead = relativeRange
-    ? `The last value is ${age} old. The limit is ${limit}.`
-    : `The last value is ${age} before the end of the time range. The limit is ${limit}.`;
-  return `${lead}${expr} Make sure that the datasource still receives new data for these cells.`;
+  return partsToText(formatProblemParts(problem, now));
 }
-
-const counted = (n: number, singular: string, plural = `${singular}s`) => `${n} ${n === 1 ? singular : plural}`;
-const have = (n: number) => (n === 1 ? 'has' : 'have');
-const isAre = (n: number) => (n === 1 ? 'is' : 'are');
 
 function ensurePeriod(text: string): string {
   const trimmed = text.trim();
@@ -222,7 +264,8 @@ function formatQueryFailure(f: QueryFailure, cells: readonly string[]): ProblemI
   const firstRef = f.queries[0]?.refId ?? '';
   const tail = cells.length > 0 ? `: ${noDataCellsPhrase(cells.length)}` : '';
   const queriesLine = failureQueryList(f.queries);
-  const errorLine = `Error: ${ensurePeriod(f.details)}`;
+  const errorText = ensurePeriod(f.details);
+  const errorLine = errorText ? `Error: ${errorText}` : undefined;
   const key = failureKey(f);
 
   if (f.datasourceKind === 'request-wide') {
@@ -232,7 +275,7 @@ function formatQueryFailure(f: QueryFailure, cells: readonly string[]): ProblemI
       details: [
         'The request of the panel failed with one error that names no query.',
         queriesLine,
-        errorLine,
+        ...(errorLine ? [errorLine] : []),
         'Run each query in Explore to find the one that fails.',
       ].join('\n'),
       severity: 'error',
@@ -310,7 +353,7 @@ function formatQueryFailure(f: QueryFailure, cells: readonly string[]): ProblemI
   return {
     key,
     summary,
-    details: [cause, queriesLine, errorLine, action].join('\n'),
+    details: [cause, queriesLine, ...(errorLine ? [errorLine] : []), action].join('\n'),
     severity: 'error',
     group: 'data',
     scope: 'panel',
@@ -325,7 +368,9 @@ function formatUnusedFailure(refId: string, message: string, info: QueryInfo): P
     info.datasourceKind === 'name'
       ? `Query ${refId} (${info.datasource}) fails and no cell uses it`
       : `Query ${refId} fails and no cell uses it`;
-  const details = `No cell in the diagram uses ${q}, and the query returned an error.${exprSentence(info)} Error: ${ensurePeriod(message)} Remove query ${refId} from the panel if the diagram does not need it.`;
+  const errorText = ensurePeriod(message);
+  const errorSentence = errorText ? ` Error: ${errorText}` : '';
+  const details = `No cell in the diagram uses ${q}, and the query returned an error.${exprSentence(info)}${errorSentence} Remove query ${refId} from the panel if the diagram does not need it.`;
   return {
     key: JSON.stringify(['failure-unused', refId]),
     summary,
@@ -361,39 +406,7 @@ interface StatusGroupAcc {
   oldestSampleAt?: number;
   freshnessMs?: number;
   relativeRange?: boolean;
-}
-
-/** Infers a status problem kind when a synthetic patch in a unit test omitted `statusKind`. */
-function inferStatusKind(status: NonNullable<CellPatch['statusView']>): StatusProblemKind | undefined {
-  if (status.statusKind) {
-    return status.statusKind;
-  }
-  switch (status.severity) {
-    case 'down':
-      return status.reason === 'No data' ? 'no-data-down' : 'down';
-    case 'critical':
-      return 'critical';
-    case 'warning':
-      return 'warning';
-    case 'stale':
-      return 'stale';
-    case 'missing':
-      if (status.reason === 'No data') {
-        return 'no-data-nodata';
-      }
-      if (status.reason === 'No value') {
-        return 'no-value';
-      }
-      if (status.reason === 'Sample timestamp is missing') {
-        return 'missing-timestamp';
-      }
-      if (/^\d+ of \d+ series have no value$/.test(status.reason)) {
-        return 'partial-no-value';
-      }
-      return undefined;
-    default:
-      return undefined;
-  }
+  lagMs?: number;
 }
 
 /** Builds grouped cell-status problems (Q7) and returns the cell ids covered by `status:no-data-*`. */
@@ -408,7 +421,7 @@ function buildStatusProblems(
     if (!status || status.severity === 'normal') {
       continue;
     }
-    const kind = inferStatusKind(status);
+    const kind = status.statusKind;
     if (!kind) {
       continue;
     }
@@ -447,11 +460,9 @@ function buildStatusProblems(
         acc.seenExamples.add(status.text);
         acc.examples.push(status.text);
       }
-    } else if (kind === 'partial-no-value') {
-      const example = status.partial
-        ? `${status.partial.empty} of ${status.partial.total} empty`
-        : status.reason.replace(/ series have no value$/, ' empty');
-      if (example && !acc.seenExamples.has(example)) {
+    } else if (kind === 'partial-no-value' && status.partial) {
+      const example = `${status.partial.empty} of ${status.partial.total} empty`;
+      if (!acc.seenExamples.has(example)) {
         acc.seenExamples.add(example);
         acc.examples.push(example);
       }
@@ -460,6 +471,7 @@ function buildStatusProblems(
         acc.oldestSampleAt = status.sampleAt;
         acc.freshnessMs = status.freshnessMs;
         acc.relativeRange = status.relativeRange ?? true;
+        acc.lagMs = status.lagMs;
       }
     }
   }
@@ -478,6 +490,7 @@ function buildStatusProblems(
     const expr = exprSentence(info);
     let summary = '';
     let details = '';
+    let detailParts: ProblemDetailPart[] | undefined;
     let stale: StaleAgeInfo | undefined;
     let staleExpression: string | undefined;
 
@@ -502,19 +515,34 @@ function buildStatusProblems(
             freshnessMs: acc.freshnessMs,
             relativeRange: acc.relativeRange ?? true,
             rangeTo,
+            ...(acc.lagMs ? { lagMs: acc.lagMs } : {}),
           };
           staleExpression = info.expression;
         }
         details = `The last value is older than the freshness limit.${expr} Make sure that the datasource still receives new data for these cells.`;
         break;
-      case 'no-data-down':
+      case 'no-data-down': {
         summary = `${counted(n, 'cell')} ${isAre(n)} down (no data): ${q}`;
-        details = `${Q} returned no data for these cells. This panel shows a cell with no data as down.${expr} Examine the devices that the diagram shows as down.${editing ? ' Compare the labels in `match` with the attributes of these cells.' : ''}`;
+        const lead = `${Q} returned no data for these cells. This panel shows a cell with no data as down.${expr} Examine the devices that the diagram shows as down.`;
+        if (editing) {
+          detailParts = [lit(lead), prose(' Compare the labels in `match` with the attributes of these cells.')];
+          details = partsToText(detailParts);
+        } else {
+          details = lead;
+        }
         break;
-      case 'no-data-nodata':
+      }
+      case 'no-data-nodata': {
         summary = `${counted(n, 'cell')} ${have(n)} no data: ${q}`;
-        details = `${Q} returned no data for these cells in the time range.${expr} Select a longer time range.${editing ? ' Compare the labels in `match` with the attributes of these cells.' : ''}`;
+        const lead = `${Q} returned no data for these cells in the time range.${expr} Select a longer time range.`;
+        if (editing) {
+          detailParts = [lit(lead), prose(' Compare the labels in `match` with the attributes of these cells.')];
+          details = partsToText(detailParts);
+        } else {
+          details = lead;
+        }
         break;
+      }
       case 'no-value':
         summary = `${counted(n, 'cell')} ${have(n)} no value: ${q}`;
         details = `${Q} returned data for these cells, but each value is empty.${expr} Select a longer time range.`;
@@ -536,6 +564,7 @@ function buildStatusProblems(
         key,
         summary,
         details,
+        ...(detailParts ? { detailParts } : {}),
         severity: acc.severity,
         group: acc.group,
         scope: 'cell',
@@ -570,33 +599,28 @@ function unknownParentOf(cls: string, config: ConfigV4 | null): string | undefin
   return undefined;
 }
 
+/** Finds the first bound `Use` matching `usePath` among `cellIds`. */
+function findUse(
+  usePath: string,
+  cellIds: readonly string[],
+  uses: ReadonlyMap<string, readonly Use[]>
+): Use | undefined {
+  for (const id of cellIds) {
+    const found = uses.get(id)?.find((u) => u.path === usePath);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
 /** True when a `no-series` entry refers to a `status` use. */
 function isStatusUse(
   entry: Extract<ReportEntry, { kind: 'no-series' }>,
   uses: ReadonlyMap<string, readonly Use[]>
 ): boolean {
-  for (const id of entry.cellIds) {
-    const found = uses.get(id)?.find((u) => u.path === entry.use);
-    if (found) {
-      return found.kind === 'status';
-    }
-  }
-  return parsePath(entry.use).at(-1) === 'status';
-}
-
-/** Looks up the `refId` of a use path from `bound.uses` when the entry omitted it. */
-function refIdOfUse(
-  usePath: string,
-  cellIds: readonly string[],
-  uses: ReadonlyMap<string, readonly Use[]>
-): string | undefined {
-  for (const id of cellIds) {
-    const found = uses.get(id)?.find((u) => u.path === usePath);
-    if (found) {
-      return found.refId;
-    }
-  }
-  return undefined;
+  const found = findUse(entry.use, entry.cellIds, uses);
+  return found ? found.kind === 'status' : parsePath(entry.use).at(-1) === 'status';
 }
 
 /** True when the use of a `many-series` entry accepts `reduce` (`text`, `value`, `updown`), not link-only uses. */
@@ -604,14 +628,15 @@ function supportsReduce(
   entry: Extract<ReportEntry, { kind: 'many-series' }>,
   uses: ReadonlyMap<string, readonly Use[]>
 ): boolean {
-  for (const c of entry.cells) {
-    const found = uses.get(c.id)?.find((u) => u.path === entry.use);
-    if (found) {
-      return found.kind !== 'up' && found.kind !== 'down' && found.kind !== 'capacity';
-    }
+  const found = findUse(
+    entry.use,
+    entry.cells.map((c) => c.id),
+    uses
+  );
+  if (found) {
+    return found.kind !== 'up' && found.kind !== 'down' && found.kind !== 'capacity';
   }
-  const parts = parsePath(entry.use);
-  const field = parts[2];
+  const field = parsePath(entry.use)[2];
   return field !== 'up' && field !== 'down' && field !== 'capacity';
 }
 
@@ -626,20 +651,36 @@ function formatReportGroup(
   const entry = group.entries[0];
   const { key, ids } = groupIdentity(group);
   const cls = group.cls;
-  const n = cells.length;
   const useLabel = group.uses.map((u) => u.label).join(', ');
   const paths = group.uses.length > 1 ? group.uses.map((u) => `\`${u.target.path}\``).join(', ') : undefined;
-
-  const make = (summary: string, details: string, severity: ProblemSeverity, scope: ProblemScope): ProblemItem => ({
-    key,
-    ids,
-    summary,
-    details,
-    severity,
-    group: 'setup',
-    scope,
-    cells,
+  const shortPath = group.uses[0]?.label ?? ('path' in entry ? reportUse(entry.path, cls, config) : undefined);
+  const resolvedUseLabel = useLabel || ('use' in entry ? reportUse(entry.use, entry.cls, config) : undefined);
+  const summary = reportEntrySummary(entry, {
+    cls,
+    shortPath,
+    useLabel: resolvedUseLabel,
+    queryLabel: (refId) => queryRef(refId, queryInfo(refId)),
+    queryTitle: (refId) => queryRef(refId, queryInfo(refId), true),
   });
+
+  const make = (
+    content: string | readonly ProblemDetailPart[],
+    severity: ProblemSeverity,
+    scope: ProblemScope
+  ): ProblemItem => {
+    const detailParts = typeof content === 'string' ? [prose(content)] : content.filter((p) => p.text.length > 0);
+    return {
+      key,
+      ids,
+      summary,
+      details: partsToText(detailParts),
+      detailParts,
+      severity,
+      group: 'setup',
+      scope,
+      cells,
+    };
+  };
 
   switch (entry.kind) {
     case 'yaml':
@@ -648,12 +689,12 @@ function formatReportGroup(
     case 'query-unavailable':
       return undefined;
 
-    case 'schema': {
-      const shortPath = group.uses[0]?.label ?? reportUse(entry.path, cls, config);
-      const summary = cls ? `Class "${cls}": ${shortPath} is not valid` : `Config setting ${entry.path} is not valid`;
-      const details = `${ensurePeriod(entry.message)} Correct \`${entry.path}\` in the Bindings option.`;
-      return make(summary, details, 'error', 'panel');
-    }
+    case 'schema':
+      return make(
+        [lit(ensurePeriod(entry.message)), prose(' Correct '), code(entry.path), prose(' in the Bindings option.')],
+        'error',
+        'panel'
+      );
 
     case 'outdated-config': {
       const versionText =
@@ -661,7 +702,6 @@ function formatReportGroup(
           ? `has version ${entry.version}`
           : 'has no valid version';
       return make(
-        'Old config version: the panel binds nothing',
         `The config ${versionText}. This panel reads only version 4, and the plugin does not convert an old config. Write the classes again in the version 4 form (see the guide, "Old configs").`,
         'error',
         'panel'
@@ -670,7 +710,6 @@ function formatReportGroup(
 
     case 'class-cycle':
       return make(
-        `Class "${entry.cls}" extends itself in a loop`,
         `The inheritance chain at \`classes.${entry.cls}.extends\` loops back to "${entry.cls}". Change \`classes.${entry.cls}.extends\` to break the loop.`,
         'error',
         'panel'
@@ -681,17 +720,11 @@ function formatReportGroup(
       const cause = parent
         ? `\`classes.${entry.cls}.extends\` names "${parent}", and the config has no class with this name.`
         : `\`classes.${entry.cls}.extends\` names a class that is not in \`classes\`.`;
-      return make(
-        `Class "${entry.cls}" extends an unknown class`,
-        `${cause} Correct the name in \`classes.${entry.cls}.extends\`.`,
-        'error',
-        'panel'
-      );
+      return make(`${cause} Correct the name in \`classes.${entry.cls}.extends\`.`, 'error', 'panel');
     }
 
     case 'class-invalid-parent':
       return make(
-        `Class "${entry.cls}" extends a class that is not valid`,
         `The parent class named by \`classes.${entry.cls}.extends\` has a config error, so "${entry.cls}" cannot bind. Correct the errors in the parent class first.`,
         'error',
         'panel'
@@ -699,7 +732,6 @@ function formatReportGroup(
 
     case 'class-no-cells':
       return make(
-        `No cell uses class "${entry.cls}"`,
         `No cell in the diagram has the attribute \`bind\` with the value "${entry.cls}" or with a class that extends "${entry.cls}". Set \`bind\` to "${entry.cls}" on the cells in draw.io.`,
         'warning',
         'panel'
@@ -708,26 +740,21 @@ function formatReportGroup(
     case 'class-no-match': {
       const count = entry.cellIds.length;
       return make(
-        `Class "${entry.cls}" has no match rule (${counted(count, 'cell')})`,
         `${counted(count, 'cell')} ${count === 1 ? 'binds' : 'bind'} "${entry.cls}", and \`classes.${entry.cls}.match\` is absent and not inherited. Add a \`match\` block under \`classes.${entry.cls}.match\`.`,
         'error',
         'cell'
       );
     }
 
-    case 'unknown-class': {
-      const count = entry.cellIds.length;
+    case 'unknown-class':
       return make(
-        `${counted(count, 'cell')} ${count === 1 ? 'uses' : 'use'} the unknown class "${entry.bind}"`,
         `These cells have the attribute \`bind\` with the value "${entry.bind}", and the config has no such class. Add \`classes.${entry.bind}\` to the config.`,
         'error',
         'cell'
       );
-    }
 
     case 'unknown-override':
       return make(
-        `Override "${entry.cellId}": the diagram has no such cell`,
         `The config has \`overrides.${entry.cellId}\`, and the diagram has no cell with the id "${entry.cellId}". Remove \`overrides.${entry.cellId}\` from the config.`,
         'warning',
         'panel'
@@ -736,7 +763,6 @@ function formatReportGroup(
     case 'unknown-ref': {
       const pathText = paths ?? `\`${entry.path}\``;
       return make(
-        `Class "${entry.cls}" uses unknown query ${entry.refId}`,
         `${pathText} names query ${entry.refId}. The panel has no query with this name. Change ${pathText} to the name of a panel query.`,
         'error',
         'panel'
@@ -744,13 +770,11 @@ function formatReportGroup(
     }
 
     case 'missing-attr': {
-      const count = entry.cellIds.length;
       const pathText = paths ?? `\`${entry.path}\``;
-      const action = missingAttrHint(entry.attr)
+      const action = entry.attr.startsWith('__')
         ? `To use a Grafana global variable, write $${entry.attr} instead of \${${entry.attr}} at ${pathText}.`
         : `Add "${entry.attr}" to these cells in draw.io.`;
       return make(
-        `${counted(count, 'cell')} ${have(count)} no attribute "${entry.attr}"`,
         `${pathText} reads the cell attribute "${entry.attr}", and these cells do not have it. ${action}`,
         'error',
         'cell'
@@ -758,62 +782,60 @@ function formatReportGroup(
     }
 
     case 'matcher-error': {
-      const count = entry.cellIds.length;
       const pathText = paths ?? `\`${entry.path}\``;
       return make(
-        `Class "${entry.cls}": a regex is not valid (${counted(count, 'cell')})`,
-        `The regex \`${entry.text}\` at ${pathText} is not valid: ${ensurePeriod(entry.message)} Write the regex in PromQL (RE2) syntax.`,
+        [
+          prose('The regex '),
+          code(entry.text),
+          prose(` at ${pathText} is not valid: `),
+          lit(ensurePeriod(entry.message)),
+          prose(' Write the regex in PromQL (RE2) syntax.'),
+        ],
         'error',
         'cell'
       );
     }
 
     case 'template-unresolved': {
-      const count = entry.cellIds.length;
       const pathText = paths ?? `\`${entry.path}\``;
       return make(
-        `${counted(count, 'cell')}: a link or a text has no value to show`,
         `${pathText} uses \`\${value}\` or \`\${labels.…}\`. These need one series of the \`status\` query for each cell. Change \`classes.${entry.cls}.match\` so that each cell gets one series.`,
         'warning',
         'cell'
       );
     }
 
-    case 'end-ambiguous': {
-      const count = entry.cellIds.length;
+    case 'end-ambiguous':
       return make(
-        `${counted(count, 'link')} ${count === 1 ? 'gets' : 'get'} no data from ${count === 1 ? 'its' : 'their'} source end`,
-        `The two ends of these links can give the data, and the panel uses the source end. The queries have no data for the source end. If the target end has the counters, set \`at=target\` on the links (use Use the target end in Edit bindings).`,
+        `The two ends of these links can give the data, and the panel uses the source end. The queries have no data for the source end. If the target end has the counters, set \`at=target\` on the links (select "Use the target end" in "Edit bindings").`,
         'warning',
         'cell'
       );
-    }
 
     case 'no-series': {
-      const count = entry.cellIds.length;
-      const label = useLabel || reportUse(entry.use, entry.cls, config);
-      const refId = entry.refId ?? refIdOfUse(entry.use, entry.cellIds, uses);
+      const refId = entry.refId ?? findUse(entry.use, entry.cellIds, uses)?.refId;
       const info = refId ? queryInfo(refId) : undefined;
       const ofQuery = refId && info ? ` of ${queryRef(refId, info)}` : '';
       const pathText = paths ?? `\`${entry.use}\``;
       return make(
-        `${counted(count, 'cell')} ${count === 1 ? 'gets' : 'get'} no data: class "${entry.cls}", ${label}`,
-        `${pathText} selects no series${ofQuery} for these cells.${exprSentence(info)} Compare the labels in the \`match\` of ${pathText} with the attributes of the cells.`,
+        [
+          prose(`${pathText} selects no series`),
+          lit(`${ofQuery} for these cells.${exprSentence(info)}`),
+          prose(` Compare the labels in the \`match\` of ${pathText} with the attributes of the cells.`),
+        ],
         'warning',
         'cell'
       );
     }
 
     case 'many-series': {
-      const count = entry.cells.length;
-      const label = useLabel || reportUse(entry.use, entry.cls, config);
       const refId =
         entry.refId ??
-        refIdOfUse(
+        findUse(
           entry.use,
           entry.cells.map((c) => c.id),
           uses
-        );
+        )?.refId;
       const info = refId ? queryInfo(refId) : undefined;
       const shown = entry.cells.slice(0, 3).map((c) => `${c.id}: ${c.count}`);
       const more = entry.cells.length - shown.length;
@@ -823,8 +845,11 @@ function formatReportGroup(
         ? `Add \`reduce\` (\`sum\`, \`max\`, or \`mean\`) to ${pathText}.`
         : `Add a label to the \`match\` so that each link gets one series.`;
       return make(
-        `${counted(count, 'cell')} ${count === 1 ? 'gets' : 'get'} several series: class "${entry.cls}", ${label}`,
-        `${pathText} needs one series for each cell, and it selects more (${cellCounts}).${exprSentence(info)} ${action}`,
+        [
+          prose(`${pathText} needs one series for each cell, and it selects more (`),
+          lit(`${cellCounts}).${exprSentence(info)}`),
+          prose(` ${action}`),
+        ],
         'warning',
         'cell'
       );
@@ -832,13 +857,12 @@ function formatReportGroup(
 
     case 'many-fields': {
       const info = queryInfo(entry.refId);
-      const summary =
-        info.datasourceKind === 'name'
-          ? `Query ${entry.refId} (${info.datasource}) has extra number columns`
-          : `Query ${entry.refId} has extra number columns`;
       return make(
-        summary,
-        `The panel reads only the first number column of each result.${exprSentence(info)} Change the query to return one number column.`,
+        [
+          lit(
+            `The panel reads only the first number column of each result.${exprSentence(info)} Change the query to return one number column.`
+          ),
+        ],
         'warning',
         'panel'
       );
@@ -847,8 +871,7 @@ function formatReportGroup(
     case 'invalid-series': {
       const info = queryInfo(entry.refId);
       return make(
-        `Cannot read the data of ${queryRef(entry.refId, info)}`,
-        `${ensurePeriod(entry.message)}${exprSentence(info)} Change the query to the time series format.`,
+        [lit(`${ensurePeriod(entry.message)}${exprSentence(info)} Change the query to the time series format.`)],
         'error',
         'panel'
       );
@@ -856,24 +879,20 @@ function formatReportGroup(
 
     case 'duplicate-series': {
       const info = queryInfo(entry.refId);
-      const summary =
-        info.datasourceKind === 'name'
-          ? `Query ${entry.refId} (${info.datasource}) returns the same series two times`
-          : `Query ${entry.refId} returns the same series two times`;
       return make(
-        summary,
-        `Two results have the same labels (${formatLabels(entry.labels)}) and different values at the same time.${exprSentence(info)} Keep a label in the query that makes the series different.`,
+        [
+          lit(
+            `Two results have the same labels (${formatLabels(entry.labels)}) and different values at the same time.${exprSentence(info)} Keep a label in the query that makes the series different.`
+          ),
+        ],
         'warning',
         'panel'
       );
     }
 
     case 'unit-mismatch': {
-      const count = entry.cellIds.length;
-      const label = useLabel || reportUse(entry.use, entry.cls, config);
       const pathText = paths ?? `\`${entry.use}\``;
       return make(
-        `${counted(count, 'cell')} ${count === 1 ? 'shows' : 'show'} "Mixed units": class "${entry.cls}", ${label}`,
         `The series for ${pathText} have the units ${entry.units.join(', ')}. The panel can combine only bit rates and byte rates. Set the same unit for these queries in the Grafana field options.`,
         'warning',
         'cell'
@@ -881,79 +900,106 @@ function formatReportGroup(
     }
 
     case 'capacity-fallback': {
-      const count = entry.cellIds.length;
       const info = entry.refId ? queryInfo(entry.refId) : undefined;
-      const speedQuery = entry.refId && info ? `The speed query (${queryRef(entry.refId, info)})` : 'The speed query';
+      const querySentence = entry.refId && info ? ` Query: ${queryRef(entry.refId, info)}.` : '';
       const expr = exprSentence(info);
-      let details: string;
+      const middle = lit(`${querySentence}${expr}`);
+      let parts: ProblemDetailPart[];
       switch (entry.reason) {
         case 'no series':
-          details = `${speedQuery} has no data for these links now. The panel uses \`cap\`, or shows the rate with no percent.${expr} No action if the links are down.`;
+          parts = [
+            prose(
+              'The speed query has no data for these links now. The panel uses `cap`, or shows the rate with no percent.'
+            ),
+            middle,
+            prose(' No action if the links are down.'),
+          ];
           break;
         case 'many series':
-          details = `${speedQuery} selects more than one series for a link. The panel uses \`cap\`, or shows the rate with no percent.${expr} Add a label to \`classes.${entry.cls}.match\` so that each link gets one series.`;
+          parts = [
+            prose(
+              'The speed query selects more than one series for a link. The panel uses `cap`, or shows the rate with no percent.'
+            ),
+            middle,
+            prose(` Add a label to \`classes.${entry.cls}.match\` so that each link gets one series.`),
+          ];
           break;
         case 'not finite':
         case 'not positive':
-          details = `${speedQuery} has no speed above 0 for these links now. The panel uses \`cap\`, or shows the rate with no percent.${expr} No action if the links are down.`;
+          parts = [
+            prose(
+              'The speed query has no speed above 0 for these links now. The panel uses `cap`, or shows the rate with no percent.'
+            ),
+            middle,
+            prose(' No action if the links are down.'),
+          ];
           break;
         case 'not a rate':
-          details = `The unit of ${entry.refId && info ? `the speed query (${queryRef(entry.refId, info)})` : 'the speed query'} is not a data rate. The panel uses \`cap\`, or shows the rate with no percent.${expr} Set the field unit of the speed query to bit/s.`;
+          parts = [
+            prose(
+              'The unit of the speed query is not a data rate. The panel uses `cap`, or shows the rate with no percent.'
+            ),
+            middle,
+            prose(' Set the field unit of the speed query to bit/s.'),
+          ];
           break;
         default:
-          details = `${speedQuery} has no value for these links now (${entry.reason}). The panel uses \`cap\`, or shows the rate with no percent.${expr}`;
+          parts = [
+            prose('The speed query has no value for these links now ('),
+            lit(entry.reason),
+            prose('). The panel uses `cap`, or shows the rate with no percent.'),
+            middle,
+          ];
           break;
       }
-      return make(
-        `${counted(count, 'link')} ${have(count)} no speed from the query: class "${entry.cls}"`,
-        details,
-        'warning',
-        'cell'
-      );
+      return make(parts, 'warning', 'cell');
     }
 
-    case 'bad-cap': {
-      const count = entry.cellIds.length;
+    case 'bad-cap':
       return make(
-        `Link speed ${entry.attr}="${entry.value}" is not valid (${counted(count, 'cell')})`,
-        `The panel cannot read \`${entry.attr}="${entry.value}"\` as a speed. Write a number with \`k\`, \`M\`, \`G\`, or \`T\` (for example \`1G\` or \`50M/10M\`) in draw.io.`,
+        [
+          prose('The panel cannot read '),
+          code(`${entry.attr}="${entry.value}"`),
+          prose(' as a speed. Write a number with `k`, `M`, `G`, or `T` (for example `1G` or `50M/10M`) in draw.io.'),
+        ],
         'warning',
         'cell'
       );
-    }
 
-    case 'cap-conflict': {
-      const count = entry.cellIds.length;
+    case 'cap-conflict':
       return make(
-        `${counted(count, 'cell')} ${have(count)} two different link speeds`,
-        `The attributes \`cap="${entry.cap}"\` and \`capacity="${entry.capacity}"\` are different. The panel uses \`cap\`. Remove the attribute \`capacity\` in draw.io.`,
+        [
+          prose('The attributes '),
+          code(`cap="${entry.cap}"`),
+          prose(' and '),
+          code(`capacity="${entry.capacity}"`),
+          prose(' are different. The panel uses `cap`. Remove the attribute `capacity` in draw.io.'),
+        ],
         'warning',
         'cell'
       );
-    }
 
     case 'no-edge-ends': {
-      const count = entry.cellIds.length;
-      const details =
+      const parts =
         entry.reason === 'compressed page'
-          ? 'An old plugin version stored the diagram in a compressed form. Open the diagram in the draw.io editor and save it one time.'
+          ? [
+              prose(
+                'An old plugin version stored the diagram in a compressed form. Open the diagram in the draw.io editor and save it one time.'
+              ),
+            ]
           : entry.reason === 'the diagram XML does not parse'
-            ? 'The stored diagram has damage. Import the `.drawio` file again.'
-            : ensurePeriod(entry.reason);
-      return make(`${counted(count, 'link')} cannot read their end devices`, details, 'error', 'cell');
+            ? [prose('The stored diagram has damage. Import the `.drawio` file again.')]
+            : [lit(ensurePeriod(entry.reason))];
+      return make(parts, 'error', 'cell');
     }
 
-    case 'unused-field': {
-      const count = entry.cellIds.length;
+    case 'unused-field':
       return make(
-        `Link setting "${entry.field}" has no effect on ${counted(count, 'cell')}`,
         `\`classes.${entry.cls}.${entry.field}\` applies only to links, and these cells are not links. Move \`${entry.field}\` to a class that only links use.`,
         'warning',
         'cell'
       );
-    }
   }
-  return n >= 0 ? undefined : undefined;
 }
 
 /**
@@ -974,11 +1020,13 @@ export function buildProblems(input: BuildProblemsInput): ProblemItem[] {
 
   // 1. Legacy v1 rules (setup, warning, panel)
   if (editing && legacyRules > 0) {
+    const legacyDetails =
+      'The dashboard still has rules that an old version of the plugin saved. This panel does not read them. Remove `rules` from the panel options JSON after you write the bindings in version 4.';
     push({
       key: JSON.stringify(['panel', 'legacy-rules']),
       summary: `The panel ignores ${counted(legacyRules, 'rule')} of version 1`,
-      details:
-        'The dashboard still has rules that an old version of the plugin saved. This panel does not read them. Remove `rules` from the panel options JSON after you write the bindings in version 4.',
+      details: legacyDetails,
+      detailParts: [prose(legacyDetails)],
       severity: 'warning',
       group: 'setup',
       scope: 'panel',

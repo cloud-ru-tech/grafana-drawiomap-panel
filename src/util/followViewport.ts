@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect } from 'react';
 
 /** The px that the top items (the corner row, a top legend) move down to stay in the visible part of the panel. */
 export const FOLLOW_TOP = '--dmap-follow-top';
@@ -106,15 +106,10 @@ export function visibleSpan(panel: Element, clips: readonly Element[], r = panel
 }
 
 /**
- * How far the top items and the bottom items move, and the visible height. The top items start below the status band,
- * which scrolls away with the panel: they move only when the cut at the top is more than the band. The items never
- * leave the panel, and a visible part smaller than `MIN_FOLLOW` (or none) moves nothing.
+ * How far the top items and the bottom items move, and the visible height. The items never leave the panel, and a
+ * visible part smaller than `MIN_FOLLOW` (or none) moves nothing.
  */
-export function followOffsets(
-  panel: Span,
-  visible: Span,
-  bandHeight: number
-): { top: number; bottom: number; visible?: number } {
+export function followOffsets(panel: Span, visible: Span): { top: number; bottom: number; visible?: number } {
   const height = panel.bottom - panel.top;
   const shown = visible.bottom - visible.top;
   if (shown < MIN_FOLLOW) {
@@ -122,7 +117,7 @@ export function followOffsets(
   }
   const cutTop = Math.min(Math.max(visible.top - panel.top, 0), height);
   const cutBottom = Math.min(Math.max(panel.bottom - visible.bottom, 0), height);
-  const top = Math.round(Math.min(Math.max(0, cutTop - bandHeight), Math.max(0, height - bandHeight - KEEP)));
+  const top = Math.round(Math.min(cutTop, Math.max(0, height - KEEP)));
   const bottom = Math.round(Math.min(cutBottom, Math.max(0, height - KEEP)));
   return top || bottom ? { top, bottom, visible: Math.round(shown) } : { top: 0, bottom: 0 };
 }
@@ -134,15 +129,10 @@ export function followOffsets(
  * items move with CSS `translate`, with no render. Nothing runs while the page is still, and nothing for a panel out
  * of view. A panel in an iframe (an embedded panel) follows only the scroll inside its own frame.
  *
- * The offsets are computed before the paint at the mount and at each new height of the status band: the items never
- * show at their place with no offset (the band comes with the first data, so a frame with no offset would make them
- * jump). Only the unmount, or a new panel element, removes the offsets.
+ * The offsets are computed before the paint at the mount: the items never show at their place with no offset. Only
+ * the unmount, or a new panel element, removes the offsets.
  */
-export function useFollowViewport(panel: HTMLElement | null, bandHeight: number): void {
-  // the height of the band: a change computes the offsets again, it does not set up the listeners again
-  const band = useRef(bandHeight);
-  // computes the offsets now; null with no panel
-  const computeNow = useRef<(() => void) | null>(null);
+export function useFollowViewport(panel: HTMLElement | null): void {
   useLayoutEffect(() => {
     if (!panel) {
       return;
@@ -177,7 +167,7 @@ export function useFollowViewport(panel: HTMLElement | null, bandHeight: number)
         return;
       }
       const r = panel.getBoundingClientRect();
-      const { top, bottom, visible } = followOffsets(r, visibleSpan(panel, clips, r), band.current);
+      const { top, bottom, visible } = followOffsets(r, visibleSpan(panel, clips, r));
       write(top, bottom, visible);
     };
     const onFrame = () => {
@@ -220,7 +210,6 @@ export function useFollowViewport(panel: HTMLElement | null, bandHeight: number)
     io?.observe(panel);
     // before the paint: the items show at their place in the visible part from the first frame
     compute();
-    computeNow.current = compute;
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('resize', schedule);
@@ -253,12 +242,6 @@ export function useFollowViewport(panel: HTMLElement | null, bandHeight: number)
       panel.style.removeProperty(FOLLOW_TOP);
       panel.style.removeProperty(FOLLOW_BOTTOM);
       panel.style.removeProperty(FOLLOW_VISIBLE);
-      computeNow.current = null;
     };
   }, [panel]);
-  // a new height of the band (the first data brings it): new offsets before the paint, with no frame without them
-  useLayoutEffect(() => {
-    band.current = bandHeight;
-    computeNow.current?.();
-  }, [bandHeight]);
 }

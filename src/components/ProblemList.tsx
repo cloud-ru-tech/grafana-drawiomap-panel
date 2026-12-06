@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { css, cx } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { IconButton, useStyles2, useTheme2 } from '@grafana/ui';
-import { formatProblemDetails, problemColor, type ProblemItem } from '../stage/problems';
+import { formatProblemParts, problemColor, type ProblemDetailPart, type ProblemItem } from '../stage/problems';
 import { type RowLight, useRowHighlight } from './rowHighlight';
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -54,11 +54,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
       outline: 2px solid ${theme.colors.primary.main};
     }
   `,
-  plainRow: css`
-    display: flex;
-    align-items: flex-start;
-    gap: ${theme.spacing(0.5)};
-  `,
   dot: css`
     flex: none;
     width: 8px;
@@ -76,8 +71,39 @@ const getStyles = (theme: GrafanaTheme2) => ({
     white-space: pre-line;
     color: ${theme.colors.text.secondary};
     font-size: ${theme.typography.bodySmall.fontSize};
+    code {
+      font-family: ${theme.typography.fontFamilyMonospace};
+      font-size: 0.92em;
+      padding: 0 3px;
+      border-radius: ${theme.shape.radius.default};
+      background: ${theme.colors.background.secondary};
+    }
   `,
 });
+
+/** Renders inline backtick spans in plugin-written prose as React `<code>` elements without HTML injection. */
+function renderInlineCode(text: string): React.ReactNode {
+  if (!text.includes('`')) {
+    return text;
+  }
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, i) =>
+    part.startsWith('`') && part.endsWith('`') && part.length > 2 ? <code key={i}>{part.slice(1, -1)}</code> : part
+  );
+}
+
+/** Renders structured problem detail parts: only plugin prose parses backticks; literal segments stay verbatim. */
+function renderDetails(parts: readonly ProblemDetailPart[]): React.ReactNode {
+  return parts.map((part, i) => {
+    if (part.kind === 'code') {
+      return <code key={i}>{part.text}</code>;
+    }
+    if (part.kind === 'prose') {
+      return <React.Fragment key={i}>{renderInlineCode(part.text)}</React.Fragment>;
+    }
+    return <React.Fragment key={i}>{part.text}</React.Fragment>;
+  });
+}
 
 /**
  * The pinned list of the problem icon: one short line for each problem with a disclosure for its details (cause and
@@ -135,7 +161,7 @@ export function ProblemList({
       <ul className={styles.list}>
         {rows.map(({ key, problem, cells }) => {
           const dotColor = problemColor(problem.severity, theme, staleColor);
-          const details = formatProblemDetails(problem);
+          const detailParts = formatProblemParts(problem);
           const row = {
             className: cells.length ? cx(styles.item, styles.withCells) : styles.item,
             'data-testid': 'dmap-problem-item',
@@ -143,16 +169,6 @@ export function ProblemList({
             'data-dmap-cells': cells.length || undefined,
             ...handlers(key),
           };
-          if (!details) {
-            return (
-              <li key={key} {...row} tabIndex={cells.length ? 0 : undefined}>
-                <span className={styles.plainRow}>
-                  <span className={styles.dot} style={{ background: dotColor }} aria-hidden="true" />
-                  <span>{problem.summary}</span>
-                </span>
-              </li>
-            );
-          }
           const shown = open.has(key);
           return (
             <li key={key} {...row}>
@@ -165,7 +181,7 @@ export function ProblemList({
               </button>
               {shown ? (
                 <div className={styles.details} data-testid="dmap-problem-details">
-                  {details}
+                  {renderDetails(detailParts)}
                 </div>
               ) : null}
             </li>

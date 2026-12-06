@@ -3,6 +3,7 @@ import { StandardEditorProps } from '@grafana/data';
 import { Button, Field, Stack, TextArea, useTheme2 } from '@grafana/ui';
 import { contractWarning } from '../adapter/portograph';
 import { DrawioModal } from '../editor/DrawioModal';
+import { sanitizeSvg } from '../render/sanitize';
 import { Diagram, Options } from '../types';
 import { fnv1a } from '../util/hash';
 import { importDiagram } from './importDiagram';
@@ -18,7 +19,16 @@ export function DiagramEditor({ value, onChange }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const svg = value?.svg;
   const contract = useMemo(() => (svg ? contractWarning(svg) : undefined), [svg]);
-  const htmlLabels = useMemo(() => (svg ? (svg.match(/<foreignObject\b/gi) ?? []).length : 0), [svg]);
+  const htmlLabels = useMemo(() => {
+    if (!svg) {
+      return 0;
+    }
+    try {
+      return sanitizeSvg(svg).foreignObjects;
+    } catch {
+      return 0;
+    }
+  }, [svg]);
 
   const save = useCallback(
     (r: { xml: string; svg: string }) => {

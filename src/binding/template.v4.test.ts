@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   checkTemplate,
   formatBareVariables,
-  missingAttrHint,
   resolveTemplateV4,
   scanPlaceholders,
   shieldV4,
@@ -76,11 +75,9 @@ describe('resolveTemplateV4', () => {
     expect(r).toEqual({ text: '[]', missing: [], unresolved: [] });
   });
 
-  it('reads ${__url_time_range} as a missing attribute, with the Grafana variable hint', () => {
+  it('reads ${__url_time_range} as a missing attribute (A5)', () => {
     const r = resolveTemplateV4('/d/x?${__url_time_range}', scope);
     expect(r.missing).toEqual(['__url_time_range']);
-    expect(missingAttrHint('__url_time_range')).toBe('write $__name for a Grafana variable');
-    expect(missingAttrHint('port')).toBeUndefined();
   });
 
   it('gives ${labels.x} and ${value} with no single status series in unresolved (template-unresolved)', () => {

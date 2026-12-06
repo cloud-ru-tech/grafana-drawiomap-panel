@@ -242,6 +242,7 @@ export const DEFAULT_OPTIONS: ResolvedOptions = {
  * reads as `problems.show` false; any other saved value reads as true. Other keys go through unchanged.
  */
 export function withDefaults(options: Options): ResolvedOptions {
+  // Fallback when saved options load without running the migration handler (which deletes summary and sets problems.show).
   const showProblems =
     options.problems?.show ?? (options.summary?.maxRows === 0 ? false : DEFAULT_OPTIONS.problems.show);
   return {
@@ -368,6 +369,8 @@ export interface StatusV4Fields {
   freshnessMs?: number;
   /** true on a relative time range, false on an absolute range (for `stale`) */
   relativeRange?: boolean;
+  /** shift between request start time and range end in ms on a relative range (for `stale`) */
+  lagMs?: number;
 }
 
 export interface CellPatch {

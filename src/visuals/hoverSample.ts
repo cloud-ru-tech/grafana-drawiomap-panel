@@ -1,3 +1,5 @@
+import { NO_DATA_LABEL } from '../binding/statusText';
+
 /** Index of the sample nearest to time t, or -1 for an empty series. Timestamps are in time order. */
 export function nearestIndex(timestamps: ArrayLike<number>, t: number): number {
   const n = timestamps.length;
@@ -98,7 +100,7 @@ export function sampleTimes(series: Array<{ timestamps: ArrayLike<number> }>): n
 }
 
 /** The value text of a card row, a chart or a tooltip line with no data (spec 3.6, 3.7). */
-export const NO_DATA_ROW = 'No data';
+export const NO_DATA_ROW = NO_DATA_LABEL;
 
 /** One line of a chart tooltip: its label, colour and samples, and the formatter of its values. */
 export interface TooltipLine {
