@@ -444,6 +444,9 @@ function DrawioMapPanelView(props: ViewProps) {
     []
   );
   const stampRef = useRef<HTMLElement>(null);
+  // The bottom row that a top legend keeps free for the timestamp while the two follow the view (LastDataStamp
+  // `onRow`); 0 with no timestamp. It follows the places with the whole panel in view: a scroll does not change it.
+  const [stampRow, setStampRow] = useState(0);
   const lastTime = useMemo(
     () => (legendOptions.timestamp === false ? undefined : lastSampleTime(data.series)),
     [legendOptions.timestamp, data.series]
@@ -627,6 +630,7 @@ function DrawioMapPanelView(props: ViewProps) {
       style={corners[legendCorner]}
       corner={legendCorner}
       onCornerBox={onLegendBox}
+      keepBelow={stampRow}
     />
   ) : null;
   // At the configured view one finger scrolls the page and the page does not pinch-zoom over the panel.
@@ -704,6 +708,7 @@ function DrawioMapPanelView(props: ViewProps) {
             corner={legendCorner}
             legend={legendOptions.show ? legendBox : null}
             area={{ width, height }}
+            onRow={setStampRow}
           />
         )}
         {legend}

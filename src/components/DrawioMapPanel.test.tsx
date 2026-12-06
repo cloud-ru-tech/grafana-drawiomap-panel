@@ -2358,6 +2358,133 @@ describe('DrawioMapPanel last data timestamp', () => {
     expect(tip()).not.toBeNull();
   });
 
+  it('an open top-right legend ends above the timestamp in a narrow visible part; a scroll renders no view', async () => {
+    // The panel is 800 x 920 and the page shows only its last 170 px (jsdom view: 768 px): the legend moves down into
+    // this part, and the timestamp is at its bottom. jsdom has no layout: the boxes below follow the CSS of the items.
+    const PANEL = { top: -750, width: 800, height: 920 };
+    const NATURAL = 300;
+    const px = (value: string) => parseFloat(value) || 0;
+    const controlsVar = (name: string) => screen.getByTestId('dmap-controls').style.getPropertyValue(name);
+    /** The drawn height of the legend: its content, cut by its CSS max-height (`followMaxHeight`). */
+    const legendHeight = (el: HTMLElement) => {
+      const content = el.querySelector('[data-testid="dmap-legend-block"]') ? NATURAL : 28;
+      const m =
+        /^min\(([\d.]+)px, max\(([\d.]+)px, calc\(var\(--dmap-follow-visible, ([\d.]+)px\) - ([\d.]+)px\)\)\)$/.exec(
+          el.style.maxHeight
+        );
+      if (!m) {
+        return Math.min(content, PANEL.height / 2);
+      }
+      const [cap, least, whole, inset] = m.slice(1).map(Number);
+      const visible = controlsVar('--dmap-follow-visible');
+      return Math.min(content, cap, Math.max(least, (visible ? px(visible) : whole) - inset));
+    };
+    const box = (x: number, y: number, width: number, height: number) =>
+      ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON: () => ({}) }) as DOMRect;
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const el = this as HTMLElement;
+      const id = el.dataset?.testid;
+      if (id === 'dmap-legend') {
+        const y = PANEL.top + px(el.style.top) + px(controlsVar('--dmap-follow-top'));
+        return box(PANEL.width - 4 - 200, y, 200, legendHeight(el));
+      }
+      if (id === 'dmap-last-data') {
+        const x = el.style.left ? px(el.style.left) : PANEL.width - px(el.style.right) - 150;
+        const y = PANEL.top + PANEL.height - px(el.style.bottom) - 28 - px(controlsVar('--dmap-follow-bottom'));
+        return box(x, y, 150, 28);
+      }
+      return box(0, PANEL.top, PANEL.width, PANEL.height);
+    });
+    const isLegend = (el: HTMLElement) => el.dataset?.testid === 'dmap-legend';
+    const heights = [
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return isLegend(this) ? Math.max(legendHeight(this), this.querySelector('ul') ? NATURAL : 28) - 2 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return isLegend(this) ? legendHeight(this) - 2 : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return isLegend(this) ? legendHeight(this) : 0;
+      }),
+    ];
+    // the size observers of the panel: `resized` calls them all, as the browser does after a layout
+    const observers: Array<() => void> = [];
+    class Observer {
+      constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+        observers.push(() => callback([]));
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', Observer);
+    onTestFinished(() => {
+      rect.mockRestore();
+      heights.forEach((spy) => spy.mockRestore());
+      vi.unstubAllGlobals();
+    });
+    const resized = () =>
+      act(async () => {
+        observers.forEach((report) => report());
+        await new Promise((done) => setTimeout(done, 30));
+      });
+
+    await setup(
+      withData({
+        height: PANEL.height,
+        options: { ...options, legend: { show: true, corner: 'top-right', collapsed: true } },
+      })
+    );
+    await resized();
+    const legend = screen.getByTestId('dmap-legend');
+    const handle = within(legend).getByRole('button', { name: 'Legend' });
+    expect(controlsVar('--dmap-follow-visible')).toBe('170px');
+    // the timestamp stays at the bottom-right corner, below the legend
+    expect(stamp()!.style.right).toBe('4px');
+    /** The legend ends at least 4 px above the timestamp, and both are in the visible part of the panel. */
+    const apart = () => {
+      const l = legend.getBoundingClientRect();
+      const t = stamp()!.getBoundingClientRect();
+      expect(l.top).toBeGreaterThanOrEqual(0);
+      expect(t.bottom).toBeLessThanOrEqual(PANEL.top + PANEL.height);
+      expect(t.top - l.bottom, `legend bottom ${l.bottom}, timestamp top ${t.top}`).toBeGreaterThanOrEqual(4);
+      return l.height;
+    };
+    expect(apart()).toBe(28);
+
+    // open while scrolled: the legend is cut above the row of the timestamp, and its entries scroll in it
+    fireEvent.click(handle, { detail: 1 });
+    await resized();
+    expect(handle.getAttribute('aria-expanded')).toBe('true');
+    expect(apart()).toBe(170 - 32 - 4 - 32);
+
+    // the page scrolls: more of the panel shows, then less. Nothing renders, and the two stay apart.
+    const renders = work.viewRenders;
+    for (const top of [-740, -720, -690, -730, -760, -790]) {
+      PANEL.top = top;
+      document.dispatchEvent(new Event('scroll'));
+      await resized();
+      expect(controlsVar('--dmap-follow-visible')).toBe(`${PANEL.height + top}px`);
+      expect(apart()).toBe(PANEL.height + top - 32 - 4 - 32);
+    }
+    expect(work.viewRenders - renders).toBe(0);
+
+    // close and open again while scrolled
+    fireEvent.click(handle, { detail: 1 });
+    await resized();
+    expect(apart()).toBe(28);
+    fireEvent.click(handle, { detail: 1 });
+    await resized();
+    expect(apart()).toBe(PANEL.height + PANEL.top - 32 - 4 - 32);
+
+    // with the whole panel in view the legend has the cap of its corner again: the timestamp is far below it
+    PANEL.top = 0;
+    PANEL.height = 700;
+    document.dispatchEvent(new Event('scroll'));
+    await resized();
+    expect(controlsVar('--dmap-follow-visible')).toBe('');
+  });
+
   it('sits directly left of a bottom-right legend, in the same row', async () => {
     // jsdom has no layout: the panel is 800 x 600, the legend chip 90 x 28 at its corner, the timestamp 160 px wide
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {

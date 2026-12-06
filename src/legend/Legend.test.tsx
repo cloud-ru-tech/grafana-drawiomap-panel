@@ -3,7 +3,7 @@ import { createTheme } from '@grafana/data';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { Legend } from './Legend';
-import { FOLLOW_BOTTOM, FOLLOW_TOP, FOLLOW_VISIBLE } from '../util/followViewport';
+import { FOLLOW_BOTTOM, FOLLOW_TOP, FOLLOW_VISIBLE, followMaxHeight } from '../util/followViewport';
 
 /** The height limit of a legend at its corner, without the cap of the visible part (`followMaxHeight`). */
 const cornerCap = (legend: HTMLElement) =>
@@ -401,6 +401,29 @@ describe('Legend', () => {
       );
       // drawn at 115 px, 75 px below its layout place
       expect(onCornerBox).toHaveBeenLastCalledWith({ x: 4, y: 40, width: 100, height: 40 });
+    });
+    it('a top legend keeps the row of the timestamp free while it follows the view; a bottom legend does not', () => {
+      const top = { corner: 'top-right', style: { right: 4, top: 32 } } as const;
+      const { legend, rerender, onHighlight } = view({ collapsed: false, ...top });
+      // the cap of the corner is 150 px; while the legend follows the view: the visible part less the 32 px above
+      // the legend and the 4 px below it
+      expect(legend.style.maxHeight).toBe(followMaxHeight(150, 36));
+      // a timestamp below the legend: 28 px and the gap
+      rerender(<Legend blocks={blocks} collapsed={false} onHighlight={onHighlight} {...top} keepBelow={32} />);
+      expect(legend.style.maxHeight).toBe(followMaxHeight(150, 68));
+      // the whole panel in view: the cap of the corner, as with no timestamp
+      expect(legend.style.maxHeight).toMatch(/^min\(150px, .*var\(--dmap-follow-visible, 218px\) - 68px/);
+      rerender(
+        <Legend
+          blocks={blocks}
+          collapsed={false}
+          onHighlight={onHighlight}
+          corner="bottom-right"
+          style={{ right: 4, bottom: 4 }}
+          keepBelow={32}
+        />
+      );
+      expect(legend.style.maxHeight).toBe(followMaxHeight(150, 8));
     });
     it('reports its box again when the corner changes between the bottom corners', () => {
       const onCornerBox = vi.fn();

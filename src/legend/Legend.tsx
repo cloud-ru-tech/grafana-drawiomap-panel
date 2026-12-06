@@ -133,6 +133,13 @@ interface Props {
    * nothing. A moved legend reports nothing: the last box of its corner holds.
    */
   onCornerBox?: (box: Box | null) => void;
+  /**
+   * The px that a legend at a top corner keeps free at the bottom of the visible part of the panel while it follows
+   * the view: the row of the last data timestamp below it. In a panel that the page shows only in part, the legend
+   * and the timestamp are both in the visible part; without this the legend can cover the timestamp. It is CSS only:
+   * a scroll changes no state.
+   */
+  keepBelow?: number;
 }
 
 /**
@@ -140,7 +147,7 @@ interface Props {
  * the user can drag it inside its parent (the panel). The place and the state are in this component only.
  */
 export const Legend = React.forwardRef<HTMLElement, Props>(function Legend(
-  { blocks, collapsed = true, onHighlight, style, corner, onCornerBox },
+  { blocks, collapsed = true, onHighlight, style, corner, onCornerBox, keepBelow = 0 },
   ref
 ) {
   const styles = useStyles2(getStyles);
@@ -414,10 +421,11 @@ export const Legend = React.forwardRef<HTMLElement, Props>(function Legend(
               ...(cornerFit === null
                 ? {}
                 : {
-                    // while the legend follows the view, it is no higher than the visible part of the panel
+                    // while the legend follows the view, it is no higher than the visible part of the panel; a top
+                    // legend also ends above the row of the timestamp
                     maxHeight: followMaxHeight(
                       cornerFit.maxHeight,
-                      typeof style?.bottom === 'number' ? 8 : (cornerFit.top ?? 4) + 4
+                      typeof style?.bottom === 'number' ? 8 : (cornerFit.top ?? 4) + 4 + keepBelow
                     ),
                     ...(cornerFit.top === null ? {} : { top: cornerFit.top }),
                   }),
