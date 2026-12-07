@@ -38,7 +38,10 @@ interface CardsInput {
   height: number;
   timeRange: TimeRange;
   timeZone?: string;
-  /** The target is a control of the panel (the corner, the problem list, the legend): a click on it leaves the card alone. */
+  /**
+   * The target is a control of the panel (the corner, the problem list, the legend): a click on it leaves the card
+   * alone.
+   */
   onControl: (t: EventTarget | null) => boolean;
   /** The gestures of the view: a drag that moved the view is not a click, and a gesture in progress shows no hover. */
   panZoom: { takeClick: () => boolean; busy: () => boolean };

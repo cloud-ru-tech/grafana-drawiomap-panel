@@ -26,6 +26,8 @@ export function loadSetupProblems(): Promise<SetupModule> {
     (error: unknown) => {
       // the next panel edit tries again
       setupLoad = undefined;
+      // the list keeps the data problems: the console tells the author why the setup problems are missing
+      console.warn('Failed to load setup problems chunk', error);
       throw error;
     }
   );
@@ -35,7 +37,7 @@ export function loadSetupProblems(): Promise<SetupModule> {
 /**
  * The problems of the problem icon. View mode builds only the data problems and loads no setup code. Panel edit loads
  * the setup chunk one time (`setup-problems`) and adds the setup problems; until the chunk is there, or when it does not
- * load, the list has the data problems.
+ * load (a warning in the console), the list has the data problems.
  */
 export function useProblems(input: UseProblemsInput): ProblemItem[] {
   const { bound, config, index, data, replaceVariables, editing, showData, datasourceName } = input;

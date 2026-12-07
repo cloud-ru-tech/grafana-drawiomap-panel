@@ -47,6 +47,11 @@ function editorImportChains(chunk: Map<string, string[]>): string[] {
     .map(([, chain]) => chain.join(' > '));
 }
 
+/** The import chain of each edit-only file that the main chunk holds. */
+function editOnlyChains(chunk: Map<string, string[]>, editOnly: readonly string[] = EDIT_ONLY): string[] {
+  return editOnly.flatMap((file) => chunk.get(file)?.join(' > ') ?? []);
+}
+
 describe('view chunk', () => {
   const chunk = mainChunk();
   it('reaches the components from module.ts', () => {
@@ -61,26 +66,46 @@ describe('view chunk', () => {
   });
   it('holds no setup problem formatting and no YAML text code', () => {
     expect(EDIT_ONLY.filter((file) => !existsSync(join(SRC, file)))).toEqual([]);
-    expect(EDIT_ONLY.flatMap((file) => chunk.get(file)?.join(' > ') ?? [])).toEqual([]);
+    expect(editOnlyChains(chunk)).toEqual([]);
   });
-  it('rejects new editor and option modules reached by static value imports', () => {
+  it('rejects new editor and option modules and edit-only files reached by static value imports', () => {
     const dir = mkdtempSync(join(tmpdir(), 'view-chunk-'));
     try {
       mkdirSync(join(dir, 'editor'));
       mkdirSync(join(dir, 'options'));
+      mkdirSync(join(dir, 'problems'));
       writeFileSync(
         join(dir, 'module.ts'),
-        "import './editor/foo';\nimport './view';\nimport type { Foo } from './editor/types';\nexport const load = () => import('./options/lazy');\n"
+        [
+          "import './editor/foo';",
+          "import './view';",
+          "import type { Foo } from './editor/types';",
+          "import type { Kind } from './problems/kinds';",
+          "export const load = () => import('./options/lazy');",
+          "export const setup = () => import('./problems/setup');",
+          '',
+        ].join('\n')
       );
       writeFileSync(join(dir, 'editor', 'foo.ts'), 'export const foo = 1;\n');
       writeFileSync(join(dir, 'editor', 'types.ts'), 'export type Foo = number;\n');
-      writeFileSync(join(dir, 'view.ts'), "export { bar } from './options/bar';\n");
+      writeFileSync(
+        join(dir, 'view.ts'),
+        "export { bar } from './options/bar';\nimport { text } from './problems/text';\nexport const shown = text;\n"
+      );
       writeFileSync(join(dir, 'options', 'bar.ts'), 'export const bar = 1;\n');
       writeFileSync(join(dir, 'options', 'lazy.ts'), 'export const lazy = 1;\n');
-      expect(editorImportChains(mainChunk(dir))).toEqual([
+      // edit-only files: one behind a static value import, one behind `import type`, two behind an import()
+      writeFileSync(join(dir, 'problems', 'text.ts'), "export const text = 'setup';\n");
+      writeFileSync(join(dir, 'problems', 'kinds.ts'), 'export type Kind = string;\n');
+      writeFileSync(join(dir, 'problems', 'setup.ts'), "export { lazyText } from './lazyText';\n");
+      writeFileSync(join(dir, 'problems', 'lazyText.ts'), "export const lazyText = 'lazy';\n");
+      const synthetic = mainChunk(dir);
+      expect(editorImportChains(synthetic)).toEqual([
         'module.ts > editor/foo.ts',
         'module.ts > view.ts > options/bar.ts',
       ]);
+      const editOnly = ['problems/kinds.ts', 'problems/lazyText.ts', 'problems/setup.ts', 'problems/text.ts'];
+      expect(editOnlyChains(synthetic, editOnly)).toEqual(['module.ts > view.ts > problems/text.ts']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

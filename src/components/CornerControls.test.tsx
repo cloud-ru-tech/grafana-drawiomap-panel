@@ -246,7 +246,7 @@ describe('the problem icon and tooltip', () => {
     expect(toggle.querySelector('[aria-hidden="true"][style*="background"]')).not.toBeNull();
   });
 
-  it('marks the corner while its list is pinned: the card of the panel knows that the open list is its own', () => {
+  it('marks the icon button while its list is pinned: the card of the panel knows that the open list is its own', () => {
     const icon = setup();
     const cornerEl = screen.getByTestId('dmap-corner');
     const marked = () => cornerEl.querySelector(`[${CONTROL_OPEN_ATTR}]`);

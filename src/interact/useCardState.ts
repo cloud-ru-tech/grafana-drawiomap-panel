@@ -28,8 +28,9 @@ const canHover = () => {
 };
 
 /**
- * The mark of a control in the panel while its portal control is open (the corner row while the problem list is
- * pinned). The list is in a portal outside the panel: the mark tells the panel that the open list is its own.
+ * The mark of a control in the panel while its portal control is open (the icon button of the problems while the
+ * problem list is pinned). The list is in a portal outside the panel: the mark tells the panel that the open list is
+ * its own.
  */
 export const CONTROL_OPEN_ATTR = 'data-dmap-control-open';
 
@@ -78,7 +79,10 @@ interface InputArgs extends ReturnType<typeof useCardState> {
   index: CellIndex;
   /** The patch opens a card. */
   cardable: (p: CellPatch) => boolean;
-  /** The target is a control of the panel (the corner, the problem list, the legend): a click on it leaves the card alone. */
+  /**
+   * The target is a control of the panel (the corner, the problem list, the legend): a click on it leaves the card
+   * alone.
+   */
   onControl: (t: EventTarget | null) => boolean;
   panZoom: { takeClick: () => boolean; busy: () => boolean };
   /**
