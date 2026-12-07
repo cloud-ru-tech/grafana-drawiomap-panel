@@ -1,4 +1,4 @@
-import { formatLabels } from './formatLabels';
+import { formatLabels } from '../../util/formatLabels';
 import React, { useId, useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import { formattedValueToString, getValueFormat, type GrafanaTheme2 } from '@grafana/data';

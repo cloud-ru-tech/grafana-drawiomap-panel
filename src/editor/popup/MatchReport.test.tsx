@@ -313,6 +313,12 @@ describe('MatchReport', () => {
     expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1]);
   });
 
+  /** The details text of each entry row of a scope, in order. */
+  const detailsOf = (scope: HTMLElement) =>
+    within(scope)
+      .queryAllByTestId('dmap-report-details')
+      .map((el) => el.textContent);
+
   it('shows each orphan label set in order and the separate overflow count', () => {
     const labels = Array.from({ length: 50 }, (_, i) => ({ job: `node-${i}`, site: 'demo' }));
     render(
@@ -322,12 +328,14 @@ describe('MatchReport', () => {
         onPick={() => {}}
       />
     );
-    const sets = within(report()).getAllByText(/^\{job=/);
-    expect(sets.map((el) => el.textContent)).toEqual(labels.map(({ job, site }) => `{job="${job}", site="${site}"}`));
-    expect(within(report()).getByText('+7 more')).toBeTruthy();
+    const [details] = detailsOf(report());
+    expect(details?.split('\n').slice(1)).toEqual([
+      ...labels.map(({ job, site }) => `{job="${job}", site="${site}"}`),
+      '+7 more',
+    ]);
   });
 
-  it('shows each cell and its own series count for an ambiguous use', () => {
+  it('shows the cells and their series counts for an ambiguous use', () => {
     render(
       <MatchReport
         entries={[
@@ -345,11 +353,12 @@ describe('MatchReport', () => {
         onPick={() => {}}
       />
     );
-    expect(within(report()).getByText('a: 2 series')).toBeTruthy();
-    expect(within(report()).getByText('b: 20 series')).toBeTruthy();
+    expect(detailsOf(report())).toEqual([
+      'classes.dev.status needs one series for each cell, and it selects more (a: 2, b: 20). Add reduce (sum, max, or mean) to classes.dev.status.',
+    ]);
   });
 
-  it('shows cause details for matcher, series, unit, capacity, end, and config entries', () => {
+  it('shows the cause and the fix of the catalogue for each entry, with code and verbatim user text', () => {
     const classEntries: ReportEntry[] = [
       {
         kind: 'matcher-error',
@@ -373,17 +382,24 @@ describe('MatchReport', () => {
     render(<MatchReport entries={[...classEntries, ...panelEntries]} counts={empty} onPick={() => {}} />);
 
     const router = group('Class router');
-    expect(within(router).getByText('/(?=/: not in the PromQL regex dialect: (?=')).toBeTruthy();
-    expect(within(router).getByText('Units: bps, s')).toBeTruthy();
-    expect(within(router).getByText('not a rate')).toBeTruthy();
-    expect(within(router).getByText('Set at=target if the target end has the counters.')).toBeTruthy();
+    expect(detailsOf(router)).toEqual([
+      'The regex /(?=/ at classes.router.match is not valid: not in the PromQL regex dialect: (?=. Write the regex in PromQL (RE2) syntax.',
+      'The series for classes.router.rows[0] have the units bps, s. The panel can combine only bit rates and byte rates. Set the same unit for these queries in the Grafana field options.',
+      'The unit of the speed query is not a data rate. The panel uses cap, or shows the rate with no percent. Query: query S. Set the field unit of the speed query to bit/s.',
+      'The two ends of these links can give the data, and the panel uses the source end. The queries have no data for the source end. If the target end has the counters, set at=target on the links (select "Use the target end" in "Edit bindings").',
+    ]);
+    // plugin prose renders its backtick spans as code; the regex of the user is one code element, verbatim
+    expect(
+      [...router.querySelectorAll('[data-testid="dmap-report-details"] code')].map((el) => el.textContent)
+    ).toEqual(expect.arrayContaining(['/(?=/', 'classes.router.match', 'cap', 'at=target']));
 
     const other = group('Not in a class');
-    expect(within(other).getByText('No time field')).toBeTruthy();
-    expect(within(other).getByText('Two value fields')).toBeTruthy();
-    expect(within(other).getByText('{job="node-1", if="eth0"}')).toBeTruthy();
-    expect(within(other).getByText('compressed page')).toBeTruthy();
-    expect(within(other).getByText('cap="1G" and capacity="10G" (cap wins)')).toBeTruthy();
+    const details = detailsOf(other).join('\n');
+    expect(details).toContain('No time field. Change the query to the time series format.');
+    expect(details).toContain('The panel reads only the first number column of each result.');
+    expect(details).toContain('Two results have the same labels {job="node-1", if="eth0"}');
+    expect(details).toContain('An old plugin version stored the diagram in a compressed form.');
+    expect(details).toContain('The attributes cap="1G" and capacity="10G" are different. The panel uses cap.');
   });
 
   it('puts the entries without a class in a group of their own', () => {

@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DataQueryRequest } from '@grafana/data';
 import type { ReportEntry } from '../binding/report';
-import {
-  classifyFailure,
-  describeQueries,
-  failedQueries,
-  groupQueryFailures,
-  otherEntries,
-  PANEL_REQUEST,
-} from './queryFailures';
+import { classifyFailure, describeQueries, failedQueries, groupQueryFailures, PANEL_REQUEST } from './queryFailures';
 
 const request = (targets: Array<Record<string, unknown>>) => ({ targets }) as unknown as DataQueryRequest;
 const NAMES: Record<string, string> = { vm: 'VictoriaMetrics', pg: 'Inventory DB' };
@@ -264,16 +257,5 @@ describe('a request-wide error', () => {
     expect(group.datasource).toBe('VictoriaMetrics');
     expect(group.datasourceKind).toBe('name');
     expect(group.requestWide).toBe(true);
-  });
-});
-
-describe('otherEntries', () => {
-  const capacity: ReportEntry = { kind: 'capacity-fallback', cls: 'link', reason: 'query failed', cellIds: ['l1'] };
-  const noSeries: ReportEntry = { kind: 'capacity-fallback', cls: 'link', reason: 'no series', cellIds: ['l1'] };
-  const failedEntry: ReportEntry = { kind: 'query-unavailable', refId: 'a', state: 'error', message: 'x' };
-
-  it('drops the failed queries, and a capacity "query failed" only when a failed query shows', () => {
-    expect(otherEntries([failedEntry, capacity, noSeries], [{ refId: 'a', message: 'x' }])).toEqual([noSeries]);
-    expect(otherEntries([capacity], [])).toEqual([capacity]);
   });
 });

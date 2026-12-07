@@ -491,7 +491,7 @@ Error: Post "http://victoriametrics:8428/api/v1/query_range": dial tcp: lookup v
 Make sure that the URL in the datasource settings is correct.
 ```
 
-The macros of the datasource (for example `$__rate_interval`) stay as written. A datasource given as a variable (`${ds}`) shows the name of the datasource that the variable selects. When the whole request fails with one error that names no query, the problem says `The panel request failed`. A `capacity-fallback` with the reason "query failed" does not show as a second problem when the failed query already shows. In panel edit, use **Edit bindings** to open the split editor and its report. The YAML option shows the entries of the parse as markers on their lines. Each entry names a YAML path, a set of cells, or both.
+The macros of the datasource (for example `$__rate_interval`) stay as written. A datasource given as a variable (`${ds}`) shows the name of the datasource that the variable selects. When the whole request fails with one error that names no query, the problem says `The panel request failed`. A `capacity-fallback` with the reason "query failed" does not show as a second problem when the failed query already shows. In panel edit, use **Edit bindings** to open the split editor and its report. The YAML option shows the entries of the parse as markers on their lines. A marker gives the short line of the entry and its cause and fix, the same text as in the problem list. Each entry names a YAML path, a set of cells, or both.
 
 The report of the split editor has one tab for each class, in the order of the config. A tab shows the cell counts of the class and its entries. The number after the class name is the number of grouped causes. The entries that have no class (for example a YAML error, `unknown-class`, `unknown-override` or `orphan-series`) are in the last tab, **Not in a class**. The report opens the first tab that has entries. When you move the cursor into a class, or select a cell, the report opens the tab of that class. The cursor in `overrides` opens **Not in a class**. To move between the tabs with the keyboard, focus a tab and use the arrow keys, Home and End.
 
@@ -500,6 +500,7 @@ For example, one missing `key` on three cells gives one row, **3 cells have no a
 The secondary line lists the uses, such as `status`, `rows[0] (load 1m)`, `url` and `urlTitle`.
 Select a use to move the cursor to its full YAML path and highlight its cells.
 Select the cause text to select the first use and the same cells.
+Below the cause text, the row shows the cause and the fix, the same text as in the problem list. Without the datasource names of the panel, a query shows as `query {refId}`.
 Class tabs omit the `classes.<name>.` prefix for their own uses. Inherited uses keep the source class, such as `base.rows[0]`.
 A row shows its configured label when it has one. The source class keeps inherited rows distinct when their labels are equal or absent.
 Override paths stay explicit because they name a different cell.

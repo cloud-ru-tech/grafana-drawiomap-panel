@@ -14,15 +14,15 @@ import type { BindingConfig } from '../model/v4';
 import { panelQueries } from '../query/panelQueries';
 import type { CellIndex, CellPatch, PatchMap } from '../types';
 import type { Status } from '../binding/status';
+import { buildProblems } from './setupProblems';
 import {
-  buildProblems,
   formatDuration,
   formatProblemParts,
   problemColor,
   worstSeverity,
   type BuildProblemsInput,
   type ProblemItem,
-} from './problems';
+} from './types';
 import type { QueryInfo } from './queryFailures';
 
 const RANGE_TO = 1_000_000;
@@ -684,5 +684,22 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
     const parts = formatProblemParts(list[0]);
     expect(parts.some((p) => p.kind === 'literal' && p.text.includes('SELECT `host` FROM t'))).toBe(true);
     expect(parts.some((p) => p.kind === 'prose' && p.text.includes('`match`'))).toBe(true);
+  });
+});
+
+describe('the setup entries of a failed query', () => {
+  const capacity: ReportEntry = { kind: 'capacity-fallback', cls: 'link', reason: 'query failed', cellIds: ['l1'] };
+  const noSeries: ReportEntry = { kind: 'capacity-fallback', cls: 'link', reason: 'no series', cellIds: ['l1'] };
+  const failedEntry: ReportEntry = { kind: 'query-unavailable', refId: 'a', state: 'error', message: 'x' };
+  const setupLines = (report: ReportEntry[], errors: DataQueryError[]) =>
+    run({ bound: { report, uses: new Map() }, data: { errors, timeRange: defaultRange() }, editing: true })
+      .filter((p) => p.group === 'setup')
+      .map((p) => p.details);
+
+  it('drops the failed queries, and a capacity "query failed" only when a failed query shows', () => {
+    const failed = setupLines([failedEntry, capacity, noSeries], [{ refId: 'a', message: 'x' }]);
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toContain('The speed query has no data for these links now.');
+    expect(setupLines([capacity], [])).toEqual([expect.stringContaining('(query failed)')]);
   });
 });

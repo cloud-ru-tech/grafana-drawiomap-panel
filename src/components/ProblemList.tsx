@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { css, cx } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { IconButton, useStyles2, useTheme2 } from '@grafana/ui';
-import { formatProblemParts, problemColor, type ProblemDetailPart, type ProblemItem } from '../stage/problems';
+import { formatProblemParts, problemColor, type ProblemItem } from '../problems/types';
+import { ProblemDetailParts } from './ProblemDetails';
 import { useRowHighlight } from './rowHighlight';
 import type { ProblemHighlight } from '../legend/highlightStore';
 
@@ -98,30 +99,6 @@ const srOnly = css`
   white-space: nowrap;
 `;
 
-/** Renders inline backtick spans in plugin-written prose as React `<code>` elements without HTML injection. */
-function renderInlineCode(text: string): React.ReactNode {
-  if (!text.includes('`')) {
-    return text;
-  }
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, i) =>
-    part.startsWith('`') && part.endsWith('`') && part.length > 2 ? <code key={i}>{part.slice(1, -1)}</code> : part
-  );
-}
-
-/** Renders structured problem detail parts: only plugin prose parses backticks; literal segments stay verbatim. */
-function renderDetails(parts: readonly ProblemDetailPart[]): React.ReactNode {
-  return parts.map((part, i) => {
-    if (part.kind === 'code') {
-      return <code key={i}>{part.text}</code>;
-    }
-    if (part.kind === 'prose') {
-      return <React.Fragment key={i}>{renderInlineCode(part.text)}</React.Fragment>;
-    }
-    return <React.Fragment key={i}>{part.text}</React.Fragment>;
-  });
-}
-
 /**
  * The pinned list of the problem icon: one short line for each problem with a disclosure for its details (cause and
  * fix).
@@ -203,7 +180,7 @@ export function ProblemList({
               </button>
               {shown ? (
                 <div className={styles.details} data-testid="dmap-problem-details">
-                  {renderDetails(detailParts)}
+                  <ProblemDetailParts parts={detailParts} />
                 </div>
               ) : null}
             </li>

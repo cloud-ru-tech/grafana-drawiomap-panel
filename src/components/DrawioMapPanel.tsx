@@ -30,8 +30,7 @@ import { DEFER_ABOVE, useStage } from '../stage/useStage';
 import { useStageLayout } from '../stage/useStageLayout';
 import { useStagePaint } from '../stage/useStagePaint';
 import { useBoundDiagram } from '../stage/useBoundDiagram';
-import { describeQueries } from '../stage/queryFailures';
-import { buildProblems } from '../stage/problems';
+import { useProblems } from '../stage/useProblems';
 import { ChartLayer } from '../visuals/ChartLayer';
 import { inPortalControl } from '../visuals/ChartHover';
 import { FOLLOWING_ATTR, useFollowViewport } from '../util/followViewport';
@@ -313,19 +312,17 @@ function DrawioMapPanelView(props: ViewProps) {
     editing,
   });
   const showProblems = opts.problems.show;
-  const problems = useMemo(
-    () =>
-      buildProblems({
-        bound,
-        config: validated.parsed.config,
-        index: stage.index,
-        data,
-        queryInfo: describeQueries(data.request, datasourceName, replaceVariables),
-        editing,
-        showData: showProblems,
-      }),
-    [bound, validated.parsed.config, data, replaceVariables, stage.index, editing, showProblems]
-  );
+  // View mode builds the data problems only; panel edit loads the setup problems in a chunk of their own.
+  const problems = useProblems({
+    bound,
+    config: validated.parsed.config,
+    index: stage.index,
+    data,
+    replaceVariables,
+    editing,
+    showData: showProblems,
+    datasourceName,
+  });
 
   // The corner row, the legend and the timestamp stay in the part of the panel that the page shows. The offsets go
   // on the box of the controls, not on the wrapper: the wrapper holds the svg.

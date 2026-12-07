@@ -23,6 +23,7 @@ import { currentAddress, requestOpen } from '../editor/popup/popupBus';
 import { writeYaml } from '../options/yamlConfig';
 import { fnv1a } from '../util/hash';
 import { DEFER_ABOVE } from '../stage/useStage';
+import { loadSetupProblems } from '../stage/useProblems';
 import type { Options } from '../types';
 import type { BindingConfig } from '../model/v4';
 import { demoConfig } from '../fixtures/demo-config';
@@ -332,11 +333,13 @@ describe('DrawioMapPanel', () => {
 
     act(() => locationService.partial({ editPanel: 1 }));
     onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
+    // the setup problems come with their lazy chunk, after the data problems
     const icon = await screen.findByTestId('dmap-problem-icon');
-    fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
-    const lines = Array.from(screen.getByTestId('dmap-problem-tooltip').children).map((line) => line.textContent);
-    const causes = lines.filter((line) => line!.includes('no attribute "absent"'));
-    expect(causes).toHaveLength(1);
+    await waitFor(() => {
+      fireEvent.pointerEnter(icon, { pointerType: 'mouse' });
+      const lines = Array.from(screen.getByTestId('dmap-problem-tooltip').children).map((line) => line.textContent);
+      expect(lines.filter((line) => line!.includes('no attribute "absent"'))).toHaveLength(1);
+    });
   });
 
   it('attaches only the chart regions of the classes and keeps a query error inside its region', async () => {
@@ -391,6 +394,8 @@ describe('DrawioMapPanel', () => {
   });
 
   it('ignores the saved rules of version 1 and keeps the v4 bindings and problem count in panel edit', async () => {
+    // with the setup chunk loaded, panel edit builds every problem in the render
+    await loadSetupProblems();
     locationService.partial({ editPanel: 1 });
     onTestFinished(() => act(() => locationService.partial({ editPanel: null })));
     const p = props();
