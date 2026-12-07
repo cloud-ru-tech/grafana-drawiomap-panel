@@ -2,7 +2,7 @@ import React, { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Modal, Spinner } from '@grafana/ui';
 import type { BindingsPopupProps } from '../editor/popup';
 import { dialogModalClass } from '../util/dialogSize';
-import { LazyChunk } from '../editor/lazyChunk';
+import { LazyChunk } from '../components/lazyChunk';
 
 const load = () => import(/* webpackChunkName: "bindings-popup" */ '../editor/popup');
 

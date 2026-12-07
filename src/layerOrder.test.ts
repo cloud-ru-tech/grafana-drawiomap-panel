@@ -17,20 +17,13 @@ const LAYERS = [
   ['visuals'],
   ['interact', 'stage'],
   ['components'],
-  ['options', 'editor'],
+  ['editor'],
+  ['options', 'panel'],
   ['module.ts'],
 ];
 
-// Existing violations only. Delete each exception when its import is removed or moved down.
-const KNOWN_UPWARD_EDGES = [
-  'components/LazyBindingsPopup.tsx -> editor/lazyChunk.tsx',
-  'components/LazyBindingsPopup.tsx -> editor/popup/index.ts',
-  'editor/popup/SplitEditor.tsx -> options/StarterNotice.tsx',
-  'editor/popup/SplitEditor.tsx -> options/useYamlMarkers.ts',
-  'options/DiagramEditor.tsx -> editor/DrawioModal.tsx',
-  'options/LazyConfigYamlEditor.tsx -> editor/lazyChunk.tsx',
-  'options/lazyEditors.tsx -> editor/lazyChunk.tsx',
-];
+// No exceptions: every cross-directory import goes down. Keep the list empty; move the import down instead.
+const KNOWN_UPWARD_EDGES: readonly string[] = [];
 
 function layer(file: string) {
   const directory = file.split('/')[0];

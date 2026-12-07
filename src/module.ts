@@ -5,7 +5,7 @@ import {
   type SelectFieldConfigSettings,
   ThresholdsMode,
 } from '@grafana/data';
-import { DrawioMapPanel } from './components/DrawioMapPanel';
+import { DrawioMapPanel } from './panel/DrawioMapPanel';
 import { ConfigYamlEditor, DiagramEditor, IconRadioEditor, WidthTiersEditor } from './options/lazyEditors';
 import { autoSpeed } from './binding/linkWidth';
 import { drawBeforeData } from './stage/drawBeforeData';

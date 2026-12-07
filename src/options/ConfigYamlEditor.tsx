@@ -4,8 +4,8 @@ import { CodeEditor, type Monaco, type MonacoEditor } from '@grafana/ui';
 import { configUpdate, sortedJson } from '../config/storedConfig';
 import { readConfigText, toYaml } from '../problems/configText';
 import type { Options } from '../types';
-import { StarterNotice, starterText } from './StarterNotice';
-import { useYamlMarkers, type EditorInstance } from './useYamlMarkers';
+import { StarterNotice, starterText } from '../editor/StarterNotice';
+import { useYamlMarkers, type EditorInstance } from '../editor/useYamlMarkers';
 
 type Props = StandardEditorProps<unknown, Record<string, never>, Options>;
 

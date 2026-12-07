@@ -150,5 +150,5 @@ query) is not in 13.3.2; it does not change a panel that does not opt in.
 
 ## More information
 
-`docs/guide/zoom.md`, "Draw before data". `src/stage/drawBeforeData.ts` (`beforeFirstResult`), `src/components/DrawioMapPanel.tsx`, `src/module.ts`,
+`docs/guide/zoom.md`, "Draw before data". `src/stage/drawBeforeData.ts` (`beforeFirstResult`), `src/panel/DrawioMapPanel.tsx`, `src/module.ts`,
 `tests/draw-before-data.spec.ts`. Upstream feature request: https://github.com/grafana/scenes/issues/1724.
