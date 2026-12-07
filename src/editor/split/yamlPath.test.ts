@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { pathAt, readDraft } from './yamlPath';
+import { readYaml } from '../../config/yamlConfig';
+import { pathAt } from './yamlPath';
 
 /** The path at the `|` mark of `marked` (the mark is not part of the text). */
 function at(marked: string): string | null {
   const offset = marked.indexOf('|');
   const text = marked.slice(0, offset) + marked.slice(offset + 1);
-  return pathAt(readDraft(text).doc, text, offset);
+  return pathAt(readYaml(text).doc, text, offset);
 }
 
 const CLASSES = `classes:
@@ -101,9 +102,10 @@ describe('pathAt (spec 5.3 "The path at an offset")', () => {
 
   it('during a parse error: the path in the partial tree', () => {
     const text = 'classes:\n  lan:\n    status: [up\n  wan: 1\n';
-    expect(readDraft(text).entries.length).toBeGreaterThan(0);
+    const read = readYaml(text);
+    expect(read.ok).toBe(false);
     const offset = text.indexOf('[up') + 2;
-    expect(pathAt(readDraft(text).doc, text, offset)).toBe('classes.lan.status[0]');
+    expect(pathAt(read.doc, text, offset)).toBe('classes.lan.status[0]');
     expect(at('classes:\n  lan:\n   status: up\n  b|ad\n')).toBe('classes.bad');
   });
 
@@ -111,26 +113,5 @@ describe('pathAt (spec 5.3 "The path at an offset")', () => {
     expect(at('|')).toBeNull();
     expect(at('# only a comment|\n')).toBeNull();
     expect(at('|\nclasses: {}\n')).toBeNull();
-  });
-});
-
-describe('readDraft: the yaml entries (spec 5.3 step 4)', () => {
-  it('a duplicate key gives a yaml entry on its line', () => {
-    const { entries } = readDraft('classes:\n  lan: {}\n  lan: {}\n');
-    expect(entries).toEqual([{ kind: 'yaml', line: 3, message: expect.stringMatching(/unique/i) }]);
-  });
-
-  it('an anchor and an alias give yaml entries; there is no alias expansion', () => {
-    const { entries } = readDraft('classes:\n  a: &base {status: up}\n  b: *base\n');
-    expect(entries).toEqual([
-      { kind: 'yaml', line: 2, message: 'YAML anchors are not allowed.' },
-      { kind: 'yaml', line: 3, message: 'YAML aliases are not allowed.' },
-    ]);
-  });
-
-  it('valid YAML gives no entry and a document for pathAt', () => {
-    const draft = readDraft(CLASSES);
-    expect(draft.entries).toEqual([]);
-    expect(pathAt(draft.doc, CLASSES, CLASSES.indexOf('status'))).toBe('classes.lan.status');
   });
 });

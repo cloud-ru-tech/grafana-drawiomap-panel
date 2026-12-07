@@ -25,7 +25,6 @@ const KNOWN_UPWARD_EDGES = [
   'components/LazyBindingsPopup.tsx -> editor/dialogSize.ts',
   'components/LazyBindingsPopup.tsx -> editor/lazyChunk.tsx',
   'components/LazyBindingsPopup.tsx -> editor/popup/index.ts',
-  'editor/popup/SplitEditor.tsx -> options/ConfigYamlEditor.tsx',
   'editor/popup/SplitEditor.tsx -> options/StarterNotice.tsx',
   'editor/popup/SplitEditor.tsx -> options/useYamlMarkers.ts',
   'interact/Card.tsx -> visuals/ChartHover.tsx',

@@ -1,19 +1,10 @@
 import { useEffect } from 'react';
 import type { Monaco, MonacoEditor } from '@grafana/ui';
+import type { Mark } from '../problems/configText';
 
 export interface EditorInstance {
   editor: MonacoEditor;
   monaco: Monaco;
-}
-
-/** A marker with no Monaco types: `blocks` is true when the error stops the save. */
-export interface Mark {
-  blocks: boolean;
-  message: string;
-  startLineNumber: number;
-  startColumn: number;
-  endLineNumber: number;
-  endColumn: number;
 }
 
 export function useYamlMarkers(instance: EditorInstance | undefined, owner: string, marks: Mark[]) {

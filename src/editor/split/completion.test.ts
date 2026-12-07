@@ -4,7 +4,8 @@ import { parseDocument } from 'yaml';
 
 import { schemaKeys } from '../../model/v4';
 import { itemsAt, registerCompletion, registerHover, type CompletionSource } from './completion';
-import { pathAt, readDraft } from './yamlPath';
+import { readYaml } from '../../config/yamlConfig';
+import { pathAt } from './yamlPath';
 
 const BASE = `version: 4
 classes:
@@ -419,7 +420,7 @@ describe('Monaco completion and hover providers', () => {
     const { monaco, providers, hovers } = fakeMonaco();
     const source = () =>
       sourceFor('', {
-        pathAt: (value, at) => pathAt(readDraft(value).doc, value, at),
+        pathAt: (value, at) => pathAt(readYaml(value).doc, value, at),
       });
     registerCompletion(monaco, 'model-a', source);
     registerHover(monaco, 'model-a', source);
@@ -436,7 +437,7 @@ describe('Monaco completion and hover providers', () => {
 
   it('scopes hover to its model and removes only its own provider on dispose', async () => {
     const { monaco, hovers } = fakeMonaco();
-    const path = vi.fn((value: string, at: number) => pathAt(readDraft(value).doc, value, at));
+    const path = vi.fn((value: string, at: number) => pathAt(readYaml(value).doc, value, at));
     let current = sourceFor('', { pathAt: () => null });
     const first = registerHover(monaco, 'model-a', () => current);
     registerHover(monaco, 'model-b', () => sourceFor('', { pathAt: path }));
@@ -460,7 +461,7 @@ describe('Monaco completion and hover providers', () => {
       const { monaco, hovers } = fakeMonaco();
       registerHover(monaco, 'model-a', () =>
         sourceFor('', {
-          pathAt: (value, at) => pathAt(readDraft(value).doc, value, at),
+          pathAt: (value, at) => pathAt(readYaml(value).doc, value, at),
         })
       );
       const result = await hover(hovers[0], 'model-a', marked);
@@ -484,7 +485,7 @@ describe('Monaco completion and hover providers', () => {
     const { monaco, hovers } = fakeMonaco();
     registerHover(monaco, 'model-a', () =>
       sourceFor('', {
-        pathAt: (value, at) => pathAt(readDraft(value).doc, value, at),
+        pathAt: (value, at) => pathAt(readYaml(value).doc, value, at),
       })
     );
     expect(await hover(hovers[0], 'model-a', marked)).toBeNull();
@@ -502,7 +503,7 @@ describe('Monaco completion and hover providers', () => {
     const { text, offset } = mark(marked);
     registerCompletion(monaco, 'model-a', () =>
       sourceFor(text, {
-        pathAt: (value, at) => pathAt(readDraft(value).doc, value, at),
+        pathAt: (value, at) => pathAt(readYaml(value).doc, value, at),
       })
     );
     const suggestions = await ask(providers[0], 'model-a', marked);
@@ -520,7 +521,7 @@ describe('Monaco completion and hover providers', () => {
     const { monaco, providers } = fakeMonaco();
     registerCompletion(monaco, 'model-a', () =>
       sourceFor('', {
-        pathAt: (value, at) => pathAt(readDraft(value).doc, value, at),
+        pathAt: (value, at) => pathAt(readYaml(value).doc, value, at),
       })
     );
     const keys = await ask(providers[0], 'model-a', `${root}:\n  link:\n    arr|\n`);

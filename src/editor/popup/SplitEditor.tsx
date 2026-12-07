@@ -5,11 +5,10 @@ import { Alert, Button, CodeEditor, ConfirmModal, useTheme2, type Monaco, type M
 import { isMap, isNode, isScalar, type Document } from 'yaml';
 import { endContextOf, type EndContext } from '../../binding/edgeEnds';
 import { useYamlMarkers, type EditorInstance } from '../../options/useYamlMarkers';
-import { check, rangeOf, toYaml } from '../../options/ConfigYamlEditor';
 import { readYaml } from '../../config/yamlConfig';
-import { isEmptyConfig } from '../../model/starter';
 import { StarterNotice, starterText } from '../../options/StarterNotice';
 import { configUpdate } from '../../config/storedConfig';
+import { readConfigText, rangeOf, toYaml } from '../../problems/configText';
 import { panelQueries } from '../../query/panelQueries';
 import { fitCells, type ViewBox } from '../../render/zoom';
 import { useBoundDiagram } from '../../stage/useBoundDiagram';
@@ -21,7 +20,7 @@ import { baseRevision, hasConflict } from '../revision';
 import { cellsForPath, type CellSet } from '../split/cellsForPath';
 import { classNamesOf, registerCompletion, registerHover, type CompletionSource } from '../split/completion';
 import { reportCounts } from '../split/reportCounts';
-import { pathAt, readDraft } from '../split/yamlPath';
+import { pathAt } from '../split/yamlPath';
 import { parsePath } from '../../model/yamlPath';
 import { DiagramStage, type StageSelection } from './DiagramStage';
 import { Inspector, type CellWrite } from './Inspector';
@@ -89,7 +88,7 @@ function followOf(path: string | null): ReportFollow | undefined {
  * the last line of `classes`.
  */
 function cellPlace(text: string, id: string, bind: string | undefined): number | undefined {
-  const doc = readDraft(text).doc;
+  const doc = readYaml(text).doc;
   const place = keyStart(doc, ['overrides', id]) ?? (bind === undefined ? undefined : keyStart(doc, ['classes', bind]));
   if (place !== undefined) {
     return place;
@@ -172,9 +171,10 @@ export function SplitEditor({
     [settle]
   );
   useEffect(() => () => clearTimeout(settleTimer.current), []);
-  const checked = useMemo(() => check(settledText), [settledText]);
-  const marks = checked.marks;
-  const yamlEntries = useMemo(() => readDraft(settledText).entries, [settledText]);
+  // One parse of the text that the editor read: the markers, the `yaml` entries of the report, the JSON to store and
+  // the empty state all come from it.
+  const read = useMemo(() => readConfigText(settledText), [settledText]);
+  const { marks, yamlEntries } = read;
 
   const cursorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -256,7 +256,7 @@ export function SplitEditor({
   // Both Monaco providers read the latest sources: the draft, the targets, the cells and the frames.
   const source = useMemo(
     (): CompletionSource => ({
-      pathAt: (value, offset) => pathAt(readDraft(value).doc, value, offset),
+      pathAt: (value, offset) => pathAt(readYaml(value).doc, value, offset),
       draft,
       refIds: queries.refIds,
       cells: [...stage.index.values()].map((entry) => entry.meta),
@@ -303,7 +303,7 @@ export function SplitEditor({
       }
       cursorTimer.current = setTimeout(() => {
         const value = model.getValue();
-        const path = pathAt(readDraft(value).doc, value, model.getOffsetAt(event.position));
+        const path = pathAt(readYaml(value).doc, value, model.getOffsetAt(event.position));
         setEntryCells(null);
         setCursorPath(path);
         const next = followOf(path);
@@ -332,7 +332,7 @@ export function SplitEditor({
       if (editor && model && (pick.path || line)) {
         const position = line
           ? { lineNumber: line, column: 1 }
-          : model.getPositionAt(rangeOf(readDraft(textRef.current).doc, pick.path!)[0]);
+          : model.getPositionAt(rangeOf(readYaml(textRef.current).doc, pick.path!)[0]);
         editor.setPosition(position);
         editor.revealLineInCenter(position.lineNumber);
         editor.focus();
@@ -460,7 +460,7 @@ export function SplitEditor({
   const pending = settledText !== text;
   const apply = () => {
     // Apply saves the text in the box, not the text of the last read: the last keystroke is never lost.
-    const final = settledText === textRef.current ? checked : check(textRef.current);
+    const final = settledText === textRef.current ? read : readConfigText(textRef.current);
     settle();
     if (!onOptionsChange || conflict || !('json' in final)) {
       return;
@@ -473,8 +473,6 @@ export function SplitEditor({
     setApplied(true);
   };
 
-  const read = useMemo(() => readYaml(settledText), [settledText]);
-  const emptyConfig = read.ok && isEmptyConfig(read.value);
   const insertStarter = () => {
     if (diagram) {
       onEdit(starterText(diagram, queries.refIds));
@@ -562,7 +560,7 @@ export function SplitEditor({
           </Button>
         </Alert>
       )}
-      {emptyConfig && diagram?.svg ? <StarterNotice onInsert={insertStarter} /> : null}
+      {read.empty && diagram?.svg ? <StarterNotice onInsert={insertStarter} /> : null}
       <div className={styles.layout}>{layout}</div>
       <div className={styles.actions}>
         <Button variant="secondary" disabled={!versions.past.length} onClick={onUndo}>
@@ -571,7 +569,7 @@ export function SplitEditor({
         <Button variant="secondary" disabled={!versions.future.length} onClick={onRedo}>
           Redo
         </Button>
-        <Button disabled={!onOptionsChange || conflict || (!pending && !('json' in checked))} onClick={apply}>
+        <Button disabled={!onOptionsChange || conflict || (!pending && !('json' in read))} onClick={apply}>
           Apply
         </Button>
         <span role="status" aria-live="polite" className={styles.status} data-testid="dmap-apply-status">

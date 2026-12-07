@@ -20,7 +20,7 @@ const DRAWIO_SHIM = path.resolve(process.cwd(), 'src', 'editor', 'drawio-shim.js
 
 /** Source modules that two lazy chunks import: the bindings popup, the YAML option editor and the option editors. */
 const SHARED_EDITOR_MODULES =
-  /[\\/]src[\\/](options[\\/](ConfigYamlEditor|useYamlMarkers)\.tsx?|config[\\/](yamlConfig|storedConfig)\.ts|util[\\/]hash\.ts|editor[\\/]popup[\\/]overlayStack\.ts)$/;
+  /[\\/]src[\\/](options[\\/]useYamlMarkers\.ts|config[\\/](yamlConfig|storedConfig)\.ts|problems[\\/]configText\.ts|util[\\/]hash\.ts|editor[\\/]popup[\\/]overlayStack\.ts)$/;
 
 /** The catalogue rejects relative links in README.md. This plugin rewrites them in dist/README.md after the copy. */
 const readmeUrlsPlugin: WebpackPluginInstance = {

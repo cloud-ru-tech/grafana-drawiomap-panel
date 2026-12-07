@@ -1,21 +1,5 @@
 import { isMap, isScalar, isSeq, type Document, type Node } from 'yaml';
-import type { ReportEntry } from '../../binding/report';
 import { yamlPath, type PathPart } from '../../model/yamlPath';
-import { readYaml } from '../../config/yamlConfig';
-
-export type YamlEntry = Extract<ReportEntry, { kind: 'yaml' }>;
-
-/**
- * Parse the draft of the code box (spec 5.3). `doc` is the partial tree also while the text has a parse error;
- * `entries` holds a `yaml` entry for each syntax error, duplicate key, anchor and alias.
- */
-export function readDraft(text: string): { doc: Document; entries: YamlEntry[] } {
-  const read = readYaml(text);
-  const entries = read.ok
-    ? []
-    : read.errors.map((e): YamlEntry => ({ kind: 'yaml', line: e.line, message: e.message }));
-  return { doc: read.doc, entries };
-}
 
 /** The start of a list item: its `-` when only spaces come between the dash and the item, else the item. */
 function itemStart(text: string, start: number): number {
@@ -88,8 +72,8 @@ const columnOf = (text: string, offset: number) => offset - text.lastIndexOf('\n
  * 2. Elsewhere (a blank line, the white space after a value, a comment): the nearest pair above, the pair on the
  *    same line included, whose key is at the column of the offset or to its left.
  *
- * `doc` is the tree of `readDraft(text)`, also a partial tree while the text has a parse error. Null when no pair
- * applies.
+ * `doc` is the tree of the text (`readConfigText(text).doc`, or `readYaml(text).doc`), also a partial tree while the
+ * text has a parse error. Null when no pair applies.
  */
 export function pathAt(doc: Document, text: string, offset: number): string | null {
   const found = into(doc.contents, [], offset, text);

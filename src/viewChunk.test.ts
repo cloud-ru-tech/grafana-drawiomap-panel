@@ -7,10 +7,12 @@ import { localImports, SRC } from './importGraph';
 // View mode must not load editor code. Webpack puts every static import of module.ts in the main chunk;
 // an import() starts a lazy chunk. This walk follows the static value imports the same way.
 // Panel edit only (ADR 0006): the setup problems and the text of the report kinds, which `useProblems` loads lazily,
-// and the YAML text of the config, which only the editors read and write (it pulls in the `yaml` parser).
+// and the YAML text of the config with its read (`configText.ts`), which only the editors use: they pull in the `yaml`
+// parser.
 const EDIT_ONLY = [
   'config/yamlConfig.ts',
   'problems/catalogue.ts',
+  'problems/configText.ts',
   'problems/reportView.ts',
   'problems/setupProblems.ts',
 ];
