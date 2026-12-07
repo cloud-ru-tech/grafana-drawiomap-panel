@@ -35,6 +35,13 @@ vi.mock('../../render/zoom', async (importOriginal) => {
   zoom.fitCells.mockImplementation(actual.fitCells);
   return { ...actual, fitCells: zoom.fitCells };
 });
+// the real parser, with a count of its calls: the editor must parse a text that it read once
+const yaml = vi.hoisted(() => ({ readYaml: vi.fn() }));
+vi.mock('../../config/yamlConfig', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../config/yamlConfig')>();
+  yaml.readYaml.mockImplementation(actual.readYaml);
+  return { ...actual, readYaml: yaml.readYaml };
+});
 
 const { SplitEditor, BindingsPopup, SETTLE_MS } = await import('./SplitEditor');
 
@@ -413,6 +420,47 @@ describe('SplitEditor', () => {
       expect(fake.setModelMarkers.mock.lastCall?.[2]?.[0]).toEqual(
         expect.objectContaining({ message: expect.stringContaining('status') })
       );
+    });
+
+    it('parses a text that it read once: the markers, the report, the draft and the paths share the parse', async () => {
+      yaml.readYaml.mockClear();
+      render(<SplitEditor {...writableProps()} onOptionsChange={vi.fn()} />);
+      await frame();
+      // the open reads the saved config once
+      expect(yaml.readYaml).toHaveBeenCalledTimes(1);
+      yaml.readYaml.mockClear();
+      // a keystroke parses nothing
+      for (const status of ['5', '6', '7']) {
+        type(fake.text.replace(/(sw:\n(?:.*\n)*?\s+status:) \S+/, `$1 ${status}`));
+      }
+      expect(yaml.readYaml).not.toHaveBeenCalled();
+      settle();
+      await frame();
+      expect(unavailable()).toBe(true);
+      expect(yaml.readYaml).toHaveBeenCalledTimes(1);
+      expect(yaml.readYaml).toHaveBeenLastCalledWith(fake.text);
+      // a cursor move, a click on a cell, a blur, Ctrl+S and Apply use the tree and the JSON of that read
+      cursorAt('dev');
+      expect(lit()).toEqual(['a', 'b']);
+      fireEvent.click(cell('a'));
+      fireEvent.blur(editor());
+      act(() => fake.save());
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+      expect(screen.getByTestId('dmap-apply-status').textContent).toMatch(/^Applied/);
+      expect(yaml.readYaml).toHaveBeenCalledTimes(1);
+    });
+
+    it('Apply of a keystroke that waits parses its text once, and the timer reads nothing again', async () => {
+      const onOptionsChange = vi.fn();
+      render(<SplitEditor {...writableProps()} onOptionsChange={onOptionsChange} />);
+      await frame();
+      yaml.readYaml.mockClear();
+      type(broken());
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+      expect(yaml.readYaml).toHaveBeenCalledTimes(1);
+      expect(onOptionsChange).toHaveBeenCalledTimes(1);
+      act(() => vi.advanceTimersByTime(SETTLE_MS * 2));
+      expect(yaml.readYaml).toHaveBeenCalledTimes(1);
     });
 
     it('reads the text at once on blur', async () => {
