@@ -10,6 +10,7 @@ import type { Status, StatusState } from './binding/status';
 import type { Use } from './binding/uses';
 import { buildCard as buildPanelCard, type CardContext, type CardModel } from './interact/cardModel';
 import { chartRow } from './rows/rowModel';
+import type { HistoryRow } from './rows/types';
 import type { CellPatch, RowSlot, TextState } from './types';
 
 export { attrOf } from './binding/cellAttrs';
@@ -243,7 +244,13 @@ export function buildCard(cellId: string, bound: HarnessBound, ctx: HarnessCardC
 }
 
 /** Read one bound use as a history row with the same rules as the v4 card. */
-export function historyOf(cellId: string, use: Use, bound: HarnessBound, ctx: HarnessCardContext) {
+export function historyOf(
+  cellId: string,
+  use: Use,
+  bound: HarnessBound,
+  ctx: HarnessCardContext
+): HistoryRow | undefined {
   const chart = { kind: 'history' as const, query: use.refId };
-  return chartRow({ cellId, path: use.path, chart }, { cells: bound.boundCells }, ctx);
+  const row = chartRow({ cellId, path: use.path, chart }, { cells: bound.boundCells }, ctx);
+  return row?.kind === 'history' ? row : undefined;
 }

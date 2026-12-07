@@ -1,4 +1,3 @@
-import type { ArrowStyle, LinkLabelMode } from '../types';
 import { isRecord } from '../util/record';
 import type { ReportEntry } from './report';
 import {
@@ -134,7 +133,7 @@ const chart = discriminated<ChartConfig>({ history: chartHistory, value: chartVa
 /** A4: one refId for both directions, or one refId for each geometric direction. */
 const capacity = union<string | { a2b: string; b2a: string }>(refId, object({ a2b: refId, b2a: refId }));
 /** The head style of each link half. */
-export const ARROW_STYLES: readonly ArrowStyle[] = ['point', 'triangle', 'none'];
+export const ARROW_STYLES = ['point', 'triangle', 'none'] as const;
 
 const textShape = { query: refId, match: optional(match), reduce: optional(reduce), ...show };
 const fields = {
@@ -151,7 +150,7 @@ const fields = {
   up: optional(refId), // D14, links only
   down: optional(refId),
   capacity: optional(capacity), // D15, A4
-  linkLabel: optional(oneOf<LinkLabelMode>(['none', 'value', 'percent'])), // A13 (Q8). Default: none.
+  linkLabel: optional(oneOf(['none', 'value', 'percent'])), // A13 (Q8). Default: none.
   arrow: optional(oneOf(ARROW_STYLES)), // Links only. Rendering default: point.
 };
 const classShape = { extends: optional(ident), ...fields };

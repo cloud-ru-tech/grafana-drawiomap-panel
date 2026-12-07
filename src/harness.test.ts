@@ -467,6 +467,52 @@ describe('the consumer harness', () => {
     });
   });
 
+  it('keeps the label, unit and decimals of a value row and an updown direction in historyOf', async () => {
+    const harness = await import('./harness');
+    const { yDomain } = await import('./rows/domain');
+    const svg = harness.sanitizeSvg(`<svg xmlns="http://www.w3.org/2000/svg">
+      <g data-cell-id="host" data-meta-bind="host" data-meta-key="host-a"><rect width="40" height="20"/></g>
+    </svg>`);
+    const index = harness.buildCellIndex(harness.mountSvg(document.createElement('div'), svg.svg));
+    const validated = harness.validateConfig({
+      version: 4,
+      classes: {
+        host: {
+          match: { key: 'job' },
+          rows: [
+            { kind: 'value', query: 'host_cpu', label: 'CPU', unit: 'percentunit', decimals: 1 },
+            { kind: 'updown', up: 'lan_tx', down: 'lan_rx', label: 'Traffic', unit: 'Mbits', decimals: 2 },
+          ],
+        },
+      },
+    });
+    const series = (refId: string, values: number[]) => ({
+      refId,
+      length: values.length,
+      fields: [
+        { name: 'Time', type: FieldType.time, config: {}, values: values.map((_, i) => i * 60_000) },
+        { name: 'Value', type: FieldType.number, config: {}, labels: { job: 'host-a' }, values },
+      ],
+    });
+    const data = panelData([series('host_cpu', [0.1, 0.3]), series('lan_tx', [5, 7]), series('lan_rx', [1, 2])]);
+    const bound = harness.bind({ index, validated, data, ctx });
+    const context = { ...ctx, index };
+    const uses = bound.uses.get('host')!;
+    const value = harness.historyOf(
+      'host',
+      uses.find((u) => u.refId === 'host_cpu')!,
+      bound,
+      context
+    );
+    expect(value).toMatchObject({ kind: 'history', state: 'ready', title: 'CPU', text: '30.0%', domain: [0, 1] });
+    expect(value?.config).toMatchObject({ unit: 'percentunit', decimals: 1 });
+    const a2b = uses.find((u) => u.path.endsWith('.a2b'))!;
+    const up = harness.historyOf('host', a2b, bound, context);
+    expect(up).toMatchObject({ kind: 'history', state: 'ready', title: 'Traffic' });
+    expect(up?.config).toMatchObject({ unit: 'Mbits', decimals: 2 });
+    expect(up?.domain).toEqual(yDomain(up!.lines[0].values, { unit: 'Mbits' }));
+  });
+
   it('keeps an empty v4 history empty', async () => {
     const { harness, index, validated, bound, data } = await pilot();
     const use = bound.uses.get('host')!.find((use) => use.refId === 'host_cpu')!;

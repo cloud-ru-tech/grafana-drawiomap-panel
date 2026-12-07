@@ -1,7 +1,7 @@
 import type { StatusState } from '../types';
 
 export type { StaleAge, Status, StatusProblemKind, StatusState } from '../types';
-export { isPast } from '../util/useSampleStale';
+export { isPast } from '../util/clock';
 
 /** The level a state shows as: the paint, the status text and the legend tell only these apart. */
 export type StatusLevel = 'critical' | 'warning' | 'missing' | 'normal';

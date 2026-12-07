@@ -157,8 +157,12 @@ function historyRow(
   ctx: CardContext,
   stale: { stale: boolean; staleAfter?: number }
 ): HistoryRow {
-  const row = d.use.row?.kind === 'history' ? d.use.row : undefined;
-  const base = { key, kind: 'history' as const, title: rowTitle(d, row?.label), ...stale, more: 0 };
+  const config = d.use.row;
+  // the show fields (label, unit, decimals) of any query row or chart: the harness reads a value or an updown use as
+  // a history row too; the range and the colours only of a history row or chart
+  const show = config && config.kind !== 'metadata' && config.kind !== 'drilldown' ? config : undefined;
+  const row = config?.kind === 'history' ? config : undefined;
+  const base = { key, kind: 'history' as const, title: rowTitle(d, show?.label), ...stale, more: 0 };
   const missing = noSeries(d, !!ctx.editing);
   if (missing) {
     return { ...base, ...missing, lines: [], domain: yDomain([], { min: row?.min, max: row?.max }) };
@@ -179,7 +183,7 @@ function historyRow(
       noData: !hasValue(values),
     };
   });
-  const shown = shownField(first.field, row ?? {});
+  const shown = shownField(first.field, show ?? {});
   const domain = yDomain(
     lines.flatMap((l) => l.values),
     {
