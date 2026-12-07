@@ -1,4 +1,4 @@
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 import { expect, test, promTarget } from './authoring-fixtures';
 
 // One empty health query matches 26 fictional devices.

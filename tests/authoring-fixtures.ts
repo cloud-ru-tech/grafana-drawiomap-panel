@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { expect, PanelEditPage, test as base, type DashboardPage } from '@grafana/plugin-e2e';
 import type { Page, TestInfo } from '@playwright/test';
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 import { authoringConfig } from '../src/fixtures/authoring-config';
 
 export { expect };

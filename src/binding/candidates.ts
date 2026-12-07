@@ -1,12 +1,12 @@
 import type { Labels } from '@grafana/data';
-import { canonicalAttrName, isWritableCellAttr } from '../model/cellAttrNames';
+import { canonicalAttrName, isWritableCellAttr } from '../config/cellAttrNames';
 import type { Series } from '../query/snapshot';
 import type { CellIndex } from '../types';
 import type { BindResult } from './bind';
 import type { EndContext } from './edgeEnds';
 import { createIdentity, isOwnOnly } from './identity';
-import { createRegexCache, parseMatchBlock, resolveBlock, type ParsedMatcher } from './matcher';
-import type { UsePath } from './report';
+import { createRegexCache, parseMatchBlock, resolveBlock, type ParsedMatcher } from '../config/matcher';
+import type { UsePath } from '../config/report';
 
 export interface Candidate {
   use: UsePath;

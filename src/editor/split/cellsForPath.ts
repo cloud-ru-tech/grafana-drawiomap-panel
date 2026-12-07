@@ -1,6 +1,6 @@
 import type { BindResult, BoundUse } from '../../binding/bind';
-import type { ResolvedClass } from '../../binding/classes';
-import { parsePath, yamlPath } from '../../model/yamlPath';
+import type { ResolvedClass } from '../../config/classes';
+import { parsePath, yamlPath } from '../../config/yamlPath';
 
 /** The count of series of a use on one cell; red for 0 (spec 5.3). */
 export interface Badge {

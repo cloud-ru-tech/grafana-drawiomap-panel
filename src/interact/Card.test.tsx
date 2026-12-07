@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { colorManipulator, createTheme, getDefaultTimeRange } from '@grafana/data';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Card, HOVER_CHART_DWELL_MS } from './Card';
-import type { CardModel, CardRow, HistoryRow } from './cardModel';
+import type { CardModel } from './cardModel';
+import type { CardRow, HistoryRow } from '../rows/types';
 import { statusTextColor } from '../binding/color';
 import type { StatusState } from '../binding/status';
 

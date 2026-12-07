@@ -31,15 +31,17 @@ import { describe, expect, it } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
 import { demoConfig } from '../fixtures/demo-config';
-import { buildCard, chartRow, type CardContext, type CardRow } from '../interact/cardModel';
-import type { ChartConfig } from '../model/v4';
-import { validateConfig } from '../model/validate';
+import { buildCard, type CardContext } from '../interact/cardModel';
+import { chartRow } from '../rows/rowModel';
+import type { ChartConfig } from '../config/v4';
+import { validateConfig } from '../config/validate';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import type { CellEntry, CellIndex, CellMeta, HalfState } from '../types';
 import { bind, type BindResult } from './bind';
 import { allUses, patchIds, seriesByPath, seriesOf, usesOf } from './boundTestKit';
 import type { Use } from './uses';
 import { bindContextFor } from './context';
+import { anyRow, type AnyRow } from '../rows/rowTestKit';
 
 const theme = createTheme();
 const bindCtx = bindContextFor({ theme, replaceVariables: (s) => s, timeZone: 'utc', linkWidth: { min: 2, max: 10 } });
@@ -213,7 +215,7 @@ const labelText = (labels: Labels) =>
     .map(([k, v]) => `${k}="${v}"`)
     .join(', ')}}`;
 
-const cardRow = (row: CardRow | undefined) =>
+const cardRow = (row: AnyRow | undefined) =>
   row && {
     key: row.key,
     kind: row.kind,
@@ -567,7 +569,7 @@ describe('golden record: compatibility cases (AC4)', () => {
       replaceVariables: (s) => s,
       index: env.index,
     }).rows[0];
-    expect(row.directions?.[0].text).toContain('14%');
+    expect(anyRow(row).directions?.[0].text).toContain('14%');
     expect(record(env)).toMatchSnapshot();
   });
 
@@ -697,7 +699,7 @@ describe('golden record: the case that changes in S4b', () => {
       replaceVariables: (s) => s,
       index: env.index,
     }).rows[0];
-    expect(row.directions?.[0].text).toBe('7 Mb/s · 1% of 1 Gb/s');
+    expect(anyRow(row).directions?.[0].text).toBe('7 Mb/s · 1% of 1 Gb/s');
     expect(record(env)).toMatchSnapshot();
   });
 });

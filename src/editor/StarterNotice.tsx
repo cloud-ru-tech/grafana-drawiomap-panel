@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@grafana/ui';
-import { buildStarter, STARTER_NOTICE, starterFacts } from '../model/starter';
+import { buildStarter, STARTER_NOTICE, starterFacts } from '../config/starter';
 import type { Diagram } from '../types';
 import { writeYaml } from '../config/yamlConfig';
 

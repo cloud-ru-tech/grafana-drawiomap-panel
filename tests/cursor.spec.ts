@@ -1,4 +1,4 @@
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 import { refreshAndSettle } from './authoring-controls';
 import { expect, test, testdataTarget } from './authoring-fixtures';
 

@@ -1,4 +1,4 @@
-import type { ArrowStyle } from '../../model/v4';
+import type { ArrowStyle } from '../../config/v4';
 import type { CellEntry, PatchMap } from '../../types';
 import {
   applyMatrix,

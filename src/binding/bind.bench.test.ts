@@ -10,7 +10,7 @@ import {
 } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import { buildBenchFixture, buildInferredBenchFixture } from '../fixtures/benchBind';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { bind } from './bind';
 import { patchIds, seriesOf } from './boundTestKit';

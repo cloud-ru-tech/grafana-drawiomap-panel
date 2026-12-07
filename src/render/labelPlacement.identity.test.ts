@@ -9,7 +9,7 @@ import {
   singleBenchMap,
   touchingMap,
   type LabelMap,
-} from './labelPlacementMaps';
+} from './labelPlacement.testKit';
 
 /*
  * The placement of every label of the bench maps, of a crowded map and of random maps on a half-unit grid, as a

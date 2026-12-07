@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test';
 import type { APIRequestContext, Locator, TestInfo } from '@playwright/test';
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 import {
   codeBox,
   codeCursor,

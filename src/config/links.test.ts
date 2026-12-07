@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { shield, type TemplateScope } from '../binding/template';
+import { shield, type TemplateScope } from './template';
 import { defaultUrlTitle, resolveTitle, resolveUrl } from './links';
 
 describe('defaultUrlTitle', () => {

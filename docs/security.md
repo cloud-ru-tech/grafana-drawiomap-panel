@@ -174,7 +174,7 @@ use it. The hostile inputs are in `src/render/sanitize.test.ts`.
 
 The `url` of a class, the `drilldown` rows and the `url` of another card row are templates. All three take the same
 steps and the same check. The panel fills the cell values (percent-encoded and shielded), runs `replaceVariables`,
-then checks the final text (`src/binding/url.ts`). It shows a relative URL, an `http` or `https` URL, and an `ssh://`
+then checks the final text (`src/config/url.ts`). It shows a relative URL, an `http` or `https` URL, and an `ssh://`
 URL. Every other scheme is not shown. A row link has `rel="noopener noreferrer"`, as the footer links.
 
 The Grafana data links of a field (`field.getLinks()`) take the same check before they go into the card footer

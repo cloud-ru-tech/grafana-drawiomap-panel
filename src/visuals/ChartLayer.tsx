@@ -20,13 +20,15 @@ import type { CellEntry, CellIndex } from '../types';
 import type { BindResult } from '../binding/bind';
 import { chartUses, type ChartUse } from '../binding/chartUses';
 import { isPast } from '../binding/status';
-import { chartRow, staleDeadline, type CardContext, type CardRow } from '../interact/cardModel';
+import type { CardContext } from '../binding/context';
+import { chartRow, staleDeadline } from '../rows/rowModel';
+import type { QueryRow } from '../rows/types';
 import { ChartHover, hoverSeriesOf } from './ChartHover';
 import { SparklineView } from './SparklineView';
 import { BarGaugeView } from './BarGaugeView';
 import { MirrorSparkline } from './MirrorSparkline';
 import { LINE_HEIGHT, plotHeightOf, StaleHint, TWO_LINES, ValueLine } from './StaleHint';
-import { useClock } from './useSampleStale';
+import { useClock } from '../util/useSampleStale';
 
 /** The diagram that the regions sit on: each region fills the box of its cell. */
 interface StageProps {
@@ -702,7 +704,7 @@ function ChartBody({
   timeZone,
 }: {
   timeZone?: string;
-  row: CardRow;
+  row: QueryRow;
   width: number;
   height: number;
   timeRange: TimeRange;
@@ -712,7 +714,7 @@ function ChartBody({
   // the inputs of the charts keep their identity per row: the memoised views below draw again only for a new row
   const history = useMemo(
     () =>
-      row.kind === 'history' && row.state === 'ready' && row.lines && row.domain
+      row.kind === 'history' && row.state === 'ready'
         ? {
             chart: { lines: row.lines, domain: row.domain },
             series: hoverSeriesOf({ lines: row.lines, format: row.format }),

@@ -1,5 +1,5 @@
 import type { GrafanaTheme2 } from '@grafana/data';
-import type { LinkLabelMode } from '../../model/v4';
+import type { LinkLabelMode } from '../../config/v4';
 import type { CellIndex, HalfState } from '../../types';
 import type { Matrix } from '../geometry';
 import type { LabelSide, Obstacle, ObstacleIndex, Placed, Placement, Rect } from '../labelPlacement';

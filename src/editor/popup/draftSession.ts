@@ -54,7 +54,7 @@ export type DraftAction =
   /** Keep the draft over saved options that changed: they are the new base. */
   | { type: 'keepDraft'; options: Saved };
 
-/** The draft of a popup that opens on the saved options: nothing to save, no undo step. */
+/** The draft of the bindings editor when it opens on the saved options: nothing to save, no undo step. */
 export function openDraft(options: Saved): DraftState {
   const text = toYaml(options.config);
   return {

@@ -1,5 +1,5 @@
 import { isRecord } from '../util/record';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from './report';
 import {
   boolean,
   array,
@@ -198,10 +198,7 @@ export type BindingConfig = Omit<Out<typeof envelope>, 'classes' | 'overrides'> 
 export type LowerBound = Out<typeof lowerBound>;
 /** The half range of an up/down chart: a number, "auto" (the data) or "capacity". The same shape as in v3. */
 export type RangeMax = number | 'auto' | 'capacity';
-/** The value label beside each link half (A13). */
-export type LinkLabelMode = NonNullable<ClassConfig['linkLabel']>;
-/** The head style of each link half. */
-export type ArrowStyle = (typeof ARROW_STYLES)[number];
+export type { ArrowStyle, LinkLabelMode, RowKind } from '../types';
 
 // ---- the parse (spec 2.5) ----
 

@@ -19,13 +19,16 @@ import { bindContextFor } from '../binding/context';
 import { bind, type BoundUse } from '../binding/bind';
 import { usesOf } from '../binding/boundTestKit';
 import { withValue } from '../binding/halfTestKit';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { Series } from '../query/snapshot';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { tooltipRows } from '../visuals/hoverSample';
-import { buildCard, chartRow, MAX_LINES, type CardContext, type HistoryRow } from './cardModel';
+import { buildCard, type CardContext } from './cardModel';
+import { MAX_LINES, chartRow } from '../rows/rowModel';
+import type { HistoryRow } from '../rows/types';
 import { beforeFirstResult } from '../stage/drawBeforeData';
 import { openedPanelKey } from '../stage/testScene';
+import { anyRow, anyRows } from '../rows/rowTestKit';
 
 const theme = createTheme();
 const bindCtx = bindContextFor({ theme, replaceVariables: (s) => s, timeZone: 'utc', linkWidth: { min: 2, max: 10 } });
@@ -87,7 +90,7 @@ function card(classes: Record<string, unknown>, frames: DataFrame[], timeRange?:
   const data = panelData(frames, timeRange);
   const bound = bind({ index, validated, data, ctx: bindCtx });
   const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
-  return buildCard('ap', bound, ctx);
+  return anyRows(buildCard('ap', bound, ctx));
 }
 
 const historyRow = (model: ReturnType<typeof card>, i = 0) => {
@@ -212,7 +215,7 @@ describe('buildCard: link row capacity (spec 3.8, A4)', () => {
     const data = panelData(frames);
     const xml = '<mxGraphModel><root><mxCell id="ap" edge="1" source="a" target="b"/></root></mxGraphModel>';
     const bound = bind({ index, validated, data, xml, ctx: bindCtx });
-    return buildCard('ap', bound, { theme, replaceVariables: (s) => s, index }).rows[0];
+    return anyRow(buildCard('ap', bound, { theme, replaceVariables: (s) => s, index }).rows[0]);
   };
   const texts = (row: ReturnType<typeof linkRow>) => row.directions!.map((d) => d.text);
 
@@ -252,7 +255,7 @@ describe('buildCard: link row capacity (spec 3.8, A4)', () => {
     const link = bound.cells.get('ap')!.patch!.link!;
     expect(link.a2b).toMatchObject({ percent: 80, color: theme.visualization.getColorByName('green') });
     expect(link.b2a).toMatchObject({ percent: 20, color: theme.visualization.getColorByName('green') });
-    const row = buildCard('ap', bound, { theme, replaceVariables: (s) => s, index }).rows[0];
+    const row = anyRow(buildCard('ap', bound, { theme, replaceVariables: (s) => s, index }).rows[0]);
     expect(row.directions!.map((d) => d.color)).toEqual([link.a2b!.color, link.b2a!.color]);
     expect(texts(row)).toEqual(['8.00 Tb/s · 80% of 10 Tb/s', '2.00 Tb/s · 20% of 10 Tb/s']);
     expect(data.series[0].fields[1].config.unit).toBe('bps');
@@ -546,12 +549,10 @@ describe('card and chart feeds from Use.end (S4c)', () => {
       '<mxCell id="l" parent="1" edge="1" source="a" target="p"/></root></mxGraphModel>';
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
     const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
-    const row = buildCard('l', bound, ctx).rows[0];
-    const chart = chartRow(
-      { cellId: 'l', path: 'classes.lan.chart', chart: { kind: 'updown', up: 'tx', down: 'rx' } },
-      bound,
-      ctx
-    )!;
+    const row = anyRow(buildCard('l', bound, ctx).rows[0]);
+    const chart = anyRow(
+      chartRow({ cellId: 'l', path: 'classes.lan.chart', chart: { kind: 'updown', up: 'tx', down: 'rx' } }, bound, ctx)!
+    );
     return { row, chart, bound };
   };
   const directionValues = (row: ReturnType<typeof build>['row']) =>
@@ -631,8 +632,8 @@ describe('card and chart feeds from Use.end (S4c)', () => {
     ]);
     const bound = bind({ index, validated, data, ctx: bindCtx });
     const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
-    const row = buildCard('v', bound, ctx).rows[0];
-    const region = chartRow({ cellId: 'v', path: 'classes.lan.chart', chart }, bound, ctx)!;
+    const row = anyRow(buildCard('v', bound, ctx).rows[0]);
+    const region = anyRow(chartRow({ cellId: 'v', path: 'classes.lan.chart', chart }, bound, ctx)!);
     expect(bound.cells.get('v')?.measured).toBeUndefined();
     expect(usesOf(bound, 'v')!.every((u) => u.end === 'target')).toBe(true);
     for (const model of [row, region]) {
@@ -674,7 +675,7 @@ describe('card capacity from the bound cell (S5)', () => {
       '<mxCell id="l" parent="1" edge="1" source="pa" target="pb"/></root></mxGraphModel>';
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
     const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
-    return { row: buildCard('l', bound, ctx).rows[0], bound };
+    return { row: anyRow(buildCard('l', bound, ctx).rows[0]), bound };
   };
 
   it('AC24: an updown row with no halves shows the percent of the cap of the measured end port', () => {
@@ -700,7 +701,7 @@ describe('card capacity from the bound cell (S5)', () => {
     const bound = bind({ index, xml, validated, data, ctx: bindCtx });
     const ctx: CardContext = { theme, replaceVariables: (s) => s, index };
     expect(bound.cells.get('l')?.capacity?.a2b).toEqual({ amount: 50e6, source: 'attr', cellId: 'pa' });
-    expect(buildCard('l', bound, ctx).rows[0].directions!.map((d) => d.text)).toEqual([
+    expect(anyRow(buildCard('l', bound, ctx).rows[0]).directions!.map((d) => d.text)).toEqual([
       '7 Mb/s · 14% of 50 Mb/s',
       '2 Mb/s · 20% of 10 Mb/s',
     ]);

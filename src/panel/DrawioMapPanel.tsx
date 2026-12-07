@@ -20,19 +20,19 @@ import { useProblems } from '../stage/useProblems';
 import { ChartLayer } from '../visuals/ChartLayer';
 import { inPortalControl } from '../visuals/ChartHover';
 import { FOLLOWING_ATTR, useFollowViewport } from '../util/followViewport';
-import { legendCorners } from './legendCorners';
-import { LastDataStamp } from './LastDataStamp';
+import { legendCorners } from '../components/legendCorners';
+import { LastDataStamp } from '../components/LastDataStamp';
 import { lastSampleTime } from '../query/frames';
 import { panelStaleColor } from '../binding/color';
 import { linkWidthRange } from '../binding/linkWidth';
 import type { Box } from '../legend/position';
 import { fitGridHeight } from '../stage/gridHeight';
 import { beforeFirstResult } from '../stage/drawBeforeData';
-import { CornerControls, cornerRowHeight } from './CornerControls';
+import { CornerControls, cornerRowHeight } from '../components/CornerControls';
 import { Legend } from '../legend/Legend';
 import { buildLegend } from '../legend/model';
 import { LEGEND_STAGE_CSS } from '../legend/highlight';
-import { currentAddress, subscribe } from '../editor/popup/popupBus';
+import { currentAddress, subscribe } from '../util/popupBus';
 import { LazyBindingsPopup } from './LazyBindingsPopup';
 
 /** The address of the open edit session of this panel, or an empty string when the panel is not in panel edit. */

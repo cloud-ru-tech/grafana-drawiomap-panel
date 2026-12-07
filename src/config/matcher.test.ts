@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MatchBlock } from '../model/v4';
+import type { MatchBlock } from './v4';
 import { createRegexCache, parseMatchBlock, resolveBlock } from './matcher';
 import { resolveTemplate } from './template';
 

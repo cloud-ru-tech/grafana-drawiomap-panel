@@ -1,5 +1,5 @@
-import type { ReportEntry } from '../binding/report';
-import type { BindingConfig } from '../model/v4';
+import type { ReportEntry } from '../config/report';
+import type { BindingConfig } from '../config/v4';
 import {
   CATALOGUE,
   classOfPath,

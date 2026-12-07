@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 const MAX_TIMER_MS = 2147483647;
 
 /**
- * The clock, read again after each deadline passes. `isPast(deadline, now)` is the test every caller makes. One
+ * The clock, read again after each deadline passes. `isPast(deadline, now)` (`util/clock.ts`) is the test every caller makes. One
  * timer at most. The effect compares the stored read with the real clock: a deadline between the two (it passed before anyone read the clock, or the clock went backwards) is
  * corrected in a microtask, with no timer, so the correction renders before the next animation frame. Each read is
  * a new object, so a read that gives the same millisecond still runs the effect and arms the next timer.

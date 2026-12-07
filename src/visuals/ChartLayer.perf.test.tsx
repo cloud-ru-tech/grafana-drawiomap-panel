@@ -16,7 +16,7 @@ import { LAYOUT_EVENT, notifyLayout } from '../render/events';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { bindContextFor } from '../binding/context';
 import { bind } from '../binding/bind';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import { FOCUS_ACTIVE } from '../render/linkFocus';
 import { LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';
 import type { CardContext } from '../interact/cardModel';

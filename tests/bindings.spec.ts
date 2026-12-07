@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, TestInfo } from '@playwright/test';
 import { expect, saveDashboard, svg, test } from './authoring-fixtures';
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 
 const DEMO = { uid: 'drawiomap-demo' };
 

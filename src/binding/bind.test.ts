@@ -17,13 +17,13 @@ import {
 import { describe, expect, it } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { netL2Pilot } from '../fixtures/pilots';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { bind, boundUse, patchesOf } from './bind';
 import { seriesByPath, seriesOf, usesOf } from './boundTestKit';
 import { withValue } from './halfTestKit';
 import { bindContextFor } from './context';
-import type { ReportEntry } from './report';
+import type { ReportEntry } from '../config/report';
 import { beforeFirstResult } from '../stage/drawBeforeData';
 import { openedPanelKey } from '../stage/testScene';
 

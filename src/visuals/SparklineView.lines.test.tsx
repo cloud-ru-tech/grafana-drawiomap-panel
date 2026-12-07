@@ -2,9 +2,10 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createTheme, dateTime, FieldColorModeId, getDefaultTimeRange, ThemeContext } from '@grafana/data';
-import { SparklineView, type ChartLine } from './SparklineView';
+import { SparklineView } from './SparklineView';
 import { Card, HOVER_CHART_DWELL_MS } from '../interact/Card';
-import type { CardModel, HistoryRow } from '../interact/cardModel';
+import type { CardModel } from '../interact/cardModel';
+import type { ChartLine, HistoryRow } from '../rows/types';
 
 const { sparkline } = vi.hoisted(() => ({
   sparkline: vi.fn((_props: any) => <canvas data-testid="grafana-sparkline" />),

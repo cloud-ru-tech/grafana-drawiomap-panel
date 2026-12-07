@@ -12,12 +12,14 @@ import { css, cx } from '@emotion/css';
 import { getDefaultTimeRange, type GrafanaTheme2, type TimeRange } from '@grafana/data';
 import { IconButton, LinkButton, useStyles2, useTheme2 } from '@grafana/ui';
 import { statusTextColor } from '../binding/color';
-import { chartHeight, staleDeadline, type CardModel, type ConfiguredCardRow } from './cardModel';
+import type { CardModel } from './cardModel';
+import { chartHeight, staleDeadline } from '../rows/rowModel';
+import type { CardRow } from '../rows/types';
 import { SparklineView, type HistoryChart } from '../visuals/SparklineView';
 import { MirrorSparkline } from '../visuals/MirrorSparkline';
 import { ChartHover, hoverSeriesOf } from '../visuals/ChartHover';
 import { placeTooltip } from '../visuals/tooltipPlace';
-import { useClock } from '../visuals/useSampleStale';
+import { useClock } from '../util/useSampleStale';
 import { isPast } from '../binding/status';
 
 /** Panels narrower than this show the pinned or hover card as a sheet at the bottom of the viewport. */
@@ -225,7 +227,7 @@ const Row = memo(function Row({
   width,
   chartsReady,
 }: {
-  row: ConfiguredCardRow;
+  row: CardRow;
   timeRange: TimeRange;
   timeZone?: string;
   pinned: boolean;
@@ -243,14 +245,19 @@ const Row = memo(function Row({
   const deadline = staleDeadline(row);
   const now = useClock(deadline === undefined ? NO_DEADLINES : [deadline]);
   const stale = row.stale === true || (deadline !== undefined && isPast(deadline, now));
-  const { directions, lines, domain, format } = row;
+  const history = row.kind === 'history' ? row : undefined;
+  const updown = row.kind === 'updown' ? row : undefined;
+  const lines = history?.lines;
+  const format = history?.format;
+  const directions = updown?.directions;
+  const more = history?.more;
   // the chart of a history row: its lines, or why it has none
-  const chart = useMemo((): HistoryChart | undefined => {
-    if (!lines || !domain) {
-      return undefined;
-    }
-    return row.state === 'ready' ? { lines, domain } : { message: row.text };
-  }, [lines, domain, row.state, row.text]);
+  const chart = useMemo(
+    (): HistoryChart | undefined =>
+      history &&
+      (history.state === 'ready' ? { lines: history.lines, domain: history.domain } : { message: history.text }),
+    [history]
+  );
   const hoverSeries = useMemo(() => hoverSeriesOf({ directions, lines, format }), [directions, lines, format]);
   const chartH = chartHeight(row);
   // the name of the link: the row label, else its text (a metadata row may have an empty label), else the card title
@@ -260,7 +267,7 @@ const Row = memo(function Row({
   const linkLabel = [
     row.title && row.text ? `${linkName}: ${row.text}` : linkName,
     ...(stale ? ['Old data'] : []),
-    ...(row.more ? [`+${row.more} more`] : []),
+    ...(more ? [`+${more} more`] : []),
   ].join(', ');
   const body = (
     <>
@@ -268,7 +275,7 @@ const Row = memo(function Row({
         <span
           className={styles.rowTitle}
           data-testid="dmap-card-title"
-          style={row.status ? { color: statusTextColor({ state: row.status }, theme) } : undefined}
+          style={row.kind === 'status' ? { color: statusTextColor({ state: row.status }, theme) } : undefined}
         >
           {row.title}
         </span>
@@ -298,9 +305,9 @@ const Row = memo(function Row({
           ) : null}
         </span>
       </div>
-      {!chartsReady && (chart || (directions && row.domain)) ? (
+      {!chartsReady && (chart || (directions && updown?.domain)) ? (
         <div className={styles.spark} style={{ height: chartH }} data-testid="dmap-card-spark" />
-      ) : directions && row.domain ? (
+      ) : directions && updown?.domain ? (
         <div className={styles.spark} style={{ height: chartH }} data-testid="dmap-card-spark">
           <ChartHover
             enabled={pinned}
@@ -312,7 +319,7 @@ const Row = memo(function Row({
           >
             <MirrorSparkline
               directions={directions}
-              domain={row.domain}
+              domain={updown.domain}
               width={width}
               height={chartH}
               timeRange={timeRange}
@@ -330,11 +337,11 @@ const Row = memo(function Row({
             timeZone={timeZone}
             width={width}
             label={row.title}
-            more={row.more}
+            more={more}
           >
             <SparklineView
               chart={chart}
-              config={row.config}
+              config={history?.config}
               width={width}
               height={chartH}
               timeRange={timeRange}
@@ -346,7 +353,7 @@ const Row = memo(function Row({
           </ChartHover>
         </div>
       ) : null}
-      {row.more ? <div className={styles.more}>+{row.more} more</div> : null}
+      {more ? <div className={styles.more}>+{more} more</div> : null}
     </>
   );
   // A real link: Enter, the middle click and the Grafana link handling work as for any link. The chart in it takes no

@@ -1,6 +1,6 @@
 import { CAPACITY_QUERY_FAILED } from '../binding/capacity';
-import type { ReportEntry } from '../binding/report';
-import { parsePath } from '../model/yamlPath';
+import type { ReportEntry } from '../config/report';
+import { parsePath } from '../config/yamlPath';
 import { CATALOGUE } from './catalogue';
 import { collectDataProblems, statusGroups, statusProblem, type DataProblems } from './dataProblems';
 import { inIndex, type CellUses } from './problemCells';

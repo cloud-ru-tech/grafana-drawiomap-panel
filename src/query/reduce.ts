@@ -1,4 +1,4 @@
-import { toBitsPerSecond } from '../binding/units';
+import { toBitsPerSecond } from './units';
 import type { Series } from './snapshot';
 
 /** A reduce over the time of one history. */

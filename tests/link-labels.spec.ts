@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { DashboardPage } from '@grafana/plugin-e2e';
 import { devices, type Locator, type Page } from '@playwright/test';
-import type { BindingConfig, LinkLabelMode } from '../src/model/v4';
+import type { BindingConfig, LinkLabelMode } from '../src/config/v4';
 import { demoConfig, handDrawnConfig } from '../src/fixtures/demo-config';
 import { pointOnHalf, touch } from './authoring-controls';
 import { refreshAndSettle } from './authoring-controls';

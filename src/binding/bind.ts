@@ -1,6 +1,6 @@
 import { formattedValueToString, type Field, type PanelData } from '@grafana/data';
-import type { BindingConfig, MatchBlock } from '../model/v4';
-import type { validateConfig } from '../model/validate';
+import type { BindingConfig, MatchBlock } from '../config/v4';
+import type { validateConfig } from '../config/validate';
 import { reduceAcross } from '../query/reduce';
 import { equalityKey } from '../query/seriesIndex';
 import { panelQueries, type PanelQueries, type PanelQuery } from '../query/panelQueries';
@@ -18,7 +18,7 @@ import type {
   TextState,
 } from '../types';
 import { capacity, type LinkCapacity } from './capacity';
-import { effectiveClass, type ResolvedClass } from './classes';
+import { effectiveClass, type ResolvedClass } from '../config/classes';
 import { noDataColor } from './color';
 import { endContextOf, type EndContext } from './edgeEnds';
 import {
@@ -34,13 +34,19 @@ import { autoSpeed, scaleSpeedWidths } from './linkWidth';
 import { halfState } from './engine';
 import { freshnessMs, staleCheck } from './freshness';
 import { linkFeeds } from './linkFeeds';
-import { createRegexCache, parseMatchBlock, resolveBlock, type ParseResult, type ResolvedMatcher } from './matcher';
-import { Report, type CellsFree, type ReportEntry, type UsePath } from './report';
+import {
+  createRegexCache,
+  parseMatchBlock,
+  resolveBlock,
+  type ParseResult,
+  type ResolvedMatcher,
+} from '../config/matcher';
+import { Report, type CellsFree, type ReportEntry, type UsePath } from '../config/report';
 import type { StaleAge, Status, StatusProblemKind } from './status';
 import { NO_DATA_TEXT, statusOfUse } from './statusEval';
 import { directionHistory, shownField } from './rowData';
-import { resolveLink, resolveTemplate, type TemplateScope } from './template';
-import { defaultReduce } from './units';
+import { resolveLink, resolveTemplate, type TemplateScope } from '../config/template';
+import { defaultReduce } from '../query/units';
 import { fieldPath, LINK_FIELDS, listUses, type Use } from './uses';
 
 export interface BindInput {

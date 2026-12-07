@@ -12,7 +12,7 @@ import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { IconButton, useStyles2 } from '@grafana/ui';
 import { useSandboxHost } from '../../util/sandboxHost';
-import { DIALOG_SHEET_MEDIA, DIALOG_VH, DIALOG_VW } from '../dialogSize';
+import { DIALOG_SHEET_MEDIA, DIALOG_VH, DIALOG_VW } from '../../util/dialogSize';
 import { isTop, pop, push } from './overlayStack';
 import { usePopupKeys } from './usePopupKeys';
 

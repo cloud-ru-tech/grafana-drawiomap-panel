@@ -21,8 +21,11 @@ import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { bindContextFor } from '../binding/context';
 import { bind } from '../binding/bind';
 import { usesOf } from '../binding/boundTestKit';
-import { validateConfig } from '../model/validate';
-import { chartRow, type CardContext, type HistoryRow } from '../interact/cardModel';
+import { validateConfig } from '../config/validate';
+import type { CardContext } from '../interact/cardModel';
+import { chartRow } from '../rows/rowModel';
+import type { HistoryRow } from '../rows/types';
+import { anyRow } from '../rows/rowTestKit';
 
 const { sparkline, barBox } = vi.hoisted(() => ({
   sparkline: vi.fn((_props: any) => <canvas data-testid="sparkline" />),
@@ -522,7 +525,7 @@ describe('review regressions', () => {
       frame('tx', { job: 'ap-1' }, [1, 1], { unit: 'Mbits' }),
       frame('rx', { job: 'ap-1' }, [1000, 1000], { unit: 'Kbits' }),
     ]);
-    const row = chartRow(s.charts[0], s.bound, s.ctx)!;
+    const row = anyRow(chartRow(s.charts[0], s.bound, s.ctx)!);
     expect(row.directions!.map((d) => d.history.state === 'ready' && d.history.values)).toEqual([
       [1, 1],
       [1, 1],

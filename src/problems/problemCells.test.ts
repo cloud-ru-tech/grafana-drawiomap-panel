@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from '../config/report';
 import type { Use } from '../binding/uses';
 import type { CellIndex } from '../types';
 import type { QueryFailure } from './queryFailures';

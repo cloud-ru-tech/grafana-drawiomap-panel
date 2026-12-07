@@ -1,7 +1,7 @@
 import type { DataQueryError, DataQueryRequest, ScopedVars } from '@grafana/data';
 import type { DataQuery, DataSourceRef } from '@grafana/schema';
 import { expressionOf, panelErrors, queryTargets } from '../query/panelQueries';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from '../config/report';
 
 /**
  * How the datasource of a query was resolved:

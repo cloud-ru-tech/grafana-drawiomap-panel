@@ -17,12 +17,7 @@ const EDIT_ONLY = [
   'problems/setupProblems.ts',
 ];
 
-const VIEW_SAFE_SHIMS = new Set([
-  'editor/dialogSize.ts',
-  'editor/lazyChunk.tsx',
-  'editor/popup/popupBus.ts',
-  'options/lazyEditors.tsx',
-]);
+const VIEW_SAFE_SHIMS = new Set(['options/lazyEditors.tsx']);
 
 /** Each file of the main chunk, with the import chain from module.ts that reaches it. */
 function mainChunk(dir = SRC): Map<string, string[]> {
@@ -54,8 +49,8 @@ function editOnlyChains(chunk: Map<string, string[]>, editOnly: readonly string[
 
 describe('view chunk', () => {
   const chunk = mainChunk();
-  it('reaches the components from module.ts', () => {
-    expect(chunk.has('components/DrawioMapPanel.tsx')).toBe(true);
+  it('reaches the panel from module.ts', () => {
+    expect(chunk.has('panel/DrawioMapPanel.tsx')).toBe(true);
   });
   it('keeps only shims that exist and are reached', () => {
     // The import walker only adds existing files, so a deleted or unreachable shim is absent.

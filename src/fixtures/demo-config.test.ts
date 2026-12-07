@@ -13,14 +13,14 @@ import {
 } from '@grafana/data';
 
 import { bind } from '../binding/bind';
-import { effectiveClass } from '../binding/classes';
+import { effectiveClass } from '../config/classes';
 import { bindContextFor } from '../binding/context';
-import { createRegexCache, parseMatchBlock, resolveBlock } from '../binding/matcher';
+import { createRegexCache, parseMatchBlock, resolveBlock } from '../config/matcher';
 import { statusOfUse } from '../binding/statusEval';
-import { toBitsPerSecond } from '../binding/units';
-import { resolveUrl } from '../interact/links';
-import type { BindingConfig, MatchBlock } from '../model/v4';
-import { validateConfig } from '../model/validate';
+import { toBitsPerSecond } from '../query/units';
+import { resolveUrl } from '../config/links';
+import type { BindingConfig, MatchBlock } from '../config/v4';
+import { validateConfig } from '../config/validate';
 import type { Series } from '../query/snapshot';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { authoringConfig } from './authoring-config';

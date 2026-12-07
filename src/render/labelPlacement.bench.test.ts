@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crowdedMap, pairBenchMap, runMap, singleBenchMap } from './labelPlacementMaps';
+import { crowdedMap, pairBenchMap, runMap, singleBenchMap } from './labelPlacement.testKit';
 
 /**
  * The time budget of each bench. A CI runner (GitHub Actions or Woodpecker, both set CI) is up to 7 times slower

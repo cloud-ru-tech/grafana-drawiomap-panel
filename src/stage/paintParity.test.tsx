@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTheme, getDefaultTimeRange, LoadingState, type PanelProps, ThemeContext } from '@grafana/data';
-import { DrawioMapPanel } from '../components/DrawioMapPanel';
+import { DrawioMapPanel } from '../panel/DrawioMapPanel';
 import { DiagramStage, type StageSelection } from '../editor/popup/DiagramStage';
 import { useStage } from './useStage';
 import type { CellPatch, HalfState, HalfValue, Options, PatchMap } from '../types';

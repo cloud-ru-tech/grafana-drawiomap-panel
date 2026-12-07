@@ -7,10 +7,10 @@ import {
   type TimeRange,
 } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from '../config/report';
 import { statusOfUse } from '../binding/statusEval';
 import type { Use } from '../binding/uses';
-import type { BindingConfig } from '../model/v4';
+import type { BindingConfig } from '../config/v4';
 import { panelQueries } from '../query/panelQueries';
 import type { CellIndex, CellPatch, PatchMap } from '../types';
 import type { Status } from '../binding/status';

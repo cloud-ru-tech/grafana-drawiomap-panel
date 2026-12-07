@@ -1,8 +1,8 @@
 import type { Field } from '@grafana/data';
 import type { QuerySnapshot, Series } from '../query/snapshot';
 import type { CapacitySource } from '../types';
-import type { CellsEntry } from './report';
-import { toBitsPerSecond } from './units';
+import type { CellsEntry } from '../config/report';
+import { toBitsPerSecond } from '../query/units';
 
 /** A value in the unit of its field, in bit/s. A unit that is not a data rate keeps the raw value and gives a note. */
 export function bitsWithNote(value: number, unit: string | undefined): { bits: number; note?: string } {

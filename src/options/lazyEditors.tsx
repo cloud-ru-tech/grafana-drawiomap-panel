@@ -1,6 +1,6 @@
 import React, { type ComponentProps, type ComponentType } from 'react';
 import { Alert, Button, Spinner } from '@grafana/ui';
-import { LazyChunk } from '../editor/lazyChunk';
+import { LazyChunk } from '../components/lazyChunk';
 
 type Editors = typeof import('./editors');
 

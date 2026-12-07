@@ -81,7 +81,7 @@ const HEALTH_OVERRIDE = {
 
 async function main() {
   const { sanitizeSvg } = await import('../src/render/sanitize');
-  const { validateConfig } = await import('../src/model/validate');
+  const { validateConfig } = await import('../src/config/validate');
   const { fnv1a } = await import('../src/util/hash');
 
   const dashboard = JSON.parse(readFileSync(resolve(root, 'demo/dashboard.template.json'), 'utf8'));

@@ -2,7 +2,7 @@ import React from 'react';
 import { StandardEditorProps } from '@grafana/data';
 import { Alert, Button, Spinner, useTheme2 } from '@grafana/ui';
 import type { Options } from '../types';
-import { LazyChunk } from '../editor/lazyChunk';
+import { LazyChunk } from '../components/lazyChunk';
 import { EditBindingsButton } from './EditBindingsButton';
 
 type Props = StandardEditorProps<unknown, Record<string, never>, Options>;

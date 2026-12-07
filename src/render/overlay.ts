@@ -1,6 +1,6 @@
 import type { GrafanaTheme2 } from '@grafana/data';
 import type { CellEntry, CellIndex, CellPatch, HalfState, PatchMap } from '../types';
-import type { ArrowStyle } from '../model/v4';
+import type { ArrowStyle } from '../config/v4';
 import { arrowAnchor, PathGeom, pathGeometry, Point } from './geometry';
 import { pointTaper } from './pointTaper';
 import { linkStatusPaint, statusBorderWidth, statusPaint } from '../binding/color';

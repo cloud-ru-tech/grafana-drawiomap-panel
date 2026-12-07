@@ -13,12 +13,13 @@ import {
 } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { bind } from './bind';
 import { bindContextFor } from './context';
 import { boundRecord, plain } from './boundTestKit';
-import { buildCard, chartRow } from '../interact/cardModel';
+import { buildCard } from '../interact/cardModel';
+import { chartRow } from '../rows/rowModel';
 import { chartUses } from './chartUses';
 
 /**

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { cellMetaFromAttrs } from '../adapter/portograph';
 import { netL2Pilot } from '../fixtures/pilots';
-import type { MatchBlock } from '../model/v4';
-import { validateConfig } from '../model/validate';
-import { effectiveClass } from './classes';
+import type { MatchBlock } from '../config/v4';
+import { validateConfig } from '../config/validate';
+import { effectiveClass } from '../config/classes';
 import { listUses } from './uses';
 
 const node = (attrs: Record<string, string>) => cellMetaFromAttrs('n1', attrs, false);

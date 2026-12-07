@@ -1,4 +1,4 @@
-import type { MatchBlock } from '../model/v4';
+import type { MatchBlock } from '../config/v4';
 import type { CellMeta } from '../types';
 import { endAttr, type EndContext } from './edgeEnds';
 import type { UsePlan } from './uses';

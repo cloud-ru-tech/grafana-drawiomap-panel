@@ -3,7 +3,7 @@ import type { HistoryModel } from '../query/frames';
 import { PANEL_QUERY_FAILED } from '../query/panelQueries';
 import { alignUpdown, reduceAcross, type AcrossReduce } from '../query/reduce';
 import type { QuerySnapshot, Series } from '../query/snapshot';
-import { defaultReduce } from './units';
+import { defaultReduce } from '../query/units';
 
 /**
  * The helpers that the bind and the card share for the data of one use: the display field of a row and the history of

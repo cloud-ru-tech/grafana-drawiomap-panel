@@ -19,7 +19,7 @@ import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { readChartAnchor } from '../render/geometry';
 import { bindContextFor } from '../binding/context';
 import { bind } from '../binding/bind';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { CardContext } from '../interact/cardModel';
 
 const { sparkline } = vi.hoisted(() => ({ sparkline: vi.fn((_props: any) => <canvas data-testid="sparkline" />) }));

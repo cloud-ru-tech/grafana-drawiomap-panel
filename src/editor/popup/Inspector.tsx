@@ -7,19 +7,19 @@ import { AttributeList, type EndAttrs } from './AttributeList';
 import { Suggestions } from './Suggestions';
 import type { BindResult, BoundUse } from '../../binding/bind';
 import { candidatesFor } from '../../binding/candidates';
-import { effectiveClass } from '../../binding/classes';
+import { effectiveClass } from '../../config/classes';
 import type { EndContext } from '../../binding/edgeEnds';
 import { linkFeeds } from '../../binding/linkFeeds';
 import { inheritableNames, ownerAttr, type MeasuredEnd } from '../../binding/identity';
-import { parseMatchBlock } from '../../binding/matcher';
+import { parseMatchBlock } from '../../config/matcher';
 import { shownField, type Show } from '../../binding/rowData';
 import { listUses, type Use } from '../../binding/uses';
-import type { validateConfig } from '../../model/validate';
+import type { validateConfig } from '../../config/validate';
 import { fieldDisplay } from '../../query/frames';
 import { reduceValues } from '../../query/reduce';
 import type { PanelQueries } from '../../query/panelQueries';
 import type { Series } from '../../query/snapshot';
-import { canonicalAttrName } from '../../model/cellAttrNames';
+import { canonicalAttrName } from '../../config/cellAttrNames';
 import type { CellIndex, CellMeta } from '../../types';
 
 /** One write of spec 5.5: the attributes to set on one cell. `null` removes the attribute. */

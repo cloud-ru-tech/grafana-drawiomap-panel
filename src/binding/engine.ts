@@ -114,8 +114,17 @@ function bitsOf(value: number, s: SeriesInfo, notes: string[]): number {
   return rate.bits;
 }
 
-/** The context that `halfState` needs: the bind has all of it, the card builds its own `display`. */
-export type HalfContext = Pick<BindContext, 'theme' | 'fieldThresholds' | 'display' | 'linkWidth'>;
+/**
+ * The context that `halfState` needs: the bind has all of it, the card builds its own `display`. A card direction draws
+ * no stroke: with no `linkWidth` the width is 0.
+ */
+export type HalfContext = Pick<BindContext, 'theme' | 'fieldThresholds' | 'display'> &
+  Partial<Pick<BindContext, 'linkWidth'>>;
+
+/** The stroke width of a half, or 0 for a context with no `linkWidth` (a card direction). */
+function widthOf(percent: number | undefined, capacity: number | undefined, ctx: HalfContext): number {
+  return ctx.linkWidth ? halfWidth(percent, capacity, ctx.linkWidth) : 0;
+}
 
 /**
  * The state of one direction from its history and its resolved capacity: the colour, the width and the card text.
@@ -134,7 +143,7 @@ export function halfState(
         status: 'nodata',
         color: noDataColor(ctx.theme),
         // the speed of a link is known without data: in capacity mode the half keeps its tier width
-        width: halfWidth(undefined, cap.amount, ctx.linkWidth),
+        width: widthOf(undefined, cap.amount, ctx),
         label: NO_DATA_LABEL,
         stepIndex: -1,
         capacity: cap.amount,
@@ -168,7 +177,7 @@ export function halfState(
     state: {
       status: 'ok',
       color,
-      width: halfWidth(percent, capacity, ctx.linkWidth),
+      width: widthOf(percent, capacity, ctx),
       label,
       stepIndex,
       value,
