@@ -1,4 +1,4 @@
-import type { MatchBlock, RowConfig } from '../config/v4';
+import type { ChartConfig, MatchBlock, RowConfig } from '../config/v4';
 import { yamlPath } from '../config/yamlPath';
 import type { CellMeta } from '../types';
 import type { ResolvedClass } from '../config/classes';
@@ -17,7 +17,8 @@ export interface Use {
   refId: string;
   match: MatchBlock;
   path: UsePath;
-  row?: RowConfig;
+  /** the row or the chart of a `row` or `chart` use */
+  row?: RowConfig | ChartConfig;
   /** The interface end for up, down, and each direction of an updown row or chart (I13). */
   end?: 'source' | 'target';
 }

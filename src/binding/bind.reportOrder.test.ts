@@ -18,7 +18,8 @@ import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { bind } from './bind';
 import { bindContextFor } from './context';
 import { boundRecord, plain } from './boundTestKit';
-import { buildCard, chartRow } from '../interact/cardModel';
+import { buildCard } from '../interact/cardModel';
+import { chartRow } from '../rows/rowModel';
 import { chartUses } from './chartUses';
 
 /**

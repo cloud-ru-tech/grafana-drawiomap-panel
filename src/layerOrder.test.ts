@@ -14,7 +14,8 @@ const LAYERS = [
   ['query'],
   ['binding'],
   ['rows', 'problems', 'legend', 'render'],
-  ['visuals', 'interact', 'stage'],
+  ['visuals'],
+  ['interact', 'stage'],
   ['components'],
   ['options', 'editor'],
   ['module.ts'],
@@ -26,17 +27,9 @@ const KNOWN_UPWARD_EDGES = [
   'components/LazyBindingsPopup.tsx -> editor/popup/index.ts',
   'editor/popup/SplitEditor.tsx -> options/StarterNotice.tsx',
   'editor/popup/SplitEditor.tsx -> options/useYamlMarkers.ts',
-  'interact/Card.tsx -> visuals/ChartHover.tsx',
-  'interact/Card.tsx -> visuals/MirrorSparkline.tsx',
-  'interact/Card.tsx -> visuals/SparklineView.tsx',
-  'interact/Card.tsx -> visuals/tooltipPlace.ts',
-  'interact/cardModel.ts -> visuals/SparklineView.tsx',
-  'interact/cardModel.ts -> visuals/domain.ts',
-  'interact/useCardState.ts -> visuals/ChartHover.tsx',
   'options/DiagramEditor.tsx -> editor/DrawioModal.tsx',
   'options/LazyConfigYamlEditor.tsx -> editor/lazyChunk.tsx',
   'options/lazyEditors.tsx -> editor/lazyChunk.tsx',
-  'visuals/ChartLayer.tsx -> interact/cardModel.ts',
 ];
 
 function layer(file: string) {

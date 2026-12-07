@@ -13,7 +13,7 @@ import {
 import { SeriesTable, useStyles2, useTheme2 } from '@grafana/ui';
 import { fieldDisplay, type HistoryModel } from '../query/frames';
 import { alignedSamples, nearestIndex, sampleTimes, timeAt, tooltipRows } from './hoverSample';
-import type { ChartLine } from './SparklineView';
+import type { ChartLine } from '../rows/types';
 import { placeTooltip, TOOLTIP_OFFSET } from './tooltipPlace';
 import { SandboxPortal } from '../util/sandboxHost';
 

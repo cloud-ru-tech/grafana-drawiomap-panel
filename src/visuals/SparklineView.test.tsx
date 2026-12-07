@@ -2,7 +2,8 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { createTheme, getDefaultTimeRange, ThemeContext } from '@grafana/data';
-import { SparklineView, type ChartLine } from './SparklineView';
+import { SparklineView } from './SparklineView';
+import type { ChartLine } from '../rows/types';
 import { BarGaugeView } from './BarGaugeView';
 import { LINE_HEIGHT, MIN_PLOT_HEIGHT, plotHeightOf, TWO_LINES } from './StaleHint';
 

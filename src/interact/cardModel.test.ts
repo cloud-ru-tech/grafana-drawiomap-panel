@@ -21,16 +21,10 @@ import { validateConfig } from '../config/validate';
 import type { Status } from '../binding/status';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import type { Series } from '../query/snapshot';
-import {
-  buildCard,
-  chartHeight,
-  opensCard,
-  SPARK_HEIGHT,
-  staleDeadline,
-  type CardContext,
-  type ConfiguredCardRow,
-  type DirectionRowModel,
-} from './cardModel';
+import { buildCard, opensCard, type CardContext } from './cardModel';
+import { SPARK_HEIGHT, chartHeight, staleDeadline } from '../rows/rowModel';
+import type { CardRow, DirectionRowModel } from '../rows/types';
+import { anyRow } from '../rows/rowTestKit';
 
 const theme = createTheme();
 const color = (name: string) => theme.visualization.getColorByName(name);
@@ -271,12 +265,12 @@ describe('updown row', () => {
     frame('tx', job, tx, config),
     frame('rx', job, rx, config),
   ];
-  const directions = (model: ReturnType<typeof card>): DirectionRowModel[] => model.rows[0].directions!;
+  const directions = (model: ReturnType<typeof card>): DirectionRowModel[] => anyRow(model.rows[0]).directions!;
 
   it('shows both current values and draws down mirrored below zero in a symmetric domain', () => {
     const model = card({ rows: [traffic] }, frames([5e6, 8.2e6], [2e6, 1.1e6]));
     expect(model.rows).toHaveLength(1);
-    const row = model.rows[0];
+    const row = anyRow(model.rows[0]);
     expect(row).toMatchObject({ kind: 'updown', title: 'Traffic', state: 'ready' });
     // the largest value of both directions with 10% headroom
     expect(row.domain![0]).toBeCloseTo(-9.02e6);
@@ -321,7 +315,13 @@ describe('updown row', () => {
 });
 
 describe('chartHeight', () => {
-  const row = (directions?: Array<Pick<DirectionRowModel, 'mirrored'>>): Pick<ConfiguredCardRow, 'directions'> => ({
+  const row = (directions?: Array<Pick<DirectionRowModel, 'mirrored'>>): CardRow => ({
+    key: 'row-0',
+    kind: 'updown',
+    title: 'Traffic',
+    text: '',
+    state: 'ready',
+    stale: false,
     directions: directions as DirectionRowModel[] | undefined,
   });
   it('is one sparkline for a row with no direction or with no mirrored direction', () => {
@@ -334,7 +334,17 @@ describe('chartHeight', () => {
 });
 
 describe('staleDeadline', () => {
-  const row: ConfiguredCardRow = { key: 'row-0', kind: 'history', title: 'cpu', text: '', state: 'ready' };
+  const row: CardRow = {
+    key: 'row-0',
+    kind: 'history',
+    title: 'cpu',
+    text: '',
+    state: 'ready',
+    stale: false,
+    lines: [],
+    more: 0,
+    domain: [0, 1],
+  };
   it('gives the stale deadline of the row, or nothing', () => {
     expect(staleDeadline({ ...row, staleAfter: 60_000 })).toBe(60_000);
     expect(staleDeadline(row)).toBeUndefined();

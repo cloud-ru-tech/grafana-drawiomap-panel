@@ -8,7 +8,8 @@ import { createRegexCache, parseMatchBlock, resolveBlock, type ResolvedMatcher }
 import type { UsePath } from './config/report';
 import type { Status, StatusState } from './binding/status';
 import type { Use } from './binding/uses';
-import { buildCard as buildPanelCard, chartRow, type CardContext, type CardModel } from './interact/cardModel';
+import { buildCard as buildPanelCard, type CardContext, type CardModel } from './interact/cardModel';
+import { chartRow } from './rows/rowModel';
 import type { CellPatch, RowSlot, TextState } from './types';
 
 export { attrOf } from './binding/cellAttrs';

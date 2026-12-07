@@ -3,15 +3,7 @@ import { FieldColorModeId, FieldType, type Field, type FieldConfig, type TimeRan
 import { Sparkline, useTheme2 } from '@grafana/ui';
 import { NO_DATA_ROW } from './hoverSample';
 import { plotHeightOf, StaleHint, TWO_LINES, ValueLine } from './StaleHint';
-
-/** One line of a history chart (spec 3.7 "N lines"). A line with no finite value keeps its slot and draws nothing. */
-export interface ChartLine {
-  label: string;
-  color: string;
-  times: number[];
-  values: Array<number | null>;
-  noData: boolean;
-}
+import type { ChartLine } from '../rows/types';
 
 /** The chart of a history: up to 8 lines in one Y range, or the text that tells why there is no chart. */
 export type HistoryChart = { lines: ChartLine[]; domain: [number, number] } | { message: string };
