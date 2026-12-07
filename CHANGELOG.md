@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.1
+
+- Security: updated the bundled DOMPurify HTML and SVG sanitiser from 3.4.17 to 3.5.0 (PR #29). It closes the published DOMPurify advisories (`GHSA-hrxw-jjj6-2g2j`, `GHSA-qm7q-q8h9-jg8q`) and fixes a DOMPurify crash when an `uponSanitizeAttribute` hook removes several attributes on one node. The sanitised output of the test diagrams does not change.
+
 ## 1.10.0
 
 - Replaced the status band above the diagram and the "N warnings" text badge with one floating **problem icon** (warning triangle with count) in the top-left corner. The icon floats over the panel so the diagram never moves when data or problems change, and it stays above a dragged legend. Its colour follows the worst severity in the list (theme error red, theme warning orange, or the panel **Stale colour** for stale only). Hover or focus shows the short lines; click, tap, or Enter pins the **problem list** with a cause-and-fix disclosure on each item and cell highlighting on hover or focus. See [Problems](docs/guide/problems.md).
