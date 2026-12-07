@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Profiler } from 'react';
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -12,6 +12,7 @@ import {
   type PanelData,
 } from '@grafana/data';
 import { ChartLayer, chartUses } from './ChartLayer';
+import { LAYOUT_EVENT, notifyLayout } from '../render/events';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { bindContextFor } from '../binding/context';
 import { bind } from '../binding/bind';
@@ -32,7 +33,7 @@ vi.mock('@grafana/ui', () => ({
 /**
  * The cost of the chart regions on the hot paths, on a synthetic map with 10 chart regions in nested groups:
  * the layout reads of one pan or zoom frame (a viewBox write), and the region passes (the `getBBox` of a chart cell)
- * of a root class write (hover focus, legend highlight) and of a hover switch.
+ * of a root class write (hover focus, legend highlight), of a hover switch, of a scroll and of a layout of the stage.
  */
 const CHARTS = 10;
 const BOX = { left: 30, top: 40, width: 400, height: 200 };
@@ -82,7 +83,7 @@ function mapStage() {
   root.setAttribute('height', `${BOX.height}`);
   root.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   const cells = buildCellIndex(root);
-  const reads = { layout: 0, bbox: 0 };
+  const reads = { layout: 0, bbox: 0, commits: 0 };
   const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   for (let i = 0; i < CHARTS; i++) {
     const shape = cells.get(`c${i}`)!.shape!;
@@ -141,15 +142,17 @@ function mapStage() {
   const bound = bind({ index: cells, validated, data, ctx: bindCtx });
   const ctx: CardContext = { theme, replaceVariables: (v) => v, index: cells };
   const view = render(
-    <ChartLayer
-      root={root}
-      cells={cells}
-      viewport={host}
-      charts={chartUses(bound)}
-      bound={bound}
-      ctx={ctx}
-      timeRange={timeRange}
-    />
+    <Profiler id="layer" onRender={() => reads.commits++}>
+      <ChartLayer
+        root={root}
+        cells={cells}
+        viewport={host}
+        charts={chartUses(bound)}
+        bound={bound}
+        ctx={ctx}
+        timeRange={timeRange}
+      />
+    </Profiler>
   );
   const plane = () => host.querySelector<HTMLElement>('[data-dmap-chart-layer] > div')!;
   return { host, root, cells, reads, view, plane };
@@ -416,6 +419,79 @@ describe('ChartLayer cost on the hot paths (10 chart regions)', () => {
     document.dispatchEvent(new Event('scroll'));
     expect(f.pending()).toBe(1);
     s.view.unmount();
+    expect(f.pending()).toBe(0);
+  });
+
+  it('a live step of a gesture runs no region pass; the layouts of a frame run one pass in the next frame', async () => {
+    const s = (open = mapStage());
+    const f = frames();
+    // The first layout of the panel. The first pass after a render of the regions gives each one its state again:
+    // React calls the region functions once to see that nothing changed, and renders no chart. The profiler counts it.
+    notifyLayout(s.root, false);
+    await f.run();
+    s.reads.bbox = 0;
+    s.reads.commits = 0;
+    // a drag: useStageLayout `live` writes the view box and tells the root, once for each pointer move
+    for (let i = 1; i <= 5; i++) {
+      now += 16;
+      await act(async () => {
+        s.root.setAttribute('viewBox', `${-i * 7.5} ${i * 3.25} 800 400`);
+        notifyLayout(s.root, true);
+      });
+    }
+    expect(f.pending()).toBe(0);
+    expect(s.reads.bbox).toBe(0);
+    // the gesture commits its view, and the panel gets a new size and a new zoom option in the same frame
+    await act(async () => {
+      notifyLayout(s.root, false);
+      notifyLayout(s.root, false);
+      // an event with no detail counts as a settled layout
+      s.root.dispatchEvent(new Event(LAYOUT_EVENT));
+      // a scroll of the page in the same frame shares the pass
+      document.dispatchEvent(new Event('scroll'));
+    });
+    expect(s.reads.bbox).toBe(0);
+    expect(f.pending()).toBe(1);
+    await f.run();
+    expect(s.reads.bbox).toBe(CHARTS);
+    expect(f.pending()).toBe(0);
+    // the regions stay where they are: the gesture and the pass render nothing
+    expect(s.reads.commits).toBe(0);
+    expect(s.host.querySelectorAll('[data-testid="dmap-chart"]')).toHaveLength(CHARTS);
+  });
+
+  it('a layout of the stage hides the chart of a cell that left the view and shows it again, one render each', async () => {
+    const s = (open = mapStage());
+    const f = frames();
+    const shape = s.cells.get('c2')!.shape!;
+    const chart = () => s.host.querySelector('[data-dmap-chart="c2"] [data-testid="dmap-chart"]');
+    // the new view puts the cell right of the panel
+    Object.assign(shape, {
+      getBoundingClientRect: () => ({ left: 900, top: 50, right: 940, bottom: 70, width: 40, height: 20 }),
+    });
+    s.reads.commits = 0;
+    notifyLayout(s.root, false);
+    await f.run();
+    expect(chart()).toBeNull();
+    expect(s.host.querySelectorAll('[data-testid="dmap-chart"]')).toHaveLength(CHARTS - 1);
+    expect(s.reads.commits).toBe(1);
+    Object.assign(shape, {
+      getBoundingClientRect: () => ({ left: 40, top: 50, right: 80, bottom: 70, width: 40, height: 20 }),
+    });
+    notifyLayout(s.root, false);
+    await f.run();
+    expect(chart()).not.toBeNull();
+    expect(s.reads.commits).toBe(2);
+  });
+
+  it('a pending pass of a layout does not run after the unmount, and a later layout asks for none', async () => {
+    const s = (open = mapStage());
+    const f = frames();
+    notifyLayout(s.root, false);
+    expect(f.pending()).toBe(1);
+    s.view.unmount();
+    expect(f.pending()).toBe(0);
+    notifyLayout(s.root, false);
     expect(f.pending()).toBe(0);
   });
 

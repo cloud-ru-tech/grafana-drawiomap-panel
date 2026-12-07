@@ -27,4 +27,4 @@ Store the binding config as v4 JSON (`version: 4`) and adapt writes and conflict
 
 ## More information
 
-`src/options/storedConfig.ts`, `src/editor/revision.ts`, `src/editor/popup/SplitEditor.tsx`, `tests/split-editor.spec.ts`.
+`src/config/storedConfig.ts`, `src/editor/revision.ts`, `src/editor/popup/draftSession.ts` (the state machine of the draft: Apply, the conflict check, Reload and Keep my draft), `src/editor/popup/useBindingsDraft.ts`, `src/editor/popup/SplitEditor.tsx`, `tests/split-editor.spec.ts`.

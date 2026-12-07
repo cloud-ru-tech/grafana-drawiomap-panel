@@ -4,7 +4,7 @@ import type { GrafanaTheme2 } from '@grafana/data';
 import { IconButton, useStyles2, useTheme2 } from '@grafana/ui';
 import type { Badge } from '../split/cellsForPath';
 import { cellAt } from '../../interact/hit';
-import { highlightCells, LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../../legend/highlight';
+import { highlightCells, LEGEND_STAGE_CSS } from '../../legend/highlight';
 import type { ViewBox } from '../../render/zoom';
 import { DEFAULT_OPTIONS, type PatchMap, type ZoomOptions } from '../../types';
 import { usePanZoom } from '../../stage/usePanZoom';
@@ -40,7 +40,7 @@ export interface DiagramStageProps {
   /** A click on the empty stage (no cell, no drag, no shift). */
   onBackground?: () => void;
   /** The chart uses of the bind (spec 3.9). Without it the stage shows no charts. */
-  chartLayer?: Omit<ChartLayerProps, 'root' | 'cells' | 'viewport' | 'revision' | 'interactive'>;
+  chartLayer?: Omit<ChartLayerProps, 'root' | 'cells' | 'viewport' | 'interactive'>;
   /** The hash of the shown diagram. The stage writes it as `data-dmap-hash`, as the panel does. */
   hash?: string;
   /** The current draft XML for accessible link titles. */
@@ -191,7 +191,6 @@ export function DiagramStage({
     () => [...new Set([...[...tagged.all].filter((id) => isOutlined(tagged, id)), ...(badges?.keys() ?? [])])],
     [tagged, badges]
   );
-  const layout = useMemo(() => `${size.width}x${size.height}${JSON.stringify(view)}`, [size, view]);
   const places = useCellPlaces(stage, placed, wrapperRef);
   // The cells that the highlight does not hold dim (the dimming of the legend, spec 5.3).
   useEffect(() => {
@@ -241,7 +240,6 @@ export function DiagramStage({
           root={stage.root}
           cells={stage.index}
           viewport={viewport}
-          revision={layout}
           // a click on a chart selects its cell: the regions are HTML over the svg
           interactive={false}
         />
@@ -312,22 +310,24 @@ const getStyles = (theme: GrafanaTheme2) => ({
     overflow: 'hidden',
     background: theme.colors.background.canvas,
   }),
-  stage: css({
-    width: '100%',
-    height: '100%',
-    // the chart regions (ChartLayer) place themselves in the stage
-    position: 'relative',
-    '& > svg': { display: 'block' },
-    // Every cell can be selected: the pointer says so.
-    // The outline of the group would take its box (the whole viewport with an HTML label): the outlines are drawn in
-    // the overlay (`outline`), the focus ring in `CellFocusRing`.
-    [`& ${FOCUSABLE_CELL}`]: { outline: 'none' },
-    "& [data-cell-id][role='button']": { cursor: 'pointer' },
-    // The cells of the classes that extend the class under the cursor. Their outline is in `outline`.
-    '& [data-dmap-lighter="true"]': { opacity: 0.6 },
-    [`& .${LEGEND_MEMBER}`]: { transition: 'opacity 120ms' },
-    [`& svg.${LEGEND_ACTIVE} .${LEGEND_MEMBER}:not(.${LEGEND_HIT}):not(:has(.${LEGEND_HIT}))`]: { opacity: 0.2 },
-  }),
+  stage: css(
+    {
+      width: '100%',
+      height: '100%',
+      // the chart regions (ChartLayer) place themselves in the stage
+      position: 'relative',
+      '& > svg': { display: 'block' },
+      // Every cell can be selected: the pointer says so.
+      // The outline of the group would take its box (the whole viewport with an HTML label): the outlines are drawn in
+      // the overlay (`outline`), the focus ring in `CellFocusRing`.
+      [`& ${FOCUSABLE_CELL}`]: { outline: 'none' },
+      "& [data-cell-id][role='button']": { cursor: 'pointer' },
+      // The cells of the classes that extend the class under the cursor. Their outline is in `outline`.
+      '& [data-dmap-lighter="true"]': { opacity: 0.6 },
+    },
+    // the cells that the highlight does not hold dim, as in the panel
+    LEGEND_STAGE_CSS
+  ),
   // The outline of a tagged cell, on its painted box. The order of the rules is the order of precedence: a later
   // flag wins. It does not catch the pointer.
   outline: css({

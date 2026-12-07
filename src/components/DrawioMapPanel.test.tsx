@@ -20,7 +20,7 @@ import { DrawioMapPanel } from './DrawioMapPanel';
 import { NEAR_ATTR } from '../interact/useCardState';
 import { clearFakeLayout, fakeLayout } from '../render/layoutTestKit';
 import { currentAddress, requestOpen } from '../editor/popup/popupBus';
-import { writeYaml } from '../options/yamlConfig';
+import { writeYaml } from '../config/yamlConfig';
 import { fnv1a } from '../util/hash';
 import { DEFER_ABOVE } from '../stage/useStage';
 import { loadSetupProblems } from '../stage/useProblems';

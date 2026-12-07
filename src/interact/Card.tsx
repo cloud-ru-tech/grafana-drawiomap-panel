@@ -13,9 +13,9 @@ import { getDefaultTimeRange, type GrafanaTheme2, type TimeRange } from '@grafan
 import { IconButton, LinkButton, useStyles2, useTheme2 } from '@grafana/ui';
 import { statusTextColor } from '../binding/color';
 import { chartHeight, staleDeadline, type CardModel, type ConfiguredCardRow } from './cardModel';
-import { lineHistory, SparklineView, type HistoryChart } from '../visuals/SparklineView';
+import { SparklineView, type HistoryChart } from '../visuals/SparklineView';
 import { MirrorSparkline } from '../visuals/MirrorSparkline';
-import { ChartHover, type HoverSeries } from '../visuals/ChartHover';
+import { ChartHover, hoverSeriesOf } from '../visuals/ChartHover';
 import { placeTooltip } from '../visuals/tooltipPlace';
 import { useClock } from '../visuals/useSampleStale';
 import { isPast } from '../binding/status';
@@ -251,18 +251,7 @@ const Row = memo(function Row({
     }
     return row.state === 'ready' ? { lines, domain } : { message: row.text };
   }, [lines, domain, row.state, row.text]);
-  const hoverSeries = useMemo((): HoverSeries[] => {
-    if (directions) {
-      return directions.map((d) => ({ name: d.label, color: d.color, history: d.history }));
-    }
-    return (lines ?? []).map((l) => ({
-      name: l.label,
-      color: l.color,
-      history: lineHistory(l),
-      format,
-      noData: l.noData,
-    }));
-  }, [directions, lines, format]);
+  const hoverSeries = useMemo(() => hoverSeriesOf({ directions, lines, format }), [directions, lines, format]);
   const chartH = chartHeight(row);
   // the name of the link: the row label, else its text (a metadata row may have an empty label), else the card title
   const linkName = `Open ${row.title || row.text || cardTitle}`;

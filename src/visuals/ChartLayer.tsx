@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GrafanaTheme2, TimeRange } from '@grafana/data';
 import { useTheme2 } from '@grafana/ui';
+import { isLiveLayout, LAYOUT_EVENT } from '../render/events';
 import { CHART_LAYER_ATTR, FOCUS_ACTIVE } from '../render/linkFocus';
 import { LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';
 import {
@@ -20,8 +21,8 @@ import type { BindResult } from '../binding/bind';
 import { chartUses, type ChartUse } from '../binding/chartUses';
 import { isPast } from '../binding/status';
 import { chartRow, staleDeadline, type CardContext, type CardRow } from '../interact/cardModel';
-import { ChartHover } from './ChartHover';
-import { lineHistory, SparklineView } from './SparklineView';
+import { ChartHover, hoverSeriesOf } from './ChartHover';
+import { SparklineView } from './SparklineView';
 import { BarGaugeView } from './BarGaugeView';
 import { MirrorSparkline } from './MirrorSparkline';
 import { LINE_HEIGHT, plotHeightOf, StaleHint, TWO_LINES, ValueLine } from './StaleHint';
@@ -32,7 +33,6 @@ interface StageProps {
   root?: SVGSVGElement;
   cells: CellIndex;
   viewport: HTMLElement | null;
-  revision?: unknown;
   /**
    * false: the charts take no pointer, so a click hits the cell below (the split editor selects cells). Default: the
    * chart takes the pointer (its hover readout) and gives the card of its cell.
@@ -177,13 +177,17 @@ function relevant(records: MutationRecord[]): MutationRecord[] {
 /**
  * The observers of a stage, shared by all its regions: one `MutationObserver` on each shape and its ancestors up to
  * the root (the attributes that move or hide a cell; not the viewBox: a pan or a zoom moves the plane of the regions,
- * and the `revision` of the layer reads their visibility again when the view settles) and on the ancestors of the
- * viewport, one `ResizeObserver`, one `IntersectionObserver` for every shape, and the document and window listeners.
+ * and the layout event of the settled view reads their visibility again) and on the ancestors of the viewport, one
+ * `ResizeObserver`, one `IntersectionObserver` for every shape, and the root, document and window listeners.
  * A mutation runs only the regions under its target, so a hover class on another cell runs none, and the marks of the
  * panel (`MARKS`) run none. Not the subtree of the root: a paint, a label layer or a focus layer writes there.
  *
  * A scroll of the page, or of an element around the stage, runs one pass in the next frame: not a pass for each scroll
  * event, and none for a scroll inside a card, the legend or another panel.
+ *
+ * A layout of the stage (`LAYOUT_EVENT`: a new size of the panel, a new zoom option, a view that a gesture committed, a
+ * reset) runs one pass in the next frame too, after the write of the layout and the other listeners of the event. A
+ * live step of a gesture runs none: its frame writes the plane transform only and reads no layout.
  */
 interface StageWatch {
   add(watcher: Watcher): () => void;
@@ -244,7 +248,7 @@ function createStageWatch(root: SVGSVGElement, viewport: HTMLElement): StageWatc
     }
   };
   const runAll = () => run();
-  // the pending pass of a scroll; the stop cancels it
+  // the pending pass of a scroll or of a layout; the stop cancels it
   let frame: number | undefined;
   const onFrame = () => {
     frame = undefined;
@@ -256,6 +260,11 @@ function createStageWatch(root: SVGSVGElement, viewport: HTMLElement): StageWatc
   const onScroll = (e: Event) => {
     const t = e.target;
     if (t === document || t === window || (t instanceof Node && t.contains(viewport))) {
+      frame ??= requestAnimationFrame(onFrame);
+    }
+  };
+  const onLayout = (e: Event) => {
+    if (!isLiveLayout(e)) {
       frame ??= requestAnimationFrame(onFrame);
     }
   };
@@ -355,6 +364,7 @@ function createStageWatch(root: SVGSVGElement, viewport: HTMLElement): StageWatc
       for (const shape of byShape.keys()) {
         intersection?.observe(shape);
       }
+      root.addEventListener(LAYOUT_EVENT, onLayout);
       document.addEventListener('visibilitychange', runAll);
       window.addEventListener('resize', runAll);
       window.addEventListener('scroll', onScroll, { capture: true, passive: true });
@@ -368,6 +378,7 @@ function createStageWatch(root: SVGSVGElement, viewport: HTMLElement): StageWatc
           cancelAnimationFrame(frame);
           frame = undefined;
         }
+        root.removeEventListener(LAYOUT_EVENT, onLayout);
         document.removeEventListener('visibilitychange', runAll);
         window.removeEventListener('resize', runAll);
         window.removeEventListener('scroll', onScroll, { capture: true });
@@ -379,17 +390,17 @@ function createStageWatch(root: SVGSVGElement, viewport: HTMLElement): StageWatc
 /**
  * The watch of the stage, one per root and viewport; its observers run while the layer is mounted. The regions
  * register in their own layout effects, which run before these: one pass of the layer then reads them all at once
- * on the mount and on a new `revision` (the view settled, a new box), and reads the new regions of a new set of
- * charts (a refresh binds again, the regions that stay need no read).
+ * on the mount, and reads the new regions of a new set of charts (a refresh binds again, the regions that stay need
+ * no read). After the mount the watch runs its own passes: no prop of the layer asks for one.
  */
 function useStageWatch(props: ChartLayerProps, plane: HTMLDivElement | undefined): StageWatch | undefined {
-  const { root, viewport, revision, charts, cells } = props;
+  const { root, viewport, charts, cells } = props;
   // the object only holds the lists: the observers start in the effect below
   const watch = useMemo(() => (root && viewport ? createStageWatch(root, viewport) : undefined), [root, viewport]);
   useLayoutEffect(() => watch?.start(), [watch]);
   useLayoutEffect(() => {
     watch?.run();
-  }, [watch, revision]);
+  }, [watch]);
   // the regions register once the plane exists
   useLayoutEffect(() => {
     watch?.runFresh();
@@ -704,13 +715,7 @@ function ChartBody({
       row.kind === 'history' && row.state === 'ready' && row.lines && row.domain
         ? {
             chart: { lines: row.lines, domain: row.domain },
-            series: row.lines.map((l) => ({
-              name: l.label,
-              color: l.color,
-              history: lineHistory(l),
-              format: row.format,
-              noData: l.noData,
-            })),
+            series: hoverSeriesOf({ lines: row.lines, format: row.format }),
           }
         : undefined,
     [row]
@@ -718,7 +723,7 @@ function ChartBody({
   const directions = useMemo(
     () =>
       row.kind === 'updown' && row.state === 'ready' && row.directions
-        ? row.directions.map((d) => ({ name: d.label, color: d.color, history: d.history }))
+        ? hoverSeriesOf({ directions: row.directions })
         : undefined,
     [row]
   );

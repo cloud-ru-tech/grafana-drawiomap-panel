@@ -1,5 +1,5 @@
 import type { Options } from '../types';
-import { sortedJson } from '../options/storedConfig';
+import { sortedJson } from '../config/storedConfig';
 
 /** The saved state that a draft started from. The popup pins it when it opens and after each Apply. */
 export interface BaseRevision {

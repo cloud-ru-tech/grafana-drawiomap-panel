@@ -1,15 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { notifyLayout } from '../render/events';
 import { stagePainter, type StageRect } from '../render/paintStage';
 import { applyLayout, viewBoxFor, type ViewBox } from '../render/zoom';
 import type { ZoomOptions } from '../types';
 import type { Stage } from './useStage';
-
-/**
- * The event that the root gets after each write of its view box: a layout pass and each live step of a gesture.
- * The cell places (`useCellPlaces`) map their boxes on it, so they never depend on the order of the effects of a
- * component tree, and they follow a gesture that renders nothing. It does not bubble.
- */
-export const LAYOUT_EVENT = 'dmap-layout';
 
 /**
  * Lays the stage out in its box: the view box of the zoom options, then the scale of the value labels, then the
@@ -78,7 +72,7 @@ export function useStageLayout(
     if (containerRef.current) {
       containerRef.current.style.overflow = layout.overflow;
     }
-    stage.root.dispatchEvent(new Event(LAYOUT_EVENT));
+    notifyLayout(stage.root, false);
   }, [stage.root, stage.index, stage.base, zoom, width, height, view, containerRef]);
   const root = stage.root;
   const index = stage.index;
@@ -90,7 +84,7 @@ export function useStageLayout(
       pending.current = next;
       root.setAttribute('viewBox', `${next.x} ${next.y} ${next.w} ${next.h}`);
       stagePainter(root, index).viewChanged(rect.current);
-      root.dispatchEvent(new Event(LAYOUT_EVENT));
+      notifyLayout(root, true);
     },
     [root, index]
   );

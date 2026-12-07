@@ -3,7 +3,7 @@ import { usable, type Matrix } from '../render/geometry';
 import type { Rect } from '../render/labelPlacement';
 import { mapRect, paintedBox, screenCtm } from '../render/paintedBox';
 import type { Stage } from './useStage';
-import { LAYOUT_EVENT } from './useStageLayout';
+import { LAYOUT_EVENT } from '../render/events';
 import { PAINTED_EVENT } from './useStagePaint';
 
 /** The painted box of a cell in px from the top-left corner of the wrapper. */

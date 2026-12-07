@@ -1,27 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StandardEditorProps } from '@grafana/data';
 import { CodeEditor, type Monaco, type MonacoEditor } from '@grafana/ui';
-import { isMap, isNode, isScalar, isSeq, type Document } from 'yaml';
-import type { ReportEntry } from '../binding/report';
-import { validateConfig } from '../model/validate';
-import { parsePath } from '../model/yamlPath';
-import type { BindingConfig } from '../model/v4';
-import { describeEntry, entryTarget } from '../problems/catalogue';
-import { partsToText } from '../problems/types';
+import { configUpdate, sortedJson } from '../config/storedConfig';
+import { readConfigText, toYaml } from '../problems/configText';
 import type { Options } from '../types';
-import { useYamlMarkers, type EditorInstance, type Mark } from './useYamlMarkers';
-import { configUpdate, sortedJson } from './storedConfig';
-import { isEmptyConfig } from '../model/starter';
 import { StarterNotice, starterText } from './StarterNotice';
-import { readYaml, writeYaml } from './yamlConfig';
+import { useYamlMarkers, type EditorInstance } from './useYamlMarkers';
 
 type Props = StandardEditorProps<unknown, Record<string, never>, Options>;
-
-/** The markers of a text, and the JSON to store when the YAML parses and the envelope is valid. */
-interface Check {
-  marks: Mark[];
-  json?: unknown;
-}
 
 const OWNER = 'drawiomap-config';
 
@@ -30,109 +16,16 @@ const framesRefIds = (frames: Array<{ refId?: string }>): string[] => [
   ...new Set(frames.map((f) => f.refId).filter((r): r is string => !!r)),
 ];
 
-export const toYaml = (value: unknown): string => (value === undefined || value === null ? '' : writeYaml(value));
-
-/** The start offset of each line. */
-function lineStarts(text: string): number[] {
-  const starts = [0];
-  for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) {
-    starts.push(i + 1);
-  }
-  return starts;
-}
-
 /**
- * A marker on the line of `from`, up to `to` or to the end of that line. An empty range marks the whole line. Lines
- * and columns start at 1.
- */
-function mark(text: string, starts: number[], from: number, to: number, blocks: boolean, message: string): Mark {
-  let line = starts.length;
-  while (line > 1 && starts[line - 1] > from) {
-    line--;
-  }
-  const lineStart = starts[line - 1];
-  const lineEnd = line < starts.length ? starts[line] - 1 : text.length;
-  const whole = to <= from;
-  return {
-    blocks,
-    message,
-    startLineNumber: line,
-    startColumn: whole ? 1 : from - lineStart + 1,
-    endLineNumber: line,
-    endColumn: (whole ? lineEnd : Math.min(to, lineEnd)) - lineStart + 1,
-  };
-}
-
-/**
- * The text range of a report path (`classes.lan.rows[2].query`, `overrides["sw.1"].match.key[1]`, see `yamlPath`).
- * When a part of the path is not in the document, the range of the last part that is in it is the result: a missing
- * field marks its parent key.
- */
-export function rangeOf(doc: Document, path: string): [number, number] {
-  let node: unknown = doc.contents;
-  let range: [number, number] = isNode(node) && node.range ? [node.range[0], node.range[1]] : [0, 0];
-  for (const part of parsePath(path)) {
-    if (isMap(node)) {
-      const pair = node.items.find((p) => isScalar(p.key) && String(p.key.value) === String(part));
-      if (!pair || !isNode(pair.key) || !pair.key.range) {
-        break;
-      }
-      range = [pair.key.range[0], pair.key.range[1]];
-      node = pair.value;
-    } else if (isSeq(node) && typeof part === 'number') {
-      const item: unknown = node.items[part];
-      if (!isNode(item) || !item.range) {
-        break;
-      }
-      range = [item.range[0], item.range[1]];
-      node = item;
-    } else {
-      break;
-    }
-  }
-  return range;
-}
-
-/**
- * The marker text of a `validateConfig` entry: the short line and the details of the catalogue, as the problem list
- * and the Match report show them.
- */
-function markerMessage(entry: ReportEntry, config: BindingConfig | null): string {
-  const { summary, details } = describeEntry(entry, { config });
-  return details.length ? `${summary}\n${partsToText(details)}` : summary;
-}
-
-/** Parse and validate the text (spec 2.5). An item error is a marker that does not stop the save (spec 5.0). */
-export function check(text: string): Check {
-  const starts = lineStarts(text);
-  const read = readYaml(text);
-  if (!read.ok) {
-    return {
-      marks: read.errors.map((e) => {
-        const from = starts[Math.min(Math.max(e.line, 1), starts.length) - 1];
-        return mark(text, starts, from, from, true, e.message);
-      }),
-    };
-  }
-  const { parsed, report } = validateConfig(read.value);
-  const blocks = parsed.config === null;
-  const marks = report.map((entry) => {
-    // A chain error marks the `extends` of its class; an entry with no path marks the start of the text.
-    const [from, to] = rangeOf(read.doc, entryTarget(entry).path ?? '');
-    return mark(text, starts, from, to, blocks, markerMessage(entry, parsed.config));
-  });
-  return blocks ? { marks } : { marks, json: read.value };
-}
-
-/**
- * The `config` option as YAML (spec 5.0). The box shows the stored JSON as YAML. Each edit parses the YAML and
- * validates it. The errors show as Monaco markers. When the YAML parses and the envelope is valid, the editor stores
- * the JSON, with `undefined` for each removed key (see `configUpdate`). Else the text stays in the box and nothing is
- * stored.
+ * The `config` option as YAML (spec 5.0). The box shows the stored JSON as YAML. Each edit parses the YAML once and
+ * validates it (`readConfigText`). The errors show as Monaco markers. When the YAML parses and the envelope is valid,
+ * the editor stores the JSON, with `undefined` for each removed key (see `configUpdate`). Else the text stays in the
+ * box and nothing is stored.
  */
 export default function ConfigYamlEditor({ value, onChange, context }: Props) {
   const [text, setText] = useState(() => toYaml(value));
-  const [result, setResult] = useState(() => check(text));
+  /** The read of the text in the box: the markers, the JSON to store and the empty state come from one parse. */
+  const [read, setRead] = useState(() => readConfigText(text));
   /** True after an edit that was not stored. */
   const [unsaved, setUnsaved] = useState(false);
   const [instance, setInstance] = useState<EditorInstance>();
@@ -155,11 +48,11 @@ export default function ConfigYamlEditor({ value, onChange, context }: Props) {
     savedRef.current = value;
     textRef.current = toYaml(value);
     setText(textRef.current);
-    setResult(check(textRef.current));
+    setRead(readConfigText(textRef.current));
     setUnsaved(false);
   }, [value]);
 
-  useYamlMarkers(instance, OWNER, result.marks);
+  useYamlMarkers(instance, OWNER, read.marks);
 
   const onEdit = useCallback((next: string) => {
     if (next === textRef.current) {
@@ -167,8 +60,8 @@ export default function ConfigYamlEditor({ value, onChange, context }: Props) {
     }
     textRef.current = next;
     setText(next);
-    const checked = check(next);
-    setResult(checked);
+    const checked = readConfigText(next);
+    setRead(checked);
     setUnsaved(!('json' in checked));
     if ('json' in checked) {
       const update = configUpdate(savedRef.current, checked.json);
@@ -180,10 +73,6 @@ export default function ConfigYamlEditor({ value, onChange, context }: Props) {
   const onEditorDidMount = useCallback((editor: MonacoEditor, monaco: Monaco) => setInstance({ editor, monaco }), []);
 
   const diagram = context.options?.diagram;
-  const empty = (() => {
-    const read = readYaml(text);
-    return read.ok && isEmptyConfig(read.value);
-  })();
   const insertStarter = () => {
     if (diagram) {
       onEdit(starterText(diagram, framesRefIds(context.data ?? []), false));
@@ -192,7 +81,7 @@ export default function ConfigYamlEditor({ value, onChange, context }: Props) {
 
   return (
     <div>
-      {empty && diagram?.svg ? <StarterNotice onInsert={insertStarter} framesOnly /> : null}
+      {read.empty && diagram?.svg ? <StarterNotice onInsert={insertStarter} framesOnly /> : null}
       <CodeEditor
         value={text}
         language="yaml"

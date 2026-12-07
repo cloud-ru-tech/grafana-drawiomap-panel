@@ -5,30 +5,26 @@ import { Alert, Button, CodeEditor, ConfirmModal, useTheme2, type Monaco, type M
 import { isMap, isNode, isScalar, type Document } from 'yaml';
 import { endContextOf, type EndContext } from '../../binding/edgeEnds';
 import { useYamlMarkers, type EditorInstance } from '../../options/useYamlMarkers';
-import { check, rangeOf, toYaml } from '../../options/ConfigYamlEditor';
-import { readYaml } from '../../options/yamlConfig';
-import { isEmptyConfig } from '../../model/starter';
 import { StarterNotice, starterText } from '../../options/StarterNotice';
-import { configUpdate } from '../../options/storedConfig';
+import { rangeOf } from '../../problems/configText';
 import { panelQueries } from '../../query/panelQueries';
 import { fitCells, type ViewBox } from '../../render/zoom';
 import { useBoundDiagram } from '../../stage/useBoundDiagram';
 import { useStage } from '../../stage/useStage';
-import { withDefaults, type Diagram, type Options } from '../../types';
-import { setCellAttrs } from '../setCellAttrs';
-import { history, pushVersion, redo, undo } from '../history';
-import { baseRevision, hasConflict } from '../revision';
+import { withDefaults, type Options } from '../../types';
 import { cellsForPath, type CellSet } from '../split/cellsForPath';
 import { classNamesOf, registerCompletion, registerHover, type CompletionSource } from '../split/completion';
 import { reportCounts } from '../split/reportCounts';
-import { pathAt, readDraft } from '../split/yamlPath';
+import { pathAt } from '../split/yamlPath';
 import { parsePath } from '../../model/yamlPath';
 import { DiagramStage, type StageSelection } from './DiagramStage';
+import { canApply, hasSessionConflict, isDirty } from './draftSession';
 import { Inspector, type CellWrite } from './Inspector';
 import { classOfPath, MatchReport, type ReportFollow, type ReportPick } from './MatchReport';
 import { PluginDialog } from './PluginDialog';
 import { PopupLayout } from './PopupLayout';
 import { useOverlay } from './overlayStack';
+import { useBindingsDraft } from './useBindingsDraft';
 import { usePopupKeys } from './usePopupKeys';
 import { panelStaleColor } from '../../binding/color';
 import { linkWidthRange } from '../../binding/linkWidth';
@@ -46,15 +42,10 @@ export interface SplitEditorProps {
   onClose?: () => void;
 }
 
+export { SETTLE_MS } from './useBindingsDraft';
+
 /** The editor waits this long after the last cursor move (spec 5.3). */
 export const CURSOR_WAIT_MS = 150;
-/**
- * The editor waits this long after the last keystroke, then reads the text: the draft, the markers, the report and the
- * bind. A blur, Apply, Ctrl+S and a close read the text at once. The draft reaches the host only through Apply, which
- * reads the text first, so the wait never hides a keystroke from a save. (`ConfigYamlEditor` does not wait: Grafana
- * reads its value at the start of a save, with no blur before.)
- */
-export const SETTLE_MS = 150;
 /** The margin around the highlighted cells when the stage zooms to them, as a share of the larger side of the diagram. */
 const FIT_MARGIN = 0.03;
 const MARKER_OWNER = 'drawiomap-split-editor';
@@ -88,8 +79,7 @@ function followOf(path: string | null): ReportFollow | undefined {
  * The YAML place of a clicked cell (spec 5.4): `overrides.<id>` when it exists, else `classes.<bind>`, else the end of
  * the last line of `classes`.
  */
-function cellPlace(text: string, id: string, bind: string | undefined): number | undefined {
-  const doc = readDraft(text).doc;
+function cellPlace(doc: Document, text: string, id: string, bind: string | undefined): number | undefined {
   const place = keyStart(doc, ['overrides', id]) ?? (bind === undefined ? undefined : keyStart(doc, ['classes', bind]));
   if (place !== undefined) {
     return place;
@@ -111,10 +101,10 @@ function cellPlace(text: string, id: string, bind: string | undefined): number |
 
 /**
  * The split editor (spec 5.1): the YAML code box on the left, the live diagram on the right, the match report below.
- * Each edit parses the YAML. When it parses, the diagram binds the draft with the result per class, as view mode does;
- * when it does not parse, the diagram keeps the last valid draft and the markers show the errors. A cursor move, after
- * 150 ms, lights the cells of the YAML path under the cursor and zooms to them (spec 5.3). A click on a report entry
- * moves the cursor to its path and lights its cells.
+ * The draft (`useBindingsDraft`) reads the text once after each edit. When it parses, the diagram binds the draft with
+ * the result per class, as view mode does; when it does not parse, the diagram keeps the last valid draft and the
+ * markers show the errors. A cursor move, after 150 ms, lights the cells of the YAML path under the cursor and zooms
+ * to them (spec 5.3). A click on a report entry moves the cursor to its path and lights its cells.
  */
 export function SplitEditor({
   options,
@@ -127,54 +117,14 @@ export function SplitEditor({
 }: SplitEditorProps) {
   const theme = useTheme2();
   const opts = withDefaults(options);
-  /** The diagram with the writes of the inspector (spec 5.5). The writes go into the draw.io XML and the SVG (D19). */
-  const [versions, setVersions] = useState(() => history<Diagram | undefined>(opts.diagram));
+  // The draft: the text of the code box, the diagram with the writes of the inspector (spec 5.5; they go into the
+  // draw.io XML and the SVG, D19) and the saved state that it started from. One read of the settled text gives the
+  // markers, the `yaml` entries of the report, the JSON to store and the empty state.
+  const session = useBindingsDraft(options, onOptionsChange);
+  const { now, docOf, draftNow, settle, edit: onEdit } = session;
+  const { text, read, draft, versions, applied, writeError } = session.state;
   const diagram = versions.present;
-  // Apply feedback: shown until the next change of the text or the diagram, also when a change is reverted.
-  const [applied, setApplied] = useState(false);
-  const [base, setBase] = useState(() => baseRevision(options));
-  const [savedText, setSavedText] = useState(() => toYaml(options.config));
-  const [savedDiagram, setSavedDiagram] = useState(options.diagram);
-  /** The text in the code box. It follows each keystroke. */
-  const [text, setText] = useState(() => toYaml(options.config));
-  /** The last text that the editor read: the markers, the report and the draft come from it. */
-  const [settledText, setSettledText] = useState(text);
-  /** The value of the last text that parsed. */
-  const [draft, setDraft] = useState<unknown>(options.config);
-  const textRef = useRef(text);
-  const settledRef = useRef(text);
-  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** Read the text now. The timer, a blur, Apply, Ctrl+S and a close call it. */
-  const settle = useCallback(() => {
-    clearTimeout(settleTimer.current);
-    const next = textRef.current;
-    if (next === settledRef.current) {
-      return;
-    }
-    settledRef.current = next;
-    setSettledText(next);
-    const read = readYaml(next);
-    if (read.ok) {
-      setDraft(read.value);
-    }
-  }, []);
-  const onEdit = useCallback(
-    (next: string) => {
-      if (next === textRef.current) {
-        return;
-      }
-      textRef.current = next;
-      setText(next);
-      setApplied(false);
-      clearTimeout(settleTimer.current);
-      settleTimer.current = setTimeout(settle, SETTLE_MS);
-    },
-    [settle]
-  );
-  useEffect(() => () => clearTimeout(settleTimer.current), []);
-  const checked = useMemo(() => check(settledText), [settledText]);
-  const marks = checked.marks;
-  const yamlEntries = useMemo(() => readDraft(settledText).entries, [settledText]);
+  const { marks, yamlEntries } = read;
 
   const cursorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -256,13 +206,13 @@ export function SplitEditor({
   // Both Monaco providers read the latest sources: the draft, the targets, the cells and the frames.
   const source = useMemo(
     (): CompletionSource => ({
-      pathAt: (value, offset) => pathAt(readDraft(value).doc, value, offset),
+      pathAt: (value, offset) => pathAt(docOf(value), value, offset),
       draft,
       refIds: queries.refIds,
       cells: [...stage.index.values()].map((entry) => entry.meta),
       series: (refId) => queries.query(refId).series,
     }),
-    [draft, queries, stage.index]
+    [docOf, draft, queries, stage.index]
   );
   const sourceRef = useRef(source);
   useEffect(() => {
@@ -270,12 +220,9 @@ export function SplitEditor({
   }, [source]);
   /** The source with the draft of the text in the box: a keystroke that waits for the read still shows in a completion. */
   const sourceNow = useCallback((): CompletionSource => {
-    if (settledRef.current === textRef.current) {
-      return sourceRef.current;
-    }
-    const read = readYaml(textRef.current);
-    return read.ok ? { ...sourceRef.current, draft: read.value } : sourceRef.current;
-  }, []);
+    const value = draftNow();
+    return value === sourceRef.current.draft ? sourceRef.current : { ...sourceRef.current, draft: value };
+  }, [draftNow]);
 
   const [instance, setInstance] = useState<EditorInstance>();
   const onEditorDidMount = useCallback((editor: MonacoEditor, monaco: Monaco) => {
@@ -303,7 +250,7 @@ export function SplitEditor({
       }
       cursorTimer.current = setTimeout(() => {
         const value = model.getValue();
-        const path = pathAt(readDraft(value).doc, value, model.getOffsetAt(event.position));
+        const path = pathAt(docOf(value), value, model.getOffsetAt(event.position));
         setEntryCells(null);
         setCursorPath(path);
         const next = followOf(path);
@@ -318,7 +265,7 @@ export function SplitEditor({
       completion.dispose();
       hover.dispose();
     };
-  }, [instance, sourceNow]);
+  }, [instance, sourceNow, docOf]);
 
   useYamlMarkers(instance, MARKER_OWNER, marks);
 
@@ -332,7 +279,7 @@ export function SplitEditor({
       if (editor && model && (pick.path || line)) {
         const position = line
           ? { lineNumber: line, column: 1 }
-          : model.getPositionAt(rangeOf(readDraft(textRef.current).doc, pick.path!)[0]);
+          : model.getPositionAt(rangeOf(docOf(now().text), pick.path!)[0]);
         editor.setPosition(position);
         editor.revealLineInCenter(position.lineNumber);
         editor.focus();
@@ -340,7 +287,7 @@ export function SplitEditor({
       setEntryCells(pick.kind === 'entry' && pick.cells.length ? pick.cells : null);
       setCursorPath(pick.path ?? null);
     },
-    [instance]
+    [instance, docOf, now]
   );
 
   /** A click on a cell selects it and moves the cursor to its class (spec 5.4). Shift adds it or takes it out. */
@@ -358,7 +305,8 @@ export function SplitEditor({
       }
       const editor = instance?.editor;
       const model = editor?.getModel();
-      const offset = cellPlace(textRef.current, id, bind);
+      const live = now().text;
+      const offset = cellPlace(docOf(live), live, id, bind);
       if (editor && model && offset !== undefined) {
         clearTimeout(cursorTimer.current);
         const position = model.getPositionAt(offset);
@@ -366,7 +314,7 @@ export function SplitEditor({
         editor.revealLineInCenter(position.lineNumber);
       }
     },
-    [instance, stage.index, clearLit]
+    [instance, stage.index, clearLit, docOf, now]
   );
   const onBox = useCallback(
     (ids: string[]) => {
@@ -376,55 +324,40 @@ export function SplitEditor({
     [clearLit]
   );
 
-  const [writeError, setWriteError] = useState<string>();
+  const { writeCells, clearWriteError, undo, redo } = session;
   const onWrite = useCallback(
     (cells: CellWrite[]) => {
-      if (!diagram) {
-        return;
-      }
-      try {
-        const next = setCellAttrs(diagram, cells);
-        setVersions((old) => pushVersion(old, next));
-        setApplied(false);
+      if (writeCells(cells)) {
         clearLit();
-        setWriteError(undefined);
-      } catch (error) {
-        setWriteError(error instanceof Error ? error.message : String(error));
       }
     },
-    [diagram, clearLit]
+    [writeCells, clearLit]
   );
   const onUndo = useCallback(() => {
     clearLit();
-    if (versions.past.length) {
-      setApplied(false);
-    }
-    setVersions(undo);
-  }, [clearLit, versions.past.length]);
+    undo();
+  }, [clearLit, undo]);
   const onRedo = useCallback(() => {
     clearLit();
-    if (versions.future.length) {
-      setApplied(false);
-    }
-    setVersions(redo);
-  }, [clearLit, versions.future.length]);
+    redo();
+  }, [clearLit, redo]);
   const onCloseInspector = useCallback(() => {
     setSelected([]);
-    setWriteError(undefined);
-  }, []);
+    clearWriteError();
+  }, [clearWriteError]);
   const classNames = useMemo(() => classNamesOf(draft), [draft]);
 
-  const conflict = hasConflict(base, options);
-  const dirty = text !== savedText || diagram !== savedDiagram;
+  const conflict = hasSessionConflict(session.state, options);
   const [discard, setDiscard] = useState(false);
-  const requestClose = useCallback(() => {
+  /** A close reads the text first, then asks before it drops a dirty draft. */
+  const requestClose = () => {
     settle();
-    if (dirty) {
+    if (isDirty(now())) {
       setDiscard(true);
     } else {
       onClose?.();
     }
-  }, [dirty, onClose, settle]);
+  };
   const bodyRef = useRef<HTMLDivElement>(null);
   const keys = usePopupKeys({
     id: OVERLAY_ID,
@@ -435,46 +368,15 @@ export function SplitEditor({
     onUndo,
     onRedo,
   });
+  /** Drop the draft and what points into it: the selection, the highlight and the view of the stage. */
   const reload = () => {
-    const nextText = toYaml(options.config);
-    clearTimeout(cursorTimer.current);
-    clearTimeout(settleTimer.current);
-    textRef.current = nextText;
-    settledRef.current = nextText;
-    setText(nextText);
-    setSettledText(nextText);
-    setDraft(options.config);
-    setSavedText(nextText);
-    setSavedDiagram(options.diagram);
-    setVersions(history(options.diagram));
-    setBase(baseRevision(options));
-    setApplied(false);
+    session.reload();
+    clearLit();
     setSelected([]);
-    setCursorPath(null);
-    setEntryCells(null);
-    setWriteError(undefined);
     setView(null);
     lastFit.current = '';
   };
-  // A keystroke that the editor did not read yet.
-  const pending = settledText !== text;
-  const apply = () => {
-    // Apply saves the text in the box, not the text of the last read: the last keystroke is never lost.
-    const final = settledText === textRef.current ? checked : check(textRef.current);
-    settle();
-    if (!onOptionsChange || conflict || !('json' in final)) {
-      return;
-    }
-    const next = { ...options, config: final.json, diagram };
-    onOptionsChange({ ...next, config: configUpdate(options.config, final.json) });
-    setBase(baseRevision(next));
-    setSavedText(textRef.current);
-    setSavedDiagram(diagram);
-    setApplied(true);
-  };
 
-  const read = useMemo(() => readYaml(settledText), [settledText]);
-  const emptyConfig = read.ok && isEmptyConfig(read.value);
   const insertStarter = () => {
     if (diagram) {
       onEdit(starterText(diagram, queries.refIds));
@@ -557,12 +459,12 @@ export function SplitEditor({
           <Button variant="secondary" onClick={reload}>
             Reload
           </Button>
-          <Button variant="secondary" onClick={() => setBase(baseRevision(options))}>
+          <Button variant="secondary" onClick={session.keepDraft}>
             Keep my draft
           </Button>
         </Alert>
       )}
-      {emptyConfig && diagram?.svg ? <StarterNotice onInsert={insertStarter} /> : null}
+      {read.empty && diagram?.svg ? <StarterNotice onInsert={insertStarter} /> : null}
       <div className={styles.layout}>{layout}</div>
       <div className={styles.actions}>
         <Button variant="secondary" disabled={!versions.past.length} onClick={onUndo}>
@@ -571,7 +473,7 @@ export function SplitEditor({
         <Button variant="secondary" disabled={!versions.future.length} onClick={onRedo}>
           Redo
         </Button>
-        <Button disabled={!onOptionsChange || conflict || (!pending && !('json' in checked))} onClick={apply}>
+        <Button disabled={!canApply(session.state, options, !!onOptionsChange)} onClick={session.apply}>
           Apply
         </Button>
         <span role="status" aria-live="polite" className={styles.status} data-testid="dmap-apply-status">

@@ -4,6 +4,15 @@ export const LEGEND_ACTIVE = 'dmap-legend-active';
 export const LEGEND_MEMBER = 'dmap-legend-member';
 export const LEGEND_HIT = 'dmap-legend-hit';
 
+/**
+ * The CSS of the highlight, for the rule of the stage element (`&`: the element that holds the root svg). A legend
+ * entry under the pointer: the other cells of the legend dim.
+ */
+export const LEGEND_STAGE_CSS = [
+  `& .${LEGEND_MEMBER} { transition: opacity 120ms; }`,
+  `& svg.${LEGEND_ACTIVE} .${LEGEND_MEMBER}:not(.${LEGEND_HIT}):not(:has(.${LEGEND_HIT})) { opacity: 0.2; }`,
+].join('\n');
+
 /** The cells and their parts (icon, description, link label). */
 function withParts(ids: string[], cells: CellIndex): Set<string> {
   const out = new Set(ids);
@@ -17,7 +26,8 @@ function withParts(ids: string[], cells: CellIndex): Set<string> {
 
 /**
  * Shows the cells of a legend entry: the root gets LEGEND_ACTIVE, the cells of the legend LEGEND_MEMBER and the
- * cells of the entry LEGEND_HIT. The panel CSS dims the members that are not hits. `hits` null clears all marks.
+ * cells of the entry LEGEND_HIT. The stage CSS (`LEGEND_STAGE_CSS`) dims the members that are not hits. `hits` null
+ * clears all marks.
  */
 export function highlightCells(root: Element, cells: CellIndex, members: string[], hits: string[] | null): void {
   root.classList.remove(LEGEND_ACTIVE);

@@ -1,7 +1,6 @@
 import React from 'react';
 import { FieldColorModeId, FieldType, type Field, type FieldConfig, type TimeRange } from '@grafana/data';
 import { Sparkline, useTheme2 } from '@grafana/ui';
-import type { HistoryModel } from '../query/frames';
 import { NO_DATA_ROW } from './hoverSample';
 import { plotHeightOf, StaleHint, TWO_LINES, ValueLine } from './StaleHint';
 
@@ -121,16 +120,5 @@ function valueFieldOf(line: ChartLine, config: FieldConfig, min: number, max: nu
     config,
     values: line.values,
     state: { range: { min, max, delta: max - min } },
-  };
-}
-
-/** A prepared line as the history read by the shared chart tooltip. */
-export function lineHistory(line: ChartLine): HistoryModel {
-  return {
-    state: 'ready',
-    field: { name: line.label, type: FieldType.number, config: {}, values: line.values },
-    timeField: { name: 'Time', type: FieldType.time, config: {}, values: line.times },
-    timestamps: line.times,
-    values: line.values,
   };
 }

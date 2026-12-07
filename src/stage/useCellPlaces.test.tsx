@@ -6,7 +6,7 @@ import type { CellEntry, CellIndex } from '../types';
 import { CellFocusRing } from './CellFocusRing';
 import { useCellPlaces, type CellPlace } from './useCellPlaces';
 import type { Stage } from './useStage';
-import { LAYOUT_EVENT } from './useStageLayout';
+import { LAYOUT_EVENT } from '../render/events';
 import { PAINTED_EVENT } from './useStagePaint';
 
 const SVG = 'http://www.w3.org/2000/svg';

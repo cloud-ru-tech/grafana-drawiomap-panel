@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { LEGEND_ROW_ATTR } from '../legend/symbolRows';
+import { LAYOUT_EVENT } from '../render/events';
 import { CHART_LAYER_ATTR, focusCells, followView, markHover } from '../render/linkFocus';
 import { paintedClientBox } from '../render/paintedBox';
-import { LAYOUT_EVENT } from '../stage/useStageLayout';
 import type { CellIndex, CellPatch, PatchMap } from '../types';
 import { createCardStore, type CardAction } from './cardState';
 import { inPortalControl } from '../visuals/ChartHover';
@@ -28,8 +28,9 @@ const canHover = () => {
 };
 
 /**
- * The mark of a control in the panel while its portal control is open (the corner row while the problem list is
- * pinned). The list is in a portal outside the panel: the mark tells the panel that the open list is its own.
+ * The mark of a control in the panel while its portal control is open (the icon button of the problems while the
+ * problem list is pinned). The list is in a portal outside the panel: the mark tells the panel that the open list is
+ * its own.
  */
 export const CONTROL_OPEN_ATTR = 'data-dmap-control-open';
 
@@ -78,7 +79,10 @@ interface InputArgs extends ReturnType<typeof useCardState> {
   index: CellIndex;
   /** The patch opens a card. */
   cardable: (p: CellPatch) => boolean;
-  /** The target is a control of the panel (the corner, the problem list, the legend): a click on it leaves the card alone. */
+  /**
+   * The target is a control of the panel (the corner, the problem list, the legend): a click on it leaves the card
+   * alone.
+   */
   onControl: (t: EventTarget | null) => boolean;
   panZoom: { takeClick: () => boolean; busy: () => boolean };
   /**

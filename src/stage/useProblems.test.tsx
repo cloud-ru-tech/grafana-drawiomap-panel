@@ -70,10 +70,15 @@ describe('useProblems', () => {
     // a fresh factory: the mock of the first tests keeps its loaded module
     vi.doMock('../problems/setupProblems', setupChunk);
     const { useProblems } = await import('./useProblems');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const failed = renderHook(() => useProblems(input(true)));
     await waitFor(() => expect(chunk.loads).toBe(1));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(summaries(failed.result.current)).toEqual([DATA]);
+    // the failure is not silent: one warning with the error of the load (the test runner wraps the error of a mock)
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('Failed to load setup problems chunk', expect.any(Error));
+    warn.mockRestore();
     failed.unmount();
 
     chunk.fail = false;

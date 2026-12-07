@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { grafanaUpdate, saveOptions } from '../fixtures/grafanaOptions';
-import { writeYaml } from './yamlConfig';
+import { writeYaml } from '../config/yamlConfig';
 
 const kit = await vi.hoisted(async () => (await import('../editor/fakeMonaco.testKit')).createFakeMonaco());
 const { fake } = kit;
