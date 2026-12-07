@@ -121,17 +121,17 @@ A cell has attributes: the `data-meta-*` attributes of the exported SVG, written
 
 Attribute names are lowercase ASCII. The editor writes them in lowercase (`setCellAttrs` also replaces case variants and removes all variants for `null`).
 
-| Attribute  | Use                                                                                                                                                               |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bind`     | The name of the class of the cell. No `bind`: no binding. A `bind` that names no class gives `unknown-class`.                                                     |
-| `key`      | The main identity of the cell, for example a host name or an interface name. The class `match` and the templates read it.                                         |
-| `port`     | A second identity, for example the interface of a host. Use any other name for a third one.                                                                       |
-| `at`       | A link only. `at=target` selects the target end as the measured end. `at=source` selects the source end. No `at`: the panel infers the end (see [Links](#links)). |
-| `cap`      | A link only. The capacity when the class has no `capacity` series: `1G`, or `50M/10M` for a→b/b→a (see [Capacity](links.md#capacity)).                            |
-| `capacity` | A link only. The second name of `cap`, as in the portograph contract: same grammar. `cap` wins when both are set.                                                 |
-| `id`       | The draw.io cell id. Read it as `${id}`.                                                                                                                          |
-| `label`    | The label of the cell. Read it as `${label}`.                                                                                                                     |
-| other      | Any name of letters, digits, `_` and `-`. The names `pg-*` belong to portograph.                                                                                  |
+| Attribute  | Use                                                                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bind`     | The name of the class of the cell. No `bind`: no binding. A `bind` that names no class gives `unknown-class`.                                                                                  |
+| `key`      | The main identity of the cell, for example a host name or an interface name. The class `match` and the templates read it.                                                                      |
+| `port`     | A second identity, for example the interface of a host. Use any other name for a third one.                                                                                                    |
+| `at`       | A link only. `at=target` selects the target end as the measured end. `at=source` selects the source end. No `at`: the panel infers the end (see [Links](#links)).                              |
+| `cap`      | The capacity of a link when the class has no `capacity` series: `1G`, or `50M/10M` for a→b/b→a. A link with none reads the `cap` of its measured end cell (see [Capacity](links.md#capacity)). |
+| `capacity` | The second name of `cap`, as in the portograph contract: same grammar, on a link or on its measured end cell. `cap` wins when both are set.                                                    |
+| `id`       | The draw.io cell id. Read it as `${id}`.                                                                                                                                                       |
+| `label`    | The label of the cell. Read it as `${label}`.                                                                                                                                                  |
+| other      | Any name of letters, digits, `_` and `-`. The names `pg-*` belong to portograph.                                                                                                               |
 
 The inspector of the split editor can write `bind`, `key`, `at` and any other attribute that is not reserved (see [Split editor](#split-editor)). There are three ways to set an attribute:
 
@@ -147,7 +147,9 @@ A cell does not need all its identity itself. The panel reads a name from the ce
 - A shape inside a container has the container as owner, and that container has its own container, up to the layer.
 - The first cell that has the name gives the value. An empty value counts as present.
 
-These names are **own-only**: the cell must carry them itself. The panel never reads them from an owner or from an end of a link: `bind`, `at`, `cap`, `capacity`, `id`, `label` and each name `pg-*`. A port does not join the class of its node, and it does not read the `cap` of its node.
+These names are **own-only** in the identity lookup: the cell must carry them itself. For the `match` and the templates, the panel never reads them from an owner or from an end of a link: `bind`, `at`, `cap`, `capacity`, `id`, `label` and each name `pg-*`. A port does not join the class of its node, and it does not read the `cap` of its node.
+
+The link capacity has one fallback that is not an identity lookup. A link with no `cap` and no `capacity` of its own reads the own `cap`, then the own `capacity`, of its measured end cell. That end cell must carry the attribute itself too. See the sources 4 and 5 in [Capacity](links.md#capacity).
 
 No name is special. `key` and `port` follow the same rule as `job` or `device`. The panel does not read `pg-port` as the value of `port`: write `port` on a port that has counters. This is the mark "this interface has counters".
 
@@ -473,25 +475,13 @@ A port cell can bind a class itself. A port with `bind` and its own `port` reads
 
 ### The match report
 
-On each bind the panel collects a **report**. In the top-left corner, the **problem icon** shows the number of problems (data problems in view mode; data and setup problems in panel edit). A query that has no result yet (**Loading data**) is never a problem. See [Problems](problems.md) for the problem icon, the problem list, the **Show problems** option, and the full list of problem messages.
+On each bind the panel collects a **report**: a list of typed **report entries**. An entry has a kind (see the table of entries below) and names a YAML path, a set of cells, or both. The report has three readers:
 
-Move the pointer onto the problem icon (or focus it with Tab) to show one short line for each problem. Click or tap the icon (or press Enter) to pin the problem list. In the list, select a problem line with `▸` to show its cause and fix below it. Close (`×`), Esc or a click outside the list closes it.
+- The **match report** of the split editor groups the entries by class and by cause, and it shows the series counts of each class. This section describes it. In panel edit, use **Edit bindings** to open the split editor and its report.
+- The YAML option and the code box of the split editor show the entries of the parse as markers on their lines.
+- The **problem list** takes the entries that an author must fix as setup problems, and it adds the data problems from the live queries (cell status and failed queries). It does not show `orphan-series`, `unmeasured-link`, `query-unavailable` or `yaml` entries. It does not show a `capacity-fallback` with the reason "query failed" as a second problem when the failed query already shows. See [Problems](problems.md) for the problem icon, the problem list, the **Show problems** option and each problem message.
 
-Move the pointer onto a problem row that affects cells, or focus it with Tab, to see its cells on the map: they stay bright and the other cells dim, as for a legend entry. A problem about a class, an override, a cell status, a failed query or an unknown query lights the cells that it affects. A problem about the whole panel lights nothing, and its row does not change colour under the pointer. While a problem with cells is lit, the list becomes almost transparent, so you see the cells under it. The text stays readable. Move the pointer away, move the focus, or close the list to show all cells again. The list comes back at once.
-
-When queries fail, the list has one problem for each datasource and cause, not one line for each query, with the count of affected cells in the short line. An unused failed query shows only in panel edit (`setup` group), and hides while a request-wide failure is active. Each failed-query problem gives the datasource name and the cause in plain words (host not found, connection refused, time-out, access refused, server error, query text rejected), lists up to 8 failed queries with their expressions (with dashboard variables applied), and gives the Grafana error text once with one action. For example:
-
-```text
-VictoriaMetrics is not reachable: 2 cells have no data
-Grafana cannot find the host of VictoriaMetrics.
-Queries:
-• query wan_tx: rate(node_network_transmit_bytes_total{device=~"pppoe|wan1"}[1m]) * 8
-• query wan_rx: rate(node_network_receive_bytes_total{device=~"pppoe|wan1"}[1m]) * 8
-Error: Post "http://victoriametrics:8428/api/v1/query_range": dial tcp: lookup victoriametrics: no such host
-Make sure that the URL in the datasource settings is correct.
-```
-
-The macros of the datasource (for example `$__rate_interval`) stay as written. A datasource given as a variable (`${ds}`) shows the name of the datasource that the variable selects. When the whole request fails with one error that names no query, the problem says `The panel request failed`. A `capacity-fallback` with the reason "query failed" does not show as a second problem when the failed query already shows. In panel edit, use **Edit bindings** to open the split editor and its report. The YAML option shows the entries of the parse as markers on their lines. A marker gives the short line of the entry and its cause and fix, the same text as in the problem list. Each entry names a YAML path, a set of cells, or both.
+One catalogue holds the short line, the cause and the fix of each entry kind. So a row of the match report, a YAML marker and a setup problem give the same text for the same entry.
 
 The report of the split editor has one tab for each class, in the order of the config. A tab shows the cell counts of the class and its entries. The number after the class name is the number of grouped causes. The entries that have no class (for example a YAML error, `unknown-class`, `unknown-override` or `orphan-series`) are in the last tab, **Not in a class**. The report opens the first tab that has entries. When you move the cursor into a class, or select a cell, the report opens the tab of that class. The cursor in `overrides` opens **Not in a class**. To move between the tabs with the keyboard, focus a tab and use the arrow keys, Home and End.
 
@@ -575,10 +565,12 @@ A generator writes an explicit list of hosts in each query (`job=~"node-rtr-a|no
 
 Finite Grafana data frames with one numeric field per series support histories. Null gaps keep their meaning. Empty, single-sample, failed and stale histories show text. Logs, traces, legacy datapoint objects, streaming or partial frames, ambiguous numeric fields and invalid timestamps give a report entry. A query result does not inherit panel transformations or field overrides of other panels: use the field config of this panel.
 
-Only the Prometheus and TestData plugins of the [tested matrix](../research/authoring-compatibility.md) have browser evidence.
+The current Grafana versions and the checks that run on them are in [acceptance](../acceptance.md): Grafana `>=12.3.0`, tested on 12.3, 12.4 and 13.3. Only the Prometheus and TestData datasource plugins have browser evidence. That evidence is the dated research of 2026-10-18 in [authoring compatibility](../research/authoring-compatibility.md), on Grafana 12.4 and 13.2, not a current matrix.
 
 ### Updating a saved config
 
-Rewrite or regenerate older bindings in the v4 format. The panel ignores removed options such as `editorUrl` (see [Editor](editor.md)).
+The panel reads binding config version 4 only, and it has no migration for an older binding config. Rewrite or regenerate older bindings (versions 1 to 3) in the v4 format.
+
+This is about the binding config only. The other saved panel options still load: the panel reads an earlier **Status summary rows** value (`summary.maxRows`) as **Show problems** (see [Problems](problems.md#option-show-problems)), and it ignores removed options such as `editorUrl` (see [Editor](editor.md)) and `legend.maxBlocks`.
 
 Back up the dashboard JSON before you change a config.

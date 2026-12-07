@@ -45,7 +45,7 @@ For Docker and manual install, see [Install](docs/guide/install.md).
        status: up
    ```
 
-5. Select a cell, choose **Set bind and key**, and set `bind` to `node-up` and `key` to the value of `job`. Select **Apply**.
+5. Select a cell. Enter `node-up` in `bind` and the value of `job` in `key`. Select **Set bind and key**, then **Apply**.
 6. In **Thresholds**, set the base to red and `1` to green. Set **Unit** to `none`.
 7. Save the dashboard.
 
