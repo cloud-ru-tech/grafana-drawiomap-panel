@@ -15,6 +15,27 @@ export const FOCUS_KEPT = 'dmap-focus-kept';
 export const FOCUS_HIDDEN_ATTR = 'data-dmap-focus-hidden';
 
 /**
+ * The CSS of the focus, for the rule of the stage element (`&`: the element that holds the root svg and the chart
+ * layer). The scrim takes its colour from the `--dmap-scrim` variable of the stage. The notes are here, not in the
+ * text: a comment in the text goes to every viewer.
+ */
+export const FOCUS_STAGE_CSS = [
+  // A link under or near the pointer: one scrim dims the diagram, copies of the link and its ends lie above it.
+  `& .${FOCUS_LAYER} { display: none; }`,
+  `& svg.${FOCUS_ACTIVE} > .${FOCUS_LAYER} { display: inline; }`,
+  // the Hover focus mode and Shift hide the focus (an attribute of the panel wrapper): the diagram shows as it is
+  `[${FOCUS_HIDDEN_ATTR}] & svg.${FOCUS_ACTIVE} > .${FOCUS_LAYER} { display: none; }`,
+  // the chart regions are HTML over the svg: they fade with the scrim, except the charts of the kept cells
+  `& svg.${FOCUS_ACTIVE} ~ [${CHART_LAYER_ATTR}] [data-dmap-chart]:not(.${FOCUS_KEPT}) { opacity: 0.25; }`,
+  `[${FOCUS_HIDDEN_ATTR}] & svg.${FOCUS_ACTIVE} ~ [${CHART_LAYER_ATTR}] [data-dmap-chart] { opacity: 1; }`,
+  // The copies above the scrim take no pointer: the hover and the click hit the cells below. The copies inherit it
+  // (copyOf removes their own pointer-events); a rule for each element of the layer would be a selector that the
+  // browser tests on each element of the stage.
+  `& .${FOCUS_LAYER} { pointer-events: none !important; }`,
+  `& .${FOCUS_SCRIM} { fill: var(--dmap-scrim); fill-opacity: 0.75; }`,
+].join('\n');
+
+/**
  * Marks the chart regions of the kept cells (`data-dmap-cell` in `ids`), and clears the others. The chart layer is a
  * child of the stage: a search of the whole stage would go through each element of the svg at each hover.
  */

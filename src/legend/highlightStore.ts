@@ -41,6 +41,44 @@ export type ProblemHighlight = Pick<
 /** True while a problem list row has the light and lights cells. */
 export const problemLit = (state: HighlightState) => (state.problem?.cells.length ?? 0) > 0;
 
+/** The cells of the stage that a highlight marks (`highlightCells`). */
+export interface LitCells {
+  /** The cells that the highlight is about: the ones that are not hits dim. */
+  members: string[];
+  /** The cells that stay bright; null: no highlight, all marks go. */
+  hits: string[] | null;
+}
+
+/** What the panel gives to the highlight besides the store. */
+interface LitScope {
+  /** Every cell of the stage: a problem list row dims all the others. Read only while a problem row has the light. */
+  all: Iterable<string>;
+  /** The cells of the blocks of the panel legend. */
+  legendMembers: string[];
+  /** The panel legend has blocks: without them its entry lights nothing. */
+  legendShown: boolean;
+}
+
+/**
+ * The cells that the stage marks for a highlight state. One source at a time, by priority:
+ *
+ * 1. a problem list row that lights cells (the pointer is on the list, not on the map): every other cell dims;
+ * 2. a legend row of the diagram (a portograph row with a symbol): the other cells with a symbol dim;
+ * 3. the active entry of the panel legend: the other cells of the legend dim.
+ *
+ * A problem row with no cells lights nothing and does not hide the sources below it.
+ */
+export function litCells(state: HighlightState, scope: LitScope): LitCells {
+  const { legend, rows, problem } = state;
+  if (problem?.cells.length) {
+    return { members: [...scope.all], hits: [...problem.cells] };
+  }
+  if (rows) {
+    return { members: rows.members, hits: rows.hits };
+  }
+  return { members: scope.legendMembers, hits: scope.legendShown ? legend : null };
+}
+
 const sameCells = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, i) => id === b[i]);
 
