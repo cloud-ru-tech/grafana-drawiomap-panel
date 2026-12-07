@@ -686,3 +686,20 @@ describe('setup problems, deduplication, showData option, and ordering', () => {
     expect(parts.some((p) => p.kind === 'prose' && p.text.includes('`match`'))).toBe(true);
   });
 });
+
+describe('the setup entries of a failed query', () => {
+  const capacity: ReportEntry = { kind: 'capacity-fallback', cls: 'link', reason: 'query failed', cellIds: ['l1'] };
+  const noSeries: ReportEntry = { kind: 'capacity-fallback', cls: 'link', reason: 'no series', cellIds: ['l1'] };
+  const failedEntry: ReportEntry = { kind: 'query-unavailable', refId: 'a', state: 'error', message: 'x' };
+  const setupLines = (report: ReportEntry[], errors: DataQueryError[]) =>
+    run({ bound: { report, uses: new Map() }, data: { errors, timeRange: defaultRange() }, editing: true })
+      .filter((p) => p.group === 'setup')
+      .map((p) => p.details);
+
+  it('drops the failed queries, and a capacity "query failed" only when a failed query shows', () => {
+    const failed = setupLines([failedEntry, capacity, noSeries], [{ refId: 'a', message: 'x' }]);
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toContain('The speed query has no data for these links now.');
+    expect(setupLines([capacity], [])).toEqual([expect.stringContaining('(query failed)')]);
+  });
+});

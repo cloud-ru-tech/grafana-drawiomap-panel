@@ -1,7 +1,6 @@
 import type { DataQueryError, DataQueryRequest, ScopedVars } from '@grafana/data';
 import type { DataQuery, DataSourceRef } from '@grafana/schema';
 import { expressionOf, panelErrors, queryTargets } from '../query/panelQueries';
-import { CAPACITY_QUERY_FAILED } from '../binding/capacity';
 import type { ReportEntry } from '../binding/report';
 
 /**
@@ -266,14 +265,3 @@ export function groupQueryFailures(failed: readonly FailedQuery[], info: (refId:
   }
   return [...groups.values()];
 }
-
-/**
- * The entries of a bind report that keep their own problem: the failed queries have their grouped problems, and a
- * `capacity-fallback` "query failed" says the same again.
- */
-export const otherEntries = (report: readonly ReportEntry[], failed: readonly FailedQuery[]): ReportEntry[] =>
-  report.filter(
-    (entry) =>
-      !(entry.kind === 'query-unavailable' && entry.state === 'error') &&
-      !(failed.length && entry.kind === 'capacity-fallback' && entry.reason === CAPACITY_QUERY_FAILED)
-  );
