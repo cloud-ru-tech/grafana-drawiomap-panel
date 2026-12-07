@@ -4,6 +4,7 @@ import { css } from '@emotion/css';
 import {
   createTheme,
   dateTimeFormat,
+  FieldType,
   formattedValueToString,
   type Field,
   type GrafanaTheme2,
@@ -12,6 +13,7 @@ import {
 import { SeriesTable, useStyles2, useTheme2 } from '@grafana/ui';
 import { fieldDisplay, type HistoryModel } from '../query/frames';
 import { alignedSamples, nearestIndex, sampleTimes, timeAt, tooltipRows } from './hoverSample';
+import type { ChartLine } from './SparklineView';
 import { placeTooltip, TOOLTIP_OFFSET } from './tooltipPlace';
 import { SandboxPortal } from '../util/sandboxHost';
 
@@ -24,6 +26,42 @@ export interface HoverSeries {
   format?: (value: number) => string;
   /** a line with no finite value: the tooltip shows "No data" for it (spec 3.7) */
   noData?: boolean;
+}
+
+/** A prepared line as the history that the tooltip reads. */
+function lineHistory(line: ChartLine): HistoryModel {
+  return {
+    state: 'ready',
+    field: { name: line.label, type: FieldType.number, config: {}, values: line.values },
+    timeField: { name: 'Time', type: FieldType.time, config: {}, values: line.times },
+    timestamps: line.times,
+    values: line.values,
+  };
+}
+
+/** The chart of a row as the tooltip reads it: the directions of an updown chart, or the lines of a history chart. */
+interface HoverSource {
+  directions?: ReadonlyArray<{ label: string; color: string; history: HistoryModel }>;
+  lines?: readonly ChartLine[];
+  /** the formatter of the history row: its lines have no field of their own */
+  format?: (value: number) => string;
+}
+
+/**
+ * The tooltip series of a chart: one for each direction of an updown chart, else one for each drawn line of a history
+ * chart. The card rows and the chart regions build their series here, so the two tooltips of one row read the same.
+ */
+export function hoverSeriesOf({ directions, lines, format }: HoverSource): HoverSeries[] {
+  if (directions) {
+    return directions.map((d) => ({ name: d.label, color: d.color, history: d.history }));
+  }
+  return (lines ?? []).map((l) => ({
+    name: l.label,
+    color: l.color,
+    history: lineHistory(l),
+    format,
+    noData: l.noData,
+  }));
 }
 
 export interface ChartHoverProps {

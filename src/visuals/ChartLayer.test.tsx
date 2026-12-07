@@ -14,6 +14,7 @@ import {
   type PanelData,
 } from '@grafana/data';
 import { ChartLayer, chartUses } from './ChartLayer';
+import { LAYOUT_EVENT } from '../render/events';
 import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { readChartAnchor } from '../render/geometry';
 import { bindContextFor } from '../binding/context';
@@ -114,7 +115,7 @@ function setup(cls: Record<string, unknown>, frames: DataFrame[]) {
 }
 type Setup = ReturnType<typeof setup>;
 
-const layer = (s: Setup, extra: { revision?: unknown } = {}) => (
+const layer = (s: Setup) => (
   <ChartLayer
     root={s.root}
     cells={s.cells}
@@ -123,9 +124,21 @@ const layer = (s: Setup, extra: { revision?: unknown } = {}) => (
     bound={s.bound}
     ctx={s.ctx}
     timeRange={s.timeRange}
-    {...extra}
   />
 );
+/** A layout of the stage (the event of `useStageLayout` on the root), then the next frame: the layer reads there. */
+async function layoutFrame(root: SVGSVGElement) {
+  const queue: FrameRequestCallback[] = [];
+  const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => queue.push(cb));
+  try {
+    await act(async () => {
+      root.dispatchEvent(new Event(LAYOUT_EVENT));
+    });
+    await act(async () => queue.splice(0).forEach((cb) => cb(0)));
+  } finally {
+    raf.mockRestore();
+  }
+}
 const historyClass = { chart: { kind: 'history', query: 'cpu', label: 'CPU' } };
 const cpu = () => [frame('cpu', { job: 'node-rtr-a' }, [1, 2, 3])];
 const drawn = (s: Setup) => s.host.querySelector('[data-testid="dmap-chart"]');
@@ -147,12 +160,12 @@ describe('ChartLayer', () => {
     unmount();
     s.host.remove();
   });
-  it('preserves the portal and the chart through a viewport revision', () => {
+  it('preserves the portal and the chart through a layout of the stage', async () => {
     const s = setup(historyClass, cpu());
-    const { rerender, unmount } = render(layer(s));
+    const { unmount } = render(layer(s));
     const portal = regions(s)[0];
     expect(drawn(s)).toBeTruthy();
-    rerender(layer(s, { revision: 2 }));
+    await layoutFrame(s.root);
     expect(regions(s)[0] === portal).toBe(true);
     expect(drawn(s)).toBeTruthy();
     unmount();
@@ -361,7 +374,7 @@ describe('ChartLayer', () => {
   });
   it('creates only explicit regions after the primitive, follows its relative matrix and releases a clipped chart', async () => {
     const s = setup(historyClass, cpu());
-    const { rerender, unmount } = render(layer(s));
+    const { unmount } = render(layer(s));
     expect(regions(s)).toHaveLength(1);
     const region = regions(s)[0];
     // no region in the svg: WebKit draws positioned HTML in a foreignObject at the wrong place
@@ -374,13 +387,14 @@ describe('ChartLayer', () => {
     // a pointer on the region reads the card of its cell
     expect(region.getAttribute('data-dmap-cell')).toBe('cpu');
     expect(drawn(s)).toBeTruthy();
-    // a pan or a zoom writes the viewBox and settles with a new revision of the layer: the clipped chart releases
+    // a pan or a zoom writes the viewBox and settles with a layout of the stage: the clipped chart releases, with no
+    // new prop of the layer
     s.move(500);
     s.root.setAttribute('viewBox', '0 0 100 100');
-    rerender(layer(s, { revision: 2 }));
+    await layoutFrame(s.root);
     expect(drawn(s)).toBeNull();
     s.move(20);
-    rerender(layer(s, { revision: 3 }));
+    await layoutFrame(s.root);
     expect(drawn(s)).toBeTruthy();
     unmount();
     expect(regions(s)).toHaveLength(0);

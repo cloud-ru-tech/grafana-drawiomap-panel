@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { isLiveLayout, LAYOUT_EVENT } from '../render/events';
 import { buildCellIndex } from '../render/svgStage';
 import { readViewBox, type ViewBox } from '../render/zoom';
 import { DEFAULT_OPTIONS, type ZoomOptions } from '../types';
@@ -37,5 +38,30 @@ describe('useStageLayout', () => {
     expect(stage.root!.getAttribute('preserveAspectRatio')).toBeNull();
     hook.rerender({ box: { width: 800, height: 600 } });
     expect(stage.root!.getAttribute('viewBox')).toBe('100 50 200 100');
+  });
+
+  it('tells each write of the view box on the root: a live step is marked, a layout pass is not', () => {
+    const { stage, container } = mounted();
+    const seen: string[] = [];
+    stage.root!.addEventListener(LAYOUT_EVENT, (e) =>
+      seen.push(`${isLiveLayout(e) ? 'live' : 'settled'} ${stage.root!.getAttribute('viewBox')}`)
+    );
+    const next: ViewBox = { x: 10, y: 20, w: 200, h: 100 };
+    const hook = renderHook(
+      ({ view, width }: { view: ViewBox | null; width: number }) =>
+        useStageLayout(stage, FIT, { width, height: 600 }, view, container),
+      { initialProps: { view: null as ViewBox | null, width: 800 } }
+    );
+    expect(seen).toEqual(['settled 0 0 400 200']);
+    // a step of a gesture: the view box only, with no render
+    hook.result.current.live(next);
+    expect(seen.slice(1)).toEqual(['live 10 20 200 100']);
+    // the gesture commits its view, then the panel gets a new size: a layout pass each
+    hook.rerender({ view: next, width: 800 });
+    hook.rerender({ view: next, width: 900 });
+    expect(seen.slice(2)).toEqual(['settled 10 20 200 100', 'settled 10 20 200 100']);
+    // a render with the same inputs writes no layout
+    hook.rerender({ view: next, width: 900 });
+    expect(seen).toHaveLength(4);
   });
 });

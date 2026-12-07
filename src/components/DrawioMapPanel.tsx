@@ -619,8 +619,6 @@ function DrawioMapPanelView(props: ViewProps) {
           root={stage.root}
           cells={stage.index}
           viewport={viewport}
-          // a new size of the panel, a new zoom option or a new view moves the cells: the regions read again
-          revision={`${width}x${height}|${zoomOptionKey}|${stageHeight}${JSON.stringify(view)}`}
           charts={charts}
           bound={bound}
           ctx={cardContext}

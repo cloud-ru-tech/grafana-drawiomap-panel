@@ -39,7 +39,6 @@ const KNOWN_UPWARD_EDGES = [
   'interact/Card.tsx -> visuals/useSampleStale.ts',
   'interact/cardModel.ts -> visuals/SparklineView.tsx',
   'interact/cardModel.ts -> visuals/domain.ts',
-  'interact/useCardState.ts -> stage/useStageLayout.ts',
   'interact/useCardState.ts -> visuals/ChartHover.tsx',
   'model/v4.ts -> binding/report.ts',
   'model/validate.ts -> binding/classes.ts',

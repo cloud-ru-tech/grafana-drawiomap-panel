@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { LEGEND_ROW_ATTR } from '../legend/symbolRows';
+import { LAYOUT_EVENT } from '../render/events';
 import { CHART_LAYER_ATTR, focusCells, followView, markHover } from '../render/linkFocus';
 import { paintedClientBox } from '../render/paintedBox';
-import { LAYOUT_EVENT } from '../stage/useStageLayout';
 import type { CellIndex, CellPatch, PatchMap } from '../types';
 import { createCardStore, type CardAction } from './cardState';
 import { inPortalControl } from '../visuals/ChartHover';
