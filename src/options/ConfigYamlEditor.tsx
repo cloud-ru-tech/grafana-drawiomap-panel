@@ -10,10 +10,10 @@ import { describeEntry, entryTarget } from '../problems/catalogue';
 import { partsToText } from '../problems/types';
 import type { Options } from '../types';
 import { useYamlMarkers, type EditorInstance, type Mark } from './useYamlMarkers';
-import { configUpdate, sortedJson } from './storedConfig';
+import { configUpdate, sortedJson } from '../config/storedConfig';
 import { isEmptyConfig } from '../model/starter';
 import { StarterNotice, starterText } from './StarterNotice';
-import { readYaml, writeYaml } from './yamlConfig';
+import { readYaml, writeYaml } from '../config/yamlConfig';
 
 type Props = StandardEditorProps<unknown, Record<string, never>, Options>;
 

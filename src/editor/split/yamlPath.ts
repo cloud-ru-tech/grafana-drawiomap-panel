@@ -1,7 +1,7 @@
 import { isMap, isScalar, isSeq, type Document, type Node } from 'yaml';
 import type { ReportEntry } from '../../binding/report';
 import { yamlPath, type PathPart } from '../../model/yamlPath';
-import { readYaml } from '../../options/yamlConfig';
+import { readYaml } from '../../config/yamlConfig';
 
 export type YamlEntry = Extract<ReportEntry, { kind: 'yaml' }>;
 

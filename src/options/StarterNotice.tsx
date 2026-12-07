@@ -2,7 +2,7 @@ import React from 'react';
 import { Button } from '@grafana/ui';
 import { buildStarter, STARTER_NOTICE, starterFacts } from '../model/starter';
 import type { Diagram } from '../types';
-import { writeYaml } from './yamlConfig';
+import { writeYaml } from '../config/yamlConfig';
 
 /** The YAML text of the starter config for a diagram and the refIds of the panel targets. */
 export function starterText(diagram: Diagram, refIds: readonly string[], guessStatus = true): string {

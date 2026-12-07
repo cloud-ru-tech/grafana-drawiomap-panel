@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { writeYaml } from '../../options/yamlConfig';
+import { writeYaml } from '../../config/yamlConfig';
 import { grafanaUpdate } from '../../fixtures/grafanaOptions';
 import { CONFIG, editorProps, SVG } from './splitTestKit';
 import { DEFER_ABOVE } from '../../stage/useStage';

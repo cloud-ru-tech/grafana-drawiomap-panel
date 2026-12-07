@@ -8,7 +8,7 @@
 #  5. the build is newer than each file in src/ (spec 5.3: no stale build),
 #  6. dist/module.js holds no message text of the yaml package: the parser loads only in the lazy yaml.js chunk
 #     (spec 5.3, A13). A minifier renames functions but keeps string literals.
-#  7. the YAML editor modules (options/yamlConfig.ts) are in one lazy chunk only: the bindings popup and the YAML
+#  7. the YAML editor modules (config/yamlConfig.ts) are in one lazy chunk only: the bindings popup and the YAML
 #     option editor share them (webpack.config.ts, cacheGroups.editorShared).
 # The runtime check (no request to the editor origin in view mode) is tests/no-drawio.spec.ts.
 set -euo pipefail

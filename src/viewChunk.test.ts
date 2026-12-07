@@ -6,8 +6,14 @@ import { localImports, SRC } from './importGraph';
 
 // View mode must not load editor code. Webpack puts every static import of module.ts in the main chunk;
 // an import() starts a lazy chunk. This walk follows the static value imports the same way.
-// Panel edit only: the setup problems and the text of the report kinds (ADR 0006). `useProblems` loads them lazily.
-const EDIT_ONLY = ['problems/catalogue.ts', 'problems/reportView.ts', 'problems/setupProblems.ts'];
+// Panel edit only (ADR 0006): the setup problems and the text of the report kinds, which `useProblems` loads lazily,
+// and the YAML text of the config, which only the editors read and write (it pulls in the `yaml` parser).
+const EDIT_ONLY = [
+  'config/yamlConfig.ts',
+  'problems/catalogue.ts',
+  'problems/reportView.ts',
+  'problems/setupProblems.ts',
+];
 
 const VIEW_SAFE_SHIMS = new Set([
   'editor/dialogSize.ts',
@@ -51,7 +57,7 @@ describe('view chunk', () => {
   it('holds no editor or option module outside the shims', () => {
     expect(editorImportChains(chunk)).toEqual([]);
   });
-  it('holds no setup problem formatting', () => {
+  it('holds no setup problem formatting and no YAML text code', () => {
     expect(EDIT_ONLY.filter((file) => !existsSync(join(SRC, file)))).toEqual([]);
     expect(EDIT_ONLY.flatMap((file) => chunk.get(file)?.join(' > ') ?? [])).toEqual([]);
   });

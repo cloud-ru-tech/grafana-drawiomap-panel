@@ -1,9 +1,7 @@
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isAlias, isCollection, isMap, visit } from 'yaml';
 
 import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
-import { localImports, SRC } from '../importGraph';
 import { readYaml, writeYaml } from './yamlConfig';
 
 describe('the YAML config writer', () => {
@@ -307,16 +305,4 @@ describe('the YAML config reader', () => {
       expect(writeYaml(result.value)).not.toContain('# comment');
     }
   });
-});
-
-it('keeps the YAML config module outside the static view imports', () => {
-  const seen = new Set<string>();
-  const queue = [join(SRC, 'module.ts')];
-  for (let file = queue.shift(); file; file = queue.shift()) {
-    if (!seen.has(file)) {
-      seen.add(file);
-      queue.push(...localImports(file, { types: false, dynamic: false }));
-    }
-  }
-  expect(seen.has(join(SRC, 'options/yamlConfig.ts'))).toBe(false);
 });
