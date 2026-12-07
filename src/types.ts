@@ -391,7 +391,7 @@ export interface LinkTarget {
  * row with a `url` holds the resolved URL of its link; a URL that does not resolve drops the link, not the row.
  */
 export interface RowSlot {
-  /** the path of the row in the config: the `UsePath` of its use (binding/report) */
+  /** the path of the row in the config: the `UsePath` of its use (config/report) */
   path: string;
   kind: RowKind;
   label?: string;

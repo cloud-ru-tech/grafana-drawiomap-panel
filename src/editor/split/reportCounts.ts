@@ -1,6 +1,6 @@
 import type { BindResult } from '../../binding/bind';
-import type { ResolvedClass } from '../../binding/classes';
-import type { UsePath } from '../../binding/report';
+import type { ResolvedClass } from '../../config/classes';
+import type { UsePath } from '../../config/report';
 import { badgeOf, firstUses } from './cellsForPath';
 
 /** The number of cells with 0, 1 and more series. */

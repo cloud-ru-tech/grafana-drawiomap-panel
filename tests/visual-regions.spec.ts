@@ -1,5 +1,5 @@
 import { devices, type Page } from '@playwright/test';
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 import { regionProbe } from './authoring-controls';
 import {
   authoringTargets,

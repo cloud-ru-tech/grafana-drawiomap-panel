@@ -1,8 +1,8 @@
 import type { Labels } from '@grafana/data';
 import type { monacoTypes } from '@grafana/ui';
 
-import { ARROW_STYLES, schemaKeys } from '../../model/v4';
-import { parsePath, type PathPart } from '../../model/yamlPath';
+import { ARROW_STYLES, schemaKeys } from '../../config/v4';
+import { parsePath, type PathPart } from '../../config/yamlPath';
 import type { CellMeta } from '../../types';
 
 /** What the provider reads (spec 5.6): the loaded frames and the cell index. The provider sends no query. */

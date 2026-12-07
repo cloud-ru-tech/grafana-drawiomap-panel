@@ -1,6 +1,6 @@
 import type { CellIndex, Endpoint } from '../types';
 import { parseXml } from '../util/xml';
-import type { ReportEntry } from './report';
+import type { ReportEntry } from '../config/report';
 
 /** The draw.io ids of the cells at the two ends of an edge. */
 export interface EdgeEndIds {

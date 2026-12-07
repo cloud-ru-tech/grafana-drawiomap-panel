@@ -1,4 +1,4 @@
-import type { BindingConfig } from '../model/v4';
+import type { BindingConfig } from '../config/v4';
 
 /**
  * The bindings of the authoring panel (src/fixtures/authoring.drawio). Fictional routers and constant values: no live

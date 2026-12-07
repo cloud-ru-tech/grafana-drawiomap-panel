@@ -4,7 +4,7 @@ import { bind, patchesOf, type BindResult } from '../binding/bind';
 import { chartUses, type ChartUse } from '../binding/chartUses';
 import { bindContextFor, type CardContext } from '../binding/context';
 import { atClock } from '../binding/freshness';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { CellIndex, LinkWidthOptions, PatchMap } from '../types';
 import { settledRefIds, updateSettled } from '../query/panelQueries';
 import { useClock } from '../util/useSampleStale';

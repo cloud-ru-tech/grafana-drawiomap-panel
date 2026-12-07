@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from '../config/report';
 import type { Status } from '../binding/status';
 import type { CellPatch } from '../types';
 import { CATALOGUE, describeEntry, REPORT_KINDS, type ReportKind } from './catalogue';

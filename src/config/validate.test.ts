@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { METADATA_VARIABLE_MESSAGE } from '../binding/template';
+import { METADATA_VARIABLE_MESSAGE } from './template';
 import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
 import { validateConfig } from './validate';
 

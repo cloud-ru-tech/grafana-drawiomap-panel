@@ -2,7 +2,7 @@ import type { monacoTypes } from '@grafana/ui';
 import { describe, expect, it, vi } from 'vitest';
 import { parseDocument } from 'yaml';
 
-import { schemaKeys } from '../../model/v4';
+import { schemaKeys } from '../../config/v4';
 import { itemsAt, registerCompletion, registerHover, type CompletionSource } from './completion';
 import { readYaml } from '../../config/yamlConfig';
 import { pathAt } from './yamlPath';

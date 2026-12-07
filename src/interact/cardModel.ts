@@ -8,7 +8,7 @@ import {
   LinkModel,
 } from '@grafana/data';
 import type { CardDisplayContext, CellPatch } from '../types';
-import { defaultUrlTitle } from './links';
+import { defaultUrlTitle } from '../config/links';
 import { halfState, type HalfContext } from '../binding/engine';
 import type { StatusState } from '../binding/status';
 import { fieldDisplay, type HistoryModel } from '../query/frames';
@@ -19,13 +19,13 @@ import type { CardContext } from '../binding/context';
 import { diagramTitle } from '../binding/diagramTitle';
 import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
 import { linkFeeds } from '../binding/linkFeeds';
-import { isAllowedUrl, opensApp } from '../binding/url';
+import { isAllowedUrl, opensApp } from '../config/url';
 import { directionHistory, shownField } from '../binding/rowData';
 import { defaultReduce } from '../query/units';
 import { reduceAcross, unitFactors } from '../query/reduce';
 import type { Series } from '../query/snapshot';
-import type { ChartConfig, RowConfig } from '../model/v4';
-import type { UsePath } from '../binding/report';
+import type { ChartConfig, RowConfig } from '../config/v4';
+import type { UsePath } from '../config/report';
 import type { ChartLine } from '../visuals/SparklineView';
 
 export interface ConfiguredCardRow {

@@ -1,7 +1,7 @@
 import type { Field } from '@grafana/data';
 import type { QuerySnapshot, Series } from '../query/snapshot';
 import type { CapacitySource } from '../types';
-import type { CellsEntry } from './report';
+import type { CellsEntry } from '../config/report';
 import { toBitsPerSecond } from '../query/units';
 
 /** A value in the unit of its field, in bit/s. A unit that is not a data rate keeps the raw value and gives a note. */

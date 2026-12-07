@@ -1,5 +1,5 @@
 import { isMap, isScalar, isSeq, type Document, type Node } from 'yaml';
-import { yamlPath, type PathPart } from '../../model/yamlPath';
+import { yamlPath, type PathPart } from '../../config/yamlPath';
 
 /** The start of a list item: its `-` when only spaces come between the dash and the item, else the item. */
 function itemStart(text: string, start: number): number {

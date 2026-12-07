@@ -21,7 +21,7 @@ import { buildCellIndex, mountSvg } from '../render/svgStage';
 import { bindContextFor } from '../binding/context';
 import { bind } from '../binding/bind';
 import { usesOf } from '../binding/boundTestKit';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import { chartRow, type CardContext, type HistoryRow } from '../interact/cardModel';
 
 const { sparkline, barBox } = vi.hoisted(() => ({

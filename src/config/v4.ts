@@ -1,6 +1,6 @@
 import type { ArrowStyle, LinkLabelMode } from '../types';
 import { isRecord } from '../util/record';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from './report';
 import {
   boolean,
   array,

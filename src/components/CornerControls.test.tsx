@@ -8,7 +8,7 @@ import { createHighlightStore, type ProblemHighlight } from '../legend/highlight
 import { ProblemList } from './ProblemList';
 import type { ProblemItem, ProblemSeverity } from '../problems/types';
 import { groupCells, groupIdentity, groupReport } from '../problems/reportView';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from '../config/report';
 
 let currentTheme = createTheme();
 

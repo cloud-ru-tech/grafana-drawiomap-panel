@@ -1,7 +1,7 @@
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from '../config/report';
 import type { Use } from '../binding/uses';
-import type { BindingConfig } from '../model/v4';
-import { parsePath, yamlPath } from '../model/yamlPath';
+import type { BindingConfig } from '../config/v4';
+import { parsePath, yamlPath } from '../config/yamlPath';
 import { formatLabels } from '../util/formatLabels';
 import type { CellUses } from './problemCells';
 import type { QueryInfo } from './queryFailures';
@@ -18,7 +18,7 @@ import {
   type ProblemScope,
 } from './types';
 
-export { REPORT_KINDS } from '../binding/report';
+export { REPORT_KINDS } from '../config/report';
 
 /** The kind of a report entry. */
 export type ReportKind = ReportEntry['kind'];

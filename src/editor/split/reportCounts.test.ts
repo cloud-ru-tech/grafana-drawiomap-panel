@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../../adapter/portograph';
 import { bind } from '../../binding/bind';
 import { bindContextFor } from '../../binding/context';
-import { validateConfig } from '../../model/validate';
+import { validateConfig } from '../../config/validate';
 import type { CellEntry, CellMeta } from '../../types';
 import { reportCounts } from './reportCounts';
 

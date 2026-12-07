@@ -2,7 +2,7 @@ import type { GrafanaTheme2, PanelData } from '@grafana/data';
 import type { BindResult } from '../binding/bind';
 import { DEFAULT_STALE_COLOR } from '../binding/color';
 import type { StaleAge } from '../binding/status';
-import type { BindingConfig } from '../model/v4';
+import type { BindingConfig } from '../config/v4';
 import type { CellIndex } from '../types';
 import type { QueryInfo } from './queryFailures';
 

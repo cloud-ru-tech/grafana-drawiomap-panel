@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
-import { checkChains, parseConfig, OverrideConfig } from '../model/v4';
+import { checkChains, parseConfig, OverrideConfig } from './v4';
 import { effectiveClass, resolveClasses, ResolvedClass } from './classes';
 
 const resolve = (classes: Record<string, unknown>) => {

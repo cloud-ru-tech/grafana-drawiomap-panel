@@ -16,7 +16,7 @@ import { cellsForPath, type CellSet } from '../split/cellsForPath';
 import { classNamesOf, registerCompletion, registerHover, type CompletionSource } from '../split/completion';
 import { reportCounts } from '../split/reportCounts';
 import { pathAt } from '../split/yamlPath';
-import { parsePath } from '../../model/yamlPath';
+import { parsePath } from '../../config/yamlPath';
 import { DiagramStage, type StageSelection } from './DiagramStage';
 import { canApply, hasSessionConflict, isDirty } from './draftSession';
 import { Inspector, type CellWrite } from './Inspector';

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { Locator, Page, Route } from '@playwright/test';
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 import { demoConfig } from '../src/fixtures/demo-config';
 import { expect, promTarget, test, type PanelTarget } from './authoring-fixtures';
 

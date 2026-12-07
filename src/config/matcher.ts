@@ -1,6 +1,6 @@
 import type { Labels } from '@grafana/data';
-import type { MatchBlock } from '../model/v4';
-import { yamlPath } from '../model/yamlPath';
+import type { MatchBlock } from './v4';
+import { yamlPath } from './yamlPath';
 import { scanPlaceholders } from './template';
 
 type Operator = '=' | '!=' | '=~' | '!~';

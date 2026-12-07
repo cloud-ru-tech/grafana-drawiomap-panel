@@ -1,4 +1,4 @@
-import type { ClassConfig, BindingConfig, RowConfig } from '../model/v4';
+import type { ClassConfig, BindingConfig, RowConfig } from '../config/v4';
 
 /**
  * The bindings of the demo panels (provisioning/dashboards/demo.json). The series come from the synthetic generator

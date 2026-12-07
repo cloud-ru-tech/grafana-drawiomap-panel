@@ -13,7 +13,7 @@ import {
 } from '@grafana/data';
 import { describe, expect, it } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { bind } from './bind';
 import { bindContextFor } from './context';

@@ -1,6 +1,6 @@
-import type { ChartConfig } from '../model/v4';
+import type { ChartConfig } from '../config/v4';
 import type { BindResult } from './bind';
-import type { UsePath } from './report';
+import type { UsePath } from '../config/report';
 
 /** One chart region of a cell (spec 3.9): the `chart` of its effective class and the YAML path of the chart. */
 export interface ChartUse {

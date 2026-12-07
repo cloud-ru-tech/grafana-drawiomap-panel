@@ -1,5 +1,5 @@
 import type { ScopedVars } from '@grafana/data';
-import { resolveLink, type TemplateScope } from '../binding/template';
+import { resolveLink, type TemplateScope } from './template';
 
 /** The path of a Grafana dashboard: /d/<uid>, also below a sub path and on another host. */
 const DASHBOARD_PATH = /(?:^|\/)d\/[^/]+/;

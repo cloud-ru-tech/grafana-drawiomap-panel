@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildStarter, isEmptyConfig, starterFacts } from './starter';
-import { readYaml, writeYaml } from '../config/yamlConfig';
+import { readYaml, writeYaml } from './yamlConfig';
 import { validateConfig } from './validate';
 
 const readYamlValue = (text: string) => {

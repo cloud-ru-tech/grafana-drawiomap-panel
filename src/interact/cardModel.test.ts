@@ -17,7 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bindContextFor } from '../binding/context';
 import { bind, type BoundUse } from '../binding/bind';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { Status } from '../binding/status';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import type { Series } from '../query/snapshot';

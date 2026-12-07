@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from './report';
 import { boilerPilot, netL2Pilot } from '../fixtures/pilots';
 import {
   parseConfig,

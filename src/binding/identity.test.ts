@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellMetaFromAttrs } from '../adapter/portograph';
-import type { MatchBlock } from '../model/v4';
+import type { MatchBlock } from '../config/v4';
 import type { CellIndex, CellMeta } from '../types';
 import { edgeEnds, type EndContext } from './edgeEnds';
 import {
@@ -15,7 +15,7 @@ import {
   ownerAttr,
   usePlan,
 } from './identity';
-import { parseMatchBlock } from './matcher';
+import { parseMatchBlock } from '../config/matcher';
 
 const cell = (id: string, attrs: Record<string, string> = {}, isEdge = false) => cellMetaFromAttrs(id, attrs, isEdge);
 

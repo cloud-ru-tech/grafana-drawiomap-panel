@@ -1,9 +1,9 @@
-import type { MatchBlock, RowConfig } from '../model/v4';
-import { yamlPath } from '../model/yamlPath';
+import type { MatchBlock, RowConfig } from '../config/v4';
+import { yamlPath } from '../config/yamlPath';
 import type { CellMeta } from '../types';
-import type { ResolvedClass } from './classes';
+import type { ResolvedClass } from '../config/classes';
 import { linkFeeds } from './linkFeeds';
-import type { UsePath } from './report';
+import type { UsePath } from '../config/report';
 
 /**
  * One use of a query by a cell (spec 3.2 step 4): the refId, the match block (the row match, else the class match)

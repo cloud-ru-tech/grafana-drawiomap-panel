@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 import {
   codeBox,
   codeText,

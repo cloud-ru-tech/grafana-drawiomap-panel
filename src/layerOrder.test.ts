@@ -10,7 +10,8 @@ import { localImports, sourceFiles, SRC } from './importGraph';
 const LAYERS = [
   ['types.ts'],
   ['util'],
-  ['adapter', 'model', 'config', 'query'],
+  ['adapter', 'config'],
+  ['query'],
   ['binding'],
   ['rows', 'problems', 'legend', 'render'],
   ['visuals', 'interact', 'stage'],
@@ -32,15 +33,9 @@ const KNOWN_UPWARD_EDGES = [
   'interact/cardModel.ts -> visuals/SparklineView.tsx',
   'interact/cardModel.ts -> visuals/domain.ts',
   'interact/useCardState.ts -> visuals/ChartHover.tsx',
-  'model/v4.ts -> binding/report.ts',
-  'model/validate.ts -> binding/classes.ts',
-  'model/validate.ts -> binding/matcher.ts',
-  'model/validate.ts -> binding/report.ts',
-  'model/validate.ts -> binding/template.ts',
   'options/DiagramEditor.tsx -> editor/DrawioModal.tsx',
   'options/LazyConfigYamlEditor.tsx -> editor/lazyChunk.tsx',
   'options/lazyEditors.tsx -> editor/lazyChunk.tsx',
-  'query/seriesIndex.ts -> binding/report.ts',
   'visuals/ChartLayer.tsx -> interact/cardModel.ts',
 ];
 
@@ -91,18 +86,18 @@ describe('directory layer order', () => {
   it('rejects unlisted upward edges and reports stale exceptions', () => {
     const dir = mkdtempSync(join(tmpdir(), 'layer-order-'));
     try {
-      mkdirSync(join(dir, 'model'));
+      mkdirSync(join(dir, 'config'));
       mkdirSync(join(dir, 'binding'));
       mkdirSync(join(dir, 'stage'));
       mkdirSync(join(dir, 'interact'));
-      writeFileSync(join(dir, 'types.ts'), "import type { Model } from './model/schema';\n");
-      writeFileSync(join(dir, 'model', 'schema.ts'), 'export type Model = number;\n');
-      writeFileSync(join(dir, 'binding', 'bind.ts'), "import type { Model } from '../model/schema';\n");
+      writeFileSync(join(dir, 'types.ts'), "import type { Model } from './config/schema';\n");
+      writeFileSync(join(dir, 'config', 'schema.ts'), 'export type Model = number;\n');
+      writeFileSync(join(dir, 'binding', 'bind.ts'), "import type { Model } from '../config/schema';\n");
       writeFileSync(join(dir, 'stage', 'stage.ts'), "export const load = () => import('../interact/card');\n");
       writeFileSync(join(dir, 'interact', 'card.ts'), 'export const card = 1;\n');
-      expect(layerViolations(dir, ['model/schema.ts -> binding/bind.ts'])).toEqual({
-        newEdges: ['stage/stage.ts -> interact/card.ts', 'types.ts -> model/schema.ts'],
-        staleEdges: ['model/schema.ts -> binding/bind.ts'],
+      expect(layerViolations(dir, ['config/schema.ts -> binding/bind.ts'])).toEqual({
+        newEdges: ['stage/stage.ts -> interact/card.ts', 'types.ts -> config/schema.ts'],
+        staleEdges: ['config/schema.ts -> binding/bind.ts'],
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });

@@ -1,7 +1,7 @@
-import { resolveClasses, type ResolvedClass } from '../binding/classes';
-import { parseMatchBlock } from '../binding/matcher';
-import type { ReportEntry } from '../binding/report';
-import { checkTemplate } from '../binding/template';
+import { resolveClasses, type ResolvedClass } from './classes';
+import { parseMatchBlock } from './matcher';
+import type { ReportEntry } from './report';
+import { checkTemplate } from './template';
 import {
   checkChains,
   parseConfig,

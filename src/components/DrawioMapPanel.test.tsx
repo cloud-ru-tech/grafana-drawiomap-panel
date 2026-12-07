@@ -25,7 +25,7 @@ import { fnv1a } from '../util/hash';
 import { DEFER_ABOVE } from '../stage/useStage';
 import { loadSetupProblems } from '../stage/useProblems';
 import type { Options } from '../types';
-import type { BindingConfig } from '../model/v4';
+import type { BindingConfig } from '../config/v4';
 import { demoConfig } from '../fixtures/demo-config';
 import { openedPanelKey } from '../stage/testScene';
 import { LEGEND_ACTIVE, LEGEND_HIT, LEGEND_MEMBER } from '../legend/highlight';

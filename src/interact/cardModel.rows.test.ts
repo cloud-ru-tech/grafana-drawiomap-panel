@@ -19,7 +19,7 @@ import { bindContextFor } from '../binding/context';
 import { bind, type BoundUse } from '../binding/bind';
 import { usesOf } from '../binding/boundTestKit';
 import { withValue } from '../binding/halfTestKit';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { Series } from '../query/snapshot';
 import type { CellEntry, CellIndex, CellMeta } from '../types';
 import { tooltipRows } from '../visuals/hoverSample';

@@ -1,6 +1,6 @@
 import type { Series } from '../query/snapshot';
 import type { BindResult } from './bind';
-import type { UsePath } from './report';
+import type { UsePath } from '../config/report';
 import type { Use } from './uses';
 
 type Cells = Pick<BindResult, 'cells'>;

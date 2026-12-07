@@ -1,10 +1,10 @@
 import { isMap, isNode, isScalar, isSeq, type Document } from 'yaml';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from '../config/report';
 import { readYaml, writeYaml } from '../config/yamlConfig';
-import { isEmptyConfig } from '../model/starter';
-import type { BindingConfig } from '../model/v4';
-import { validateConfig } from '../model/validate';
-import { parsePath } from '../model/yamlPath';
+import { isEmptyConfig } from '../config/starter';
+import type { BindingConfig } from '../config/v4';
+import { validateConfig } from '../config/validate';
+import { parsePath } from '../config/yamlPath';
 import { describeEntry, entryTarget } from './catalogue';
 import { partsToText } from './types';
 

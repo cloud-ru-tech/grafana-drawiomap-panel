@@ -1,4 +1,4 @@
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 import type { Locator } from '@playwright/test';
 import { expect, test } from './authoring-fixtures';
 

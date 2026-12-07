@@ -1,5 +1,5 @@
 import { devices, type Locator, type Page } from '@playwright/test';
-import type { BindingConfig } from '../src/model/v4';
+import type { BindingConfig } from '../src/config/v4';
 import { expect, promTarget, test } from './authoring-fixtures';
 
 // A wide fictional sheet with 11 px labels: 14 columns of switches in three rows.

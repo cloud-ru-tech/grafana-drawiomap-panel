@@ -1,7 +1,7 @@
 import { createTheme, dateTime, FieldType, LoadingState, type DataFrame, type PanelData } from '@grafana/data';
 import { afterEach, expect, it, vi } from 'vitest';
 import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { CellEntry } from '../types';
 import { bind } from './bind';
 import { seriesOf } from './boundTestKit';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { grafanaUpdate, saveOptions as save } from '../fixtures/grafanaOptions';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from './validate';
 import { configUpdate } from './storedConfig';
 
 const stored = {

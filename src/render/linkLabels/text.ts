@@ -1,5 +1,5 @@
 import { formattedValueToString, type GrafanaTheme2 } from '@grafana/data';
-import type { LinkLabelMode } from '../../model/v4';
+import type { LinkLabelMode } from '../../config/v4';
 import type { CellIndex, HalfState, PatchMap } from '../../types';
 import type { Point } from '../geometry';
 import { drawnCentre, LINK_LABEL_GEOMETRY, type Placed } from '../labelPlacement';

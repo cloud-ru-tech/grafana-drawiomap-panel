@@ -1,5 +1,5 @@
-import { classChain, type ClassConfig, type OverrideConfig, type ParsedConfig, type RowConfig } from '../model/v4';
-import { yamlPath } from '../model/yamlPath';
+import { classChain, type ClassConfig, type OverrideConfig, type ParsedConfig, type RowConfig } from './v4';
+import { yamlPath } from './yamlPath';
 
 /** A row with the YAML path of the class or the override that declares it (`classes.device.rows[0]`). */
 export type ResolvedRow = RowConfig & { origin: string };

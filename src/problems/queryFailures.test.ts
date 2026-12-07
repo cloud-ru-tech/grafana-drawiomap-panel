@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DataQueryRequest } from '@grafana/data';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from '../config/report';
 import { classifyFailure, describeQueries, failedQueries, groupQueryFailures, PANEL_REQUEST } from './queryFailures';
 
 const request = (targets: Array<Record<string, unknown>>) => ({ targets }) as unknown as DataQueryRequest;

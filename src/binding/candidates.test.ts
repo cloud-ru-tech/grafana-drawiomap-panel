@@ -2,7 +2,7 @@ import { createTheme, dateTime, FieldType, LoadingState, type DataFrame, type La
 import { describe, expect, it } from 'vitest';
 import { cellMetaFromAttrs } from '../adapter/portograph';
 import { panelQueries } from '../query/panelQueries';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { CellEntry, CellIndex } from '../types';
 import { bind, boundUse } from './bind';
 import { seriesOf } from './boundTestKit';

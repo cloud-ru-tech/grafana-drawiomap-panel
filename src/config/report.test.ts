@@ -1,7 +1,7 @@
 import type { Labels } from '@grafana/data';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import type { MatchBlock } from '../model/v4';
+import type { MatchBlock } from './v4';
 import { Report, REPORT_KINDS, type ReportEntry, type UsePath } from './report';
 
 describe('S4 report contract', () => {

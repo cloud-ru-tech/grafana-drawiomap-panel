@@ -1,5 +1,5 @@
 import { FieldType, type DataFrame, type Field, type Labels } from '@grafana/data';
-import type { ReportEntry } from '../binding/report';
+import type { ReportEntry } from '../config/report';
 import { indexFrames } from './frames';
 
 import type { Series } from './snapshot';

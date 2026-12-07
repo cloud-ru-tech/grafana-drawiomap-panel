@@ -16,7 +16,7 @@ import { applyContract, cellMetaFromAttrs } from '../adapter/portograph';
 import { bind, type BindResult } from '../binding/bind';
 import { atClock } from '../binding/freshness';
 import { buildCard } from '../interact/cardModel';
-import { validateConfig } from '../model/validate';
+import { validateConfig } from '../config/validate';
 import type { CellEntry, CellIndex } from '../types';
 import { buildProblems } from '../problems/setupProblems';
 import { useBoundDiagram, type BoundDiagramInputs } from './useBoundDiagram';
@@ -29,8 +29,8 @@ vi.mock('../binding/freshness', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../binding/freshness')>();
   return { ...actual, atClock: vi.fn(actual.atClock) };
 });
-vi.mock('../model/validate', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../model/validate')>();
+vi.mock('../config/validate', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../config/validate')>();
   return { ...actual, validateConfig: vi.fn(actual.validateConfig) };
 });
 

@@ -4,8 +4,8 @@ import { indexSeries } from './query/seriesIndex';
 import type { Series } from './query/snapshot';
 import { bind as bindPanel, type BindInput, type BindResult, type BoundCell, type BoundUse } from './binding/bind';
 import type { AttrOrigin, MeasuredEnd } from './binding/identity';
-import { createRegexCache, parseMatchBlock, resolveBlock, type ResolvedMatcher } from './binding/matcher';
-import type { UsePath } from './binding/report';
+import { createRegexCache, parseMatchBlock, resolveBlock, type ResolvedMatcher } from './config/matcher';
+import type { UsePath } from './config/report';
 import type { Status, StatusState } from './binding/status';
 import type { Use } from './binding/uses';
 import { buildCard as buildPanelCard, chartRow, type CardContext, type CardModel } from './interact/cardModel';
@@ -25,7 +25,7 @@ export {
   measuredEnd,
   ownerAttr,
 } from './binding/identity';
-export { validateConfig } from './model/validate';
+export { validateConfig } from './config/validate';
 export { buildCellIndex, cellMetas, mountSvg } from './render/svgStage';
 export { sanitizeSvg } from './render/sanitize';
 export { buildLegend } from './legend/model';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REPORT_KINDS, type ReportEntry } from '../binding/report';
+import { REPORT_KINDS, type ReportEntry } from '../config/report';
 import { describeEntry, reportUse } from './catalogue';
 import { describeGroup, groupReport, type ReportGroup } from './reportView';
 
