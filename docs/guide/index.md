@@ -24,11 +24,9 @@ The panel removes every `<style>` element from the SVG. It keeps only the `--ge-
 
 ## Grafana 12 and 13
 
-The plugin targets Grafana `>=12.3.0` and builds against `@grafana/*` 12.4.x. It runs on 12.3, 12.4, 13.2 and 13.3. React comes from Grafana (it is not bundled). The authoring matrix and its evidence are in [authoring compatibility](../research/authoring-compatibility.md). The v4 checks and the earlier PoC results are in [acceptance](../acceptance.md).
+The plugin supports Grafana `>=12.3.0` and builds against `@grafana/*` 12.4.x. The tested versions are 12.3, 12.4 and 13.3. React comes from Grafana (it is not bundled). The current checks and the tested matrix are in [acceptance](../acceptance.md), Part 1. The dated records of earlier runs, also on 13.2, are in Part 2 of that file. [Authoring compatibility](../research/authoring-compatibility.md) is historical research of 2026-10-18 on Grafana 12.4 and 13.2.
 
 ## Known limits
-
-Authoring evidence is dated 2026-10-18.
 
 - No signing and no catalogue entry.
 - No rules embedded in the diagram (`pg-rules`).
@@ -36,5 +34,5 @@ Authoring evidence is dated 2026-10-18.
 - No diagrams loaded from a URL.
 - No multi-page diagrams. The panel renders page 1 and binds page 1 only. The **Diagram** options show a warning when you import or paste a file with several pages.
 - The panel reads the portograph contract version 1 only (`pg-schema="1"` on the root cell). A diagram with a higher version shows a warning in the **Diagram** options; the panel reads its cells as version 1. A diagram without `pg-schema` is not a portograph export: the panel ignores its `pg-kind`, `pg-id`, `pg-from` and `pg-to` attributes. The cells join a class with `bind`, and the ends of its edges come from the `source` and `target` of the stored XML.
-- For current browser and sandbox evidence, read the [authoring compatibility](../research/authoring-compatibility.md) matrix.
+- The frontend sandbox, the Grafana CSP and a sub-path are separate checks, outside the normal test matrix. [Acceptance](../acceptance.md), "Isolation checks", has the commands and the recorded runs.
 - Panel edit can run the panel queries many times. This is not the panel: in the VictoriaMetrics datasource plugin (seen with 0.26.1), each query editor calls `onRunQuery` when it mounts and starts a label lookup. A panel with N VictoriaMetrics targets runs all its queries N+1 times when panel edit opens. The target JSON has no workaround.

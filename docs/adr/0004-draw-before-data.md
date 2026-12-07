@@ -52,7 +52,11 @@ Option 5.
   and walk the scene graph with each host object's own `forEachChild` method (no plugin-local scenes classes or
   `instanceof`), bounded by a visited `WeakSet`, depth 32 and 5000 nodes. Match `VizPanel` instances by
   `state.pluginId === 'simnv-drawiomap-panel'` and a `forceRender` method. The temporary migration model shares the
-  `VizPanel`'s `state.options` object, so reference equality identifies the waiting panel.
+  `VizPanel`'s `state.options` object, so reference equality identifies the waiting panel. The read of the global and
+  the walk are in `src/stage/hostScene.ts` (`sceneRoot`, `walkScene`), shared with the **Fit height** button.
+- **One walk for each turn:** a dashboard with many panels of this plugin calls the trigger once for each panel, often
+  in one turn of the event loop. The calls of one turn share one walk of the scene for each root, and all waiting
+  panels share one retry timer. So N panels cost one walk in a turn, not N.
 - **Timing:** scan immediately when the callback runs. If the panel is not yet found (the global is unset, or still
   points to the previous dashboard because child panels activate before the parent scene), scan again on bounded timers
   at 0, 16, 48, 96, 160, 240 and 400 ms. Stop when the panel is found, when a new root does not hold it, or after the
@@ -66,19 +70,21 @@ Option 5.
   `parent` is this panel and that looks like a transformer (`transformations` array plus its own `$data` child) or a
   runner (`queries` array plus `runQueries`). Skip a provider that already has an own `isDataReadyToDisplay`, a
   non-extensible provider, a gate that is already open, and unknown shapes such as `DataProviderSharer` or
-  `DataProviderProxy`. Wrap every global access, traversal (per node), property write and render trigger in
+  `DataProviderProxy`. Skip also a panel whose queries are all hidden (`hide: true` on each query of the runner): such
+  a panel waits for no data, so its gate stays as Grafana has it. Wrap every global access, traversal (per node), property write and render trigger in
   `try/catch`. On any unexpected shape, do nothing so Grafana falls back to its normal loading behaviour. In the
   frontend sandbox, try anyway: if the membrane blocks or shadows the write, nothing breaks.
 - **Panel-side loading rule:** when the gate opens before the runner emits data, `VizPanel.applyFieldConfig(undefined)`
   passes `emptyPanelData` (`state: Done`, `series: []`, `request: undefined`). A panel with no queries gets the same
   data for ever (`createPanelDataProvider` returns no provider for empty targets), and `SceneQueryRunner.cancelQuery`
   emits it when the user cancels before the first packet. So the shape alone does not mean "pending", and
-  `panelSnapshot` reads it as `empty` (no data), as before. The evidence is panel-local: when `drawBeforeData.ts` opens
+  `panelQueries` (`src/query/panelQueries.ts`, the one read model of the panel data; it replaced `panelSnapshot`)
+  reads it as `empty` (no data), as before. The evidence is panel-local: when `drawBeforeData.ts` opens
   the gate of a panel whose runner has a query, it records the panel's `onOptionsChange` function in a `WeakSet`.
   Scenes set that function once for each `VizPanel` (a class field) and pass it to the component as a prop. The
   options object cannot be the key: `_pluginLoaded` replaces it with the options with defaults. At the panel boundary
   (`DrawioMapPanel`), `beforeFirstResult` replaces only that placeholder of a recorded panel with a copy whose state is
-  `NotStarted` (one copy for each data object, so the snapshot cache, keyed by the data object, holds no stale
+  `NotStarted` (one copy for each data object, so the cache of `panelQueries`, keyed by the data object, holds no stale
   reading). The first data that is not the placeholder clears the record: Grafana sends `Loading` with the `request`
   after 200 ms, then the result. Bound cells render in the grey loading state, hover cards show "Loading data", and
   `missing: down` stays `missing` (grey), never `down` (red). A loading query is never a problem, so the problem icon
@@ -147,8 +153,23 @@ query) is not in 13.3.2; it does not change a panel that does not opt in.
    `SceneDataTransformer`.
 7. `dashboard-scene/saving/DashboardSceneChangeTracker.ts` (Grafana): confirm a `_renderCounter`-only update from
    `forceRender()` is still excluded from dirty tracking.
+8. `querying/SceneQueryRunner.ts` (`@grafana/scenes`): confirm `state.queries` is still the list of the panel queries
+   and a hidden query still has `hide: true`. The hidden-query check reads both.
+9. The **Fit height** button (`src/stage/gridHeight.ts`) is a second user of the private scene objects, and the only
+   one that writes to them (`docs/guide/zoom.md`, "Fit the panel height"). Confirm these items in the dashboard
+   scene of Grafana:
+   - The root still has `state.isEditing`.
+   - The grid item of a panel is still the parent of the scene panel with the key `panel-<id>`. It still has
+     `state.body`, an integer `state.height` and an integer `state.y`. A repeated panel still has `variableName` or
+     `repeatedPanels` on its item.
+   - `setState({ height })` on the grid item still makes the panel lower and makes the dashboard dirty.
+   - A layout parent still takes `setState({ children: [...] })` and places its panels again.
+
+   On another shape the button must not show, and the panel must write nothing. Run `tests/fit-height.spec.ts` on
+   each version of the matrix.
 
 ## More information
 
-`docs/guide/zoom.md`, "Draw before data". `src/stage/drawBeforeData.ts` (`beforeFirstResult`), `src/panel/DrawioMapPanel.tsx`, `src/module.ts`,
-`tests/draw-before-data.spec.ts`. Upstream feature request: https://github.com/grafana/scenes/issues/1724.
+`docs/guide/zoom.md`, "Draw before data". `src/stage/drawBeforeData.ts` (`beforeFirstResult`), `src/stage/hostScene.ts`,
+`src/query/panelQueries.ts`, `src/panel/DrawioMapPanel.tsx`, `src/module.ts`, `tests/draw-before-data.spec.ts`. The
+**Fit height** write: `src/stage/gridHeight.ts`, `tests/fit-height.spec.ts`. Upstream feature request: https://github.com/grafana/scenes/issues/1724.

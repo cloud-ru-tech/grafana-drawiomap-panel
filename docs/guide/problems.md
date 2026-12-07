@@ -8,7 +8,7 @@ The colour of the icon shows the worst severity in the list:
 - **Orange** (`warning`): warnings only (warning-level cells, missing data, or non-blocking setup problems).
 - **Stale colour**: old data only (uses the **Stale colour** option of the panel).
 
-A query that has no result yet (**Loading data**) is never a problem. The icon does not show during the first load.
+A query that has no result yet (**Loading data**) is never a problem. Loading alone does not show the icon. In panel edit, a setup problem can still show during the first load, because it does not wait for a query result (for example a class that is not valid).
 
 ## Reading the problem list
 
@@ -24,8 +24,8 @@ The list shows panel problems first, then cell problems, with the worst severity
 
 The panel splits problems into two groups:
 
-- **Data problems** show to every viewer. They report live states from the queries: down or critical cells, warning-level cells, old data, missing data, empty values, and failed queries.
-- **Setup problems** show only in **panel edit**. They report errors in the bindings, classes, queries, or cell attributes that only a dashboard author can fix. In view mode, cells that cannot bind because of a setup problem show **No data** on their hover card and add nothing to the problem icon.
+- **Data problems** show to every viewer, in view mode and in panel edit. The option **Show problems** controls them (see below). They report live states from the queries: down or critical cells, warning-level cells, old data, missing data, empty values, and failed queries that a cell uses.
+- **Setup problems** show only in **panel edit**. They report errors in the bindings, classes, queries, or cell attributes that a dashboard author can fix. A failed query that no cell uses is a setup problem too. In view mode, cells that cannot bind because of a setup problem show **No data** on their hover card and add nothing to the problem icon.
 
 ## Option: Show problems
 
@@ -34,6 +34,7 @@ In the **View** group of the panel options, **Show problems** (`problems.show`) 
 - Turn **Show problems** off to hide **data problems** (the problem icon hides in view mode). The cell colours and the legend stay.
 - In panel edit, **setup problems** still show when **Show problems** is off, so the author can still see broken bindings.
 - Saved panels that used the earlier **Status summary rows** (`summary.maxRows`) option keep their setting: `0` reads as off, and any other number reads as on.
+- `problems.show` wins. When a saved panel has `problems.show` and also `summary.maxRows`, the panel uses `problems.show` and ignores `summary.maxRows`.
 
 ## Problem reference
 
@@ -74,6 +75,20 @@ When a query fails, the status failure and query failure merge into one problem 
 | `The panel request failed: {n} cells have no data`              | error    | The panel request failed with one error that names no query.           | Run each query in Explore to find the one that fails.       |
 
 When several queries fail on one datasource, the short line uses `{k} queries` (or `queries`) in place of `query {refId}`. When no bound cell uses a failed query, the cell count is omitted (see `Query {refId} fails and no cell uses it` below).
+
+The details of a failed-query problem give the cause in plain words, then the failed queries with their expressions, then the Grafana error text once, then one action. For example:
+
+```text
+VictoriaMetrics is not reachable: 2 cells have no data
+Grafana cannot find the host of VictoriaMetrics.
+Queries:
+• query wan_tx: rate(node_network_transmit_bytes_total{device=~"pppoe|wan1"}[1m]) * 8
+• query wan_rx: rate(node_network_receive_bytes_total{device=~"pppoe|wan1"}[1m]) * 8
+Error: Post "http://victoriametrics:8428/api/v1/query_range": dial tcp: lookup victoriametrics: no such host
+Make sure that the URL in the datasource settings is correct.
+```
+
+The expressions show with the dashboard variables applied. The macros of the datasource (for example `$__rate_interval`) stay as written. A datasource given as a variable (`${ds}`) shows the name of the datasource that the variable selects.
 
 ### Setup problems (panel edit only)
 

@@ -51,7 +51,7 @@ The icon of a node is the cell with `pg-kind="node-icon"` and `pg-of="<node pg-i
 
 ### Colour legend
 
-A small legend in a corner of the panel shows each colour that the bound cells can show now, with its threshold or its text. The panel makes it from the colour settings above. You do not configure the scales.
+The **colour legend** is a small legend in a corner of the panel. It shows each colour that the bound cells can show now, with its threshold or its text. The panel makes it from the colour settings above. You do not configure the scales. It is not the symbol legend that a diagram can draw itself (see "Symbol legend inside the diagram" below).
 
 ![Colour legend of the demo network](images/colour-legend.png)
 
@@ -71,7 +71,7 @@ The legend shows all blocks. When they do not fit in half of the panel height, t
 
 Move the pointer on a swatch, a gradient bar or a segment of the link load bar, or focus it with Tab: the elements in that band stay visible and the other elements of the legend dim. Move the pointer away, or move the focus, to show all elements again. On a phone, which has no hover, tap an entry to show its elements. Tap the same entry again, or tap anywhere else, to show all elements again. The dim uses one CSS class on the diagram, so it is cheap on a large diagram. It does not change a pinned card or the link colour overlays.
 
-**Legend rows inside the diagram.** A portograph diagram draws its own legend with one row for each node symbol (for example `router`). The panel links such a row to its nodes when the node cells carry the attribute `data-meta-pg-symbol` with the same symbol name as the row (`pg-legendRow~symbol:router` matches `data-meta-pg-symbol="router"`). Then the pointer, the keyboard focus (Tab) or a tap on the row, its swatch or its tile shows the nodes of that symbol, with their icons and descriptions, and dims the other nodes that have a symbol. A diagram without the attribute does not change: its rows do nothing. In the demo network, the provider and proxy nodes of the L3 diagram carry it.
+**Symbol legend inside the diagram.** A portograph diagram draws its own **symbol legend**, with one row for each node symbol (for example `router`). This legend is a part of the SVG. It is not the colour legend, and the options of the **Legend** group do not change it. The panel links such a row to its nodes when the node cells carry the attribute `data-meta-pg-symbol` with the same symbol name as the row (`pg-legendRow~symbol:router` matches `data-meta-pg-symbol="router"`). Then the pointer, the keyboard focus (Tab) or a tap on the row, its swatch or its tile shows the nodes of that symbol, with their icons and descriptions, and dims the other nodes that have a symbol. A diagram without the attribute does not change: its rows do nothing. In the demo network, the provider and proxy nodes of the L3 diagram carry it.
 
 ![Elements below 60 % load highlighted](images/legend-highlight.png)
 
@@ -96,7 +96,7 @@ The options are in the **Legend** group:
 | Start collapsed          | `legend.collapsed` | Default on: the legend starts as a chip. Off: it starts open.                             |
 | Show last data timestamp | `legend.timestamp` | Default on. See [Last data timestamp](#last-data-timestamp). It does not need the legend. |
 
-A saved panel without `legend.collapsed` starts collapsed. A saved panel without `legend.timestamp` shows the timestamp. Version 1.3.0 removed the option **Maximum scales** (`legend.maxBlocks`). The panel ignores a saved `legend.maxBlocks`.
+A saved panel without `legend.collapsed` starts collapsed. A saved panel without `legend.timestamp` shows the timestamp. Version 1.3.0 removed the option **Maximum scales** (`legend.maxBlocks`). It is not a setting any more: the panel ignores a saved `legend.maxBlocks`, and the colour legend shows all blocks and scrolls.
 
 In the panel JSON:
 
