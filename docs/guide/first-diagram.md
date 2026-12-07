@@ -25,7 +25,7 @@ This guide makes a small diagram by hand. It has two nodes and one link. Two que
 5. Give the link a capacity. Select the link and press Ctrl+M. This opens **Edit Data**. Type `cap`, select **Add Property**, type `100M` and select **Apply**.
 6. Select **Diagram** > **Save & Exit**.
 
-The attribute `cap` is the capacity of the link: 100 Mbit/s. See [Capacity](links.md#capacity). The inspector of step 4 cannot write `cap`. Draw.io gives each cell an `id`. You do not need to set it. The label is the text of the cell. See [Cell attributes](bindings.md#cell-attributes).
+The attribute `cap` is the capacity of the link: 100 Mbit/s. See [Capacity](links.md#capacity). You can also add or edit `cap` later from the **Attributes** list of the inspector in step 4. Draw.io gives each cell an `id`. You do not need to set it. The label is the text of the cell. See [Cell attributes](bindings.md#cell-attributes).
 
 Select the cell before you press Ctrl+M. When nothing is selected, **Edit Data** changes the page and not a cell.
 

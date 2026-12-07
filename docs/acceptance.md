@@ -138,31 +138,31 @@ GRAFANA_URL=<url> npx playwright test --project=matrix --project=plugin --worker
 
 The smallest useful smoke is `grafana13-sandbox-csp` with the specs of the two editors and of the view-mode load: `tests/editor.spec.ts`, `tests/split-editor.spec.ts` and `tests/no-drawio.spec.ts`. **Draw before data** and **Fit height** read private Grafana scene objects, and the sandbox can block them. Then they do nothing, by design, so their specs are not a part of the smoke. The sandbox settings are `GF_SECURITY_ENABLE_FRONTEND_SANDBOX_FOR_PLUGINS=simnv-drawiomap-panel` and `GF_FEATURE_TOGGLES_ENABLE=pluginsFrontendSandbox`.
 
-The last recorded isolation runs are on Grafana 12.4.13 and 13.2.4 (Part 2, "Isolation variants"). No run on 12.4.16 or 13.3.2 is recorded yet.
+The latest isolation checks on Grafana 13.3.2 are recorded in [Current-head verification](#current-head-verification) below; older 12.4.13 and 13.2.4 records remain in Part 2 ("Isolation variants").
 
 ### Current-head verification
 
-**Status: Pending current release verification.** Nobody has recorded a run of the checks below on the current HEAD. Run the gate on `main`, then write the commit, the date and the real output into this table. Until then, no row is a pass.
+Measured on `main` after completing Waves 0–3 (`cdf5e0e` plus this record commit; code unchanged):
 
-- Commit: pending
-- Date: pending
-- Machine and Node version: pending
+- Commit: `cdf5e0e` (code unchanged by this acceptance record commit)
+- Date: `2026-12-07`
+- Machine and Node version: macOS `arm64`, Node `v26.14.0`
 
-| Check                                 | Command                                                            | Result                               |
-| ------------------------------------- | ------------------------------------------------------------------ | ------------------------------------ |
-| Types                                 | `npm run typecheck`                                                | Pending current release verification |
-| Lint, format, import boundaries       | `npm run lint`                                                     | Pending current release verification |
-| Unit suite                            | `npm test`                                                         | Pending current release verification |
-| Bench lane                            | `npm run test:bench`                                               | Pending current release verification |
-| Privacy                               | `npm run check:privacy`                                            | Pending current release verification |
-| Build and bundle (raw and gzip size)  | `npm run build && npm run check:bundle`                            | Pending current release verification |
-| Package (zip size)                    | `npm run package`                                                  | Pending current release verification |
-| E2E, `matrix` on 12.3.11              | `npm run e2e:12.3`                                                 | Pending current release verification |
-| E2E, `matrix` on 12.4.16              | `npm run e2e:12`                                                   | Pending current release verification |
-| E2E, `matrix` and `plugin` on 13.3.2  | `npm run e2e:13`                                                   | Pending current release verification |
-| E2E, `plugin` on 12.4.16 and WebKit   | `npm run e2e:release`                                              | Pending current release verification |
-| Isolation smoke, 13.3.2 sandbox + CSP | `grafana13-sandbox-csp`, see [Isolation checks](#isolation-checks) | Pending current release verification |
-| Isolation, the other four services    | see [Isolation checks](#isolation-checks)                          | Pending current release verification |
+| Check                                 | Command                                                            | Result                                                                                                                                                                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Types                                 | `npm run typecheck`                                                | Pass (`tsc --noEmit`, 0 errors)                                                                                                                                                                                                              |
+| Lint, format, import boundaries       | `npm run lint`                                                     | Pass (ESLint, Prettier, `check:imports`: `importCycles`, `layerOrder` with 0 upward exceptions, fail-closed `viewChunk`; 3 files, 10 tests)                                                                                                  |
+| Unit suite                            | `npm test`                                                         | Pass (166 passed, 1 skipped of 167 files; 3,752 passed, 1 skipped of 3,753 tests in 12.35 s)                                                                                                                                                 |
+| Bench lane                            | `npm run test:bench`                                               | Pass (7 files, 40 tests in 6.65 s: `v4 bind` 2.199 ms median, inferred 2.698 ms, 565 link halves 10.890 ms, hover focus 2.099 ms/switch with 0 forced layouts, 1-link label cut 1.396 ms, near-link 0.44 µs/move, cache hit 0.00 ms)         |
+| Privacy                               | `npm run check:privacy`                                            | Pass (exit 0)                                                                                                                                                                                                                                |
+| Build and bundle (raw and gzip size)  | `npm run build && npm run check:bundle`                            | Pass (`dist/module.js` 377,250 B raw, 117,357 B gzip -9; `dist/yaml.js` 102,940 B; `dist/setup-problems.js` 5,417 B; pinned `@grafana/react-detect` 0.8.3 clean; `bundle OK`)                                                                |
+| Package (zip size)                    | `npm run package`                                                  | Pass (`artifacts/simnv-drawiomap-panel-1.9.0.zip`: 20,179,490 B; `dist/` 47,104 KB in 2,346 files)                                                                                                                                           |
+| E2E, `matrix` on 12.3.11              | `npm run e2e:12.3`                                                 | Pass (44 passed in 35.1 s)                                                                                                                                                                                                                   |
+| E2E, `matrix` on 12.4.16              | `npm run e2e:12`                                                   | Pass (44 passed in 34.7 s)                                                                                                                                                                                                                   |
+| E2E, `matrix` and `plugin` on 13.3.2  | `npm run e2e:13`                                                   | Pass (160 passed in 1.6 m)                                                                                                                                                                                                                   |
+| E2E, WebKit on 13.3.2                 | `npm run e2e:webkit`                                               | Pass (34 passed, 3 skipped in 27.9 s; `plugin` on 12.4.16 via `npm run e2e:release` remains pending for release tag)                                                                                                                         |
+| Isolation smoke, 13.3.2 sandbox + CSP | `grafana13-sandbox-csp`, see [Isolation checks](#isolation-checks) | 12/13 passed (`editor`, `no-drawio`, and 6/7 `split-editor` `@matrix` passed; phone tab focus test P3.13 failed on sandbox `document.activeElement` boundary)                                                                                |
+| Isolation, the other 13.3.2 services  | `grafana13-csp`, `grafana13-subpath`, `grafana13-sandbox`          | `grafana13-csp` Pass (14/14 in 12.1 s); `grafana13-subpath` Pass (14/14 in 12.6 s); `grafana13-sandbox` 12/14 (`fit-height` failed closed by design without `__grafanaSceneContext`, phone P3.13 sandbox focus); `grafana12-sandbox` pending |
 
 ## Part 2: Historical evidence
 
