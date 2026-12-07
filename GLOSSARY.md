@@ -41,6 +41,14 @@ _Avoid_: setting (when naming a specific query binding).
 The label matchers on a binding use that select which query series belong to a cell.
 _Avoid_: selector, pattern.
 
+**Bound cell**:
+What one bind found for one cell: its effective binding class, its bound uses and the patch that paints it. A configured cell that cannot bind has only the patch that paints it as unavailable. The type is `BoundCell` in `src/binding/bind.ts`.
+_Avoid_: resolved cell, cell entry.
+
+**Bound use**:
+One binding use of one bound cell with what the bind found for it: the query state of its refId, the series that its match block selects, or the reason why the use is not usable. The card, the chart regions and the inspector read it and derive nothing again. The type is `BoundUse` in `src/binding/bind.ts`.
+_Avoid_: resolved use. Do not say "binding use" for the result of a bind: a binding use is the config entry.
+
 ## Links, data and status
 
 **Drawn end**:
@@ -59,6 +67,10 @@ Which traffic counter direction (`up` or `down`) a link half displays, determine
 **Directional capacity**:
 The maximum rate denominator resolved for one link half to compute utilisation.
 _Avoid_: field Max, link width, utilisation.
+
+**Query state**:
+The state of the panel queries for one panel data object: for each refId, `loading`, `ready`, `empty` or `error`, with its frames, its series and its errors. The panel reads it one time for each data object (`PanelQueries` in `src/query/panelQueries.ts`), and the bind, the cards, the problems and the bindings editor all use that one reading. A query that completed an earlier load keeps its empty result during a refresh.
+_Avoid_: query snapshot (the state of one refId only), panel snapshot, saved dashboard.
 
 **Status state**:
 The health state of a cell derived from its status query: `normal`, `warning`, `critical`, `down`, `missing`, or `stale`.
@@ -93,7 +105,7 @@ _Avoid_: bindings popup, split editor.
 ## Reports and problems
 
 **Report entry**:
-One typed finding produced while validating or binding a diagram, config, and query data. Some entries appear only in the match report; others surface as setup problems.
+One typed finding produced while validating or binding a diagram, config, and query data. Some entries appear only in the match report; others surface as setup problems. One catalogue (`src/problems/catalogue.ts`) holds the short line, the cause and the fix of each entry kind for every reader. The entry types are in `src/config/report.ts`.
 _Avoid_: notice.
 
 **Match report**:
@@ -108,10 +120,10 @@ The urgency level of a problem (`error`, `warning`, or `stale`), used to rank pr
 _Avoid_: status state.
 
 **Data problem**:
-A problem that comes from live data at view time: a failed query used by the diagram, or a group of cells with the same severity, cause, and query (for example "3 cells show old data (query A)"). Shown to viewers unless `Show problems` is turned off.
+A problem that comes from live data at view time. Cell problems are grouped by severity, kind (the cause) and query, for example "3 cells show old data: query A". Failed queries that a cell uses are grouped by datasource and cause. Shown to every viewer, in view mode and in panel edit, only while the option **Show problems** (`problems.show`) is on.
 
 **Setup problem**:
-A problem that only the dashboard author can fix: a config or diagram attribute error, or a failed query unused by any binding. Shown only in panel edit.
+A problem for the dashboard author: an error in the binding config or in a cell attribute, or a failed query that no cell uses. Shown only in panel edit, also when **Show problems** is off. "For the author" is a rule about who sees it: the cause of an unused failed query can be outside the dashboard.
 
 **Problem icon**:
 The floating triangle in the top-left corner of the panel. Its number is the count of the problems in the list, its colour is the worst severity. It opens the problem list. It never moves the diagram.

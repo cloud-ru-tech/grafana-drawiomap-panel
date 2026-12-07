@@ -1,5 +1,9 @@
 # Binding model v4: classes, keys on the cells, a YAML editor
 
+> Historical design record. Three parts of it are superseded, and the body below is not rewritten:
+> the status band and the warning badge (sections 3.4 and 5, amendment A1) are now the problem icon and the problem list, see `docs/guide/problems.md`;
+> the two-version test matrix is now Grafana 12.3, 12.4 and 13.3, see `docs/acceptance.md`, Part 1; ADR 0005 and ADR 0006 (`docs/adr/`) record the saved config, the draft conflicts, the layer order and the view chunk boundary.
+
 - Status: draft, revision 4 after review round 3, 2026-10-29. Not approved.
 - Decisions: the user settled the design on 2026-10-28 (the consumer team's planning note "drawiomap-bindings
   decisions", items 1–26), amended it after review round 1 (amendments A1–A13 of the same note) and after
