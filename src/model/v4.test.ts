@@ -6,9 +6,12 @@ import {
   parseConfig,
   type ArrowStyle,
   type ClassConfig,
+  type LinkLabelMode,
   type MatchBlock,
   type OverrideConfig,
   type ParsedConfig,
+  type RowConfig,
+  type RowKind,
 } from './v4';
 
 const schemaEntries = (entries: ReportEntry[] | undefined) => (entries ?? []).filter((e) => e.kind === 'schema');
@@ -285,6 +288,12 @@ describe('the schema types', () => {
     expectTypeOf<ArrowStyle>().toEqualTypeOf<'point' | 'triangle' | 'none'>();
     expectTypeOf<ClassConfig['arrow']>().toEqualTypeOf<ArrowStyle | undefined>();
     expectTypeOf<OverrideConfig['arrow']>().toEqualTypeOf<ArrowStyle | undefined>();
+  });
+
+  it('keeps the shared root types (types.ts) equal to the schema', () => {
+    expectTypeOf<RowConfig['kind']>().toEqualTypeOf<RowKind>();
+    expectTypeOf<NonNullable<ClassConfig['linkLabel']>>().toEqualTypeOf<LinkLabelMode>();
+    expectTypeOf<LinkLabelMode>().toEqualTypeOf<'none' | 'value' | 'percent'>();
   });
 
   it('types the match schema as MatchBlock', () => {

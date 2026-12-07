@@ -17,7 +17,7 @@ import { effectiveClass } from '../binding/classes';
 import { bindContextFor } from '../binding/context';
 import { createRegexCache, parseMatchBlock, resolveBlock } from '../binding/matcher';
 import { statusOfUse } from '../binding/statusEval';
-import { toBitsPerSecond } from '../binding/units';
+import { toBitsPerSecond } from '../query/units';
 import { resolveUrl } from '../interact/links';
 import type { BindingConfig, MatchBlock } from '../model/v4';
 import { validateConfig } from '../model/validate';

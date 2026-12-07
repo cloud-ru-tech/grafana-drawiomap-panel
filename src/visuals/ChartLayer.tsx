@@ -26,7 +26,7 @@ import { SparklineView } from './SparklineView';
 import { BarGaugeView } from './BarGaugeView';
 import { MirrorSparkline } from './MirrorSparkline';
 import { LINE_HEIGHT, plotHeightOf, StaleHint, TWO_LINES, ValueLine } from './StaleHint';
-import { useClock } from './useSampleStale';
+import { useClock } from '../util/useSampleStale';
 
 /** The diagram that the regions sit on: each region fills the box of its cell. */
 interface StageProps {

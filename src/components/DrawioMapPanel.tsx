@@ -32,7 +32,7 @@ import { CornerControls, cornerRowHeight } from './CornerControls';
 import { Legend } from '../legend/Legend';
 import { buildLegend } from '../legend/model';
 import { LEGEND_STAGE_CSS } from '../legend/highlight';
-import { currentAddress, subscribe } from '../editor/popup/popupBus';
+import { currentAddress, subscribe } from '../util/popupBus';
 import { LazyBindingsPopup } from './LazyBindingsPopup';
 
 /** The address of the open edit session of this panel, or an empty string when the panel is not in panel edit. */

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Button, Tooltip } from '@grafana/ui';
-import { currentAddress, requestOpen } from '../editor/popup/popupBus';
+import { currentAddress, requestOpen } from '../util/popupBus';
 
 /**
  * The "Edit bindings" button of the Bindings option: it opens the split editor of the panel in this editor session.

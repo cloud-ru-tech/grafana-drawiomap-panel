@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LazyConfigYamlEditor } from './LazyConfigYamlEditor';
-import { currentAddress, subscribe } from '../editor/popup/popupBus';
+import { currentAddress, subscribe } from '../util/popupBus';
 import type { Diagram, Options } from '../types';
 
 // @grafana/ui reads matchMedia (uPlot) and localStorage (logger) when it loads. This jsdom setup has neither.

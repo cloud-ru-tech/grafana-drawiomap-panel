@@ -17,7 +17,7 @@ import { SparklineView, type HistoryChart } from '../visuals/SparklineView';
 import { MirrorSparkline } from '../visuals/MirrorSparkline';
 import { ChartHover, hoverSeriesOf } from '../visuals/ChartHover';
 import { placeTooltip } from '../visuals/tooltipPlace';
-import { useClock } from '../visuals/useSampleStale';
+import { useClock } from '../util/useSampleStale';
 import { isPast } from '../binding/status';
 
 /** Panels narrower than this show the pinned or hover card as a sheet at the bottom of the viewport. */

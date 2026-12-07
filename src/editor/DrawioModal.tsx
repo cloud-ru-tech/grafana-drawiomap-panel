@@ -17,7 +17,7 @@ import {
 } from './protocol';
 import { inflatePages } from './inflate';
 import { useOverlay } from './popup/overlayStack';
-import { dialogModalClass } from './dialogSize';
+import { dialogModalClass } from '../util/dialogSize';
 import { editorFileReply, parseFileRequest, readEditorFile } from './files';
 import { bundledEditorBase, editorTarget } from './target';
 import {

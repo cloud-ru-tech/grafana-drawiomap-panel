@@ -7,7 +7,7 @@ import { atClock } from '../binding/freshness';
 import { validateConfig } from '../model/validate';
 import type { CellIndex, LinkWidthOptions, PatchMap } from '../types';
 import { settledRefIds, updateSettled } from '../query/panelQueries';
-import { useClock } from '../visuals/useSampleStale';
+import { useClock } from '../util/useSampleStale';
 
 /** The inputs of the panel and of the bindings editor: the diagram, the config, the data and the display options. */
 export interface BoundDiagramInputs {

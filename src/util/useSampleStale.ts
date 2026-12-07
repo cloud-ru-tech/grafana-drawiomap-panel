@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 /** The largest delay a timer takes; a longer wait wakes up and sets the timer again. */
 const MAX_TIMER_MS = 2147483647;
 
+/** The one test of a deadline against the clock: a sample is stale after `sampleAt + staleAfterMs`, not at it. */
+export const isPast = (deadline: number, now: number): boolean => now > deadline;
+
 /**
  * The clock, read again after each deadline passes. `isPast(deadline, now)` is the test every caller makes. One
  * timer at most. The effect compares the stored read with the real clock: a deadline between the two (it passed before anyone read the clock, or the clock went backwards) is

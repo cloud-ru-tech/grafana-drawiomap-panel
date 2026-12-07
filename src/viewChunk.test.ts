@@ -17,12 +17,7 @@ const EDIT_ONLY = [
   'problems/setupProblems.ts',
 ];
 
-const VIEW_SAFE_SHIMS = new Set([
-  'editor/dialogSize.ts',
-  'editor/lazyChunk.tsx',
-  'editor/popup/popupBus.ts',
-  'options/lazyEditors.tsx',
-]);
+const VIEW_SAFE_SHIMS = new Set(['editor/lazyChunk.tsx', 'options/lazyEditors.tsx']);
 
 /** Each file of the main chunk, with the import chain from module.ts that reaches it. */
 function mainChunk(dir = SRC): Map<string, string[]> {

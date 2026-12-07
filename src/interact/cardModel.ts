@@ -21,7 +21,7 @@ import { NO_DATA_LABEL, statusShortText } from '../binding/statusText';
 import { linkFeeds } from '../binding/linkFeeds';
 import { isAllowedUrl, opensApp } from '../binding/url';
 import { directionHistory, shownField } from '../binding/rowData';
-import { defaultReduce } from '../binding/units';
+import { defaultReduce } from '../query/units';
 import { reduceAcross, unitFactors } from '../query/reduce';
 import type { Series } from '../query/snapshot';
 import type { ChartConfig, RowConfig } from '../model/v4';

@@ -40,7 +40,7 @@ import type { StaleAge, Status, StatusProblemKind } from './status';
 import { NO_DATA_TEXT, statusOfUse } from './statusEval';
 import { directionHistory, shownField } from './rowData';
 import { resolveLink, resolveTemplate, type TemplateScope } from './template';
-import { defaultReduce } from './units';
+import { defaultReduce } from '../query/units';
 import { fieldPath, LINK_FIELDS, listUses, type Use } from './uses';
 
 export interface BindInput {

@@ -21,8 +21,6 @@ const LAYERS = [
 
 // Existing violations only. Delete each exception when its import is removed or moved down.
 const KNOWN_UPWARD_EDGES = [
-  'components/DrawioMapPanel.tsx -> editor/popup/popupBus.ts',
-  'components/LazyBindingsPopup.tsx -> editor/dialogSize.ts',
   'components/LazyBindingsPopup.tsx -> editor/lazyChunk.tsx',
   'components/LazyBindingsPopup.tsx -> editor/popup/index.ts',
   'editor/popup/SplitEditor.tsx -> options/StarterNotice.tsx',
@@ -31,7 +29,6 @@ const KNOWN_UPWARD_EDGES = [
   'interact/Card.tsx -> visuals/MirrorSparkline.tsx',
   'interact/Card.tsx -> visuals/SparklineView.tsx',
   'interact/Card.tsx -> visuals/tooltipPlace.ts',
-  'interact/Card.tsx -> visuals/useSampleStale.ts',
   'interact/cardModel.ts -> visuals/SparklineView.tsx',
   'interact/cardModel.ts -> visuals/domain.ts',
   'interact/useCardState.ts -> visuals/ChartHover.tsx',
@@ -41,15 +38,9 @@ const KNOWN_UPWARD_EDGES = [
   'model/validate.ts -> binding/report.ts',
   'model/validate.ts -> binding/template.ts',
   'options/DiagramEditor.tsx -> editor/DrawioModal.tsx',
-  'options/EditBindingsButton.tsx -> editor/popup/popupBus.ts',
   'options/LazyConfigYamlEditor.tsx -> editor/lazyChunk.tsx',
   'options/lazyEditors.tsx -> editor/lazyChunk.tsx',
-  'query/reduce.ts -> binding/units.ts',
   'query/seriesIndex.ts -> binding/report.ts',
-  'stage/useBoundDiagram.ts -> visuals/useSampleStale.ts',
-  'stage/useStagePaint.ts -> visuals/useOsDark.ts',
-  'types.ts -> binding/status.ts',
-  'types.ts -> model/v4.ts',
   'visuals/ChartLayer.tsx -> interact/cardModel.ts',
 ];
 

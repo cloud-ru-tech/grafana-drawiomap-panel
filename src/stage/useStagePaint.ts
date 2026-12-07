@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { type PaintOptions, stagePainter } from '../render/paintStage';
 import type { PatchMap } from '../types';
-import { useOsDark } from '../visuals/useOsDark';
+import { useOsDark } from '../util/useOsDark';
 import type { Stage } from './useStage';
 
 /**
