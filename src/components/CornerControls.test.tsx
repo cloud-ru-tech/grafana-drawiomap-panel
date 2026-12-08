@@ -19,6 +19,7 @@ vi.mock('@grafana/ui', () => ({
   Icon: (props: { name?: string }) => <span data-icon={props.name} />,
   IconButton: (props: {
     'aria-label'?: string;
+    'aria-disabled'?: boolean | 'true' | 'false';
     tooltip?: string;
     'data-testid'?: string;
     disabled?: boolean;
@@ -26,6 +27,7 @@ vi.mock('@grafana/ui', () => ({
   }) => (
     <button
       aria-label={props['aria-label'] ?? props.tooltip}
+      aria-disabled={props['aria-disabled']}
       data-testid={props['data-testid']}
       disabled={props.disabled}
       onClick={props.onClick}
@@ -465,6 +467,9 @@ describe('zoom controls in the corner row', () => {
     expect(onZoomIn).toHaveBeenCalledTimes(1);
     expect(onZoomOut).toHaveBeenCalledTimes(1);
 
+    act(() => zoomIn.focus());
+    expect(document.activeElement).toBe(zoomIn);
+
     view.rerender(
       <CornerControls
         zoomed
@@ -483,7 +488,13 @@ describe('zoom controls in the corner row', () => {
     );
     const reset = screen.getByRole('button', { name: 'Reset zoom' });
     expect(group.contains(reset)).toBe(true);
-    expect((screen.getByRole('button', { name: 'Zoom in' }) as HTMLButtonElement).disabled).toBe(true);
+    const zoomInAtLimit = screen.getByRole('button', { name: 'Zoom in' }) as HTMLButtonElement;
+    // aria-disabled keeps keyboard focus on the button at the zoom limit while blocking clicks
+    expect(zoomInAtLimit.getAttribute('aria-disabled')).toBe('true');
+    expect(zoomInAtLimit.disabled).toBe(false);
+    expect(document.activeElement).toBe(zoomInAtLimit);
+    fireEvent.click(zoomInAtLimit);
+    expect(onZoomIn).toHaveBeenCalledTimes(1);
     fireEvent.click(reset);
     expect(onReset).toHaveBeenCalledTimes(1);
 
