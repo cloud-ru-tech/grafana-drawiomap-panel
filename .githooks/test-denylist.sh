@@ -17,9 +17,9 @@ check() { # description, command...
 # Synthetic denylist in a path that contains a marker, to prove the path is never printed.
 mkdir -p "$root/SYNTHMARK"
 printf '# comment\n\nSYNTHTERM\n' > "$root/SYNTHMARK/denylist"
-SIMNV_PANEL_DENYLIST="$root/SYNTHMARK/denylist"
-export SIMNV_PANEL_DENYLIST
-export SIMNV_PANEL_SKIP_PUSH_TESTS=1
+CLOUDRU_PANEL_DENYLIST="$root/SYNTHMARK/denylist"
+export CLOUDRU_PANEL_DENYLIST
+export CLOUDRU_PANEL_SKIP_PUSH_TESTS=1
 
 newrepo() {
   r="$root/repo-$1"
@@ -139,7 +139,7 @@ h1=/Users
 h2=aa:bb:cc:dd:ee
 printf 'p %s/someone/x\nm %s:ff\n' "$h1" "$h2" > g.txt
 git add g.txt
-out="$root/h.out"; env SIMNV_PANEL_DENYLIST="$root/none" sh "$hooks/check-denylist.sh" > "$out" 2>&1; rc=$?
+out="$root/h.out"; env CLOUDRU_PANEL_DENYLIST="$root/none" sh "$hooks/check-denylist.sh" > "$out" 2>&1; rc=$?
 check "h: generic patterns block without private file" test $rc -eq 1
 check "h: home path line" has "privacy: g.txt:1"
 check "h: mac line" has "privacy: g.txt:2"

@@ -11,7 +11,7 @@
   "panels": [
     {
       "id": 1,
-      "type": "simnv-drawiomap-panel",
+      "type": "cloudru-drawiomap-panel",
       "title": "demo-lab L3",
       "gridPos": { "x": 0, "y": 0, "w": 24, "h": 18 },
       "datasource": { "type": "prometheus", "uid": "victoriametrics" },
@@ -94,7 +94,7 @@
     },
     {
       "id": 2,
-      "type": "simnv-drawiomap-panel",
+      "type": "cloudru-drawiomap-panel",
       "title": "hand-drawn",
       "gridPos": { "x": 0, "y": 18, "w": 12, "h": 10 },
       "datasource": { "type": "prometheus", "uid": "victoriametrics" },
@@ -111,7 +111,7 @@
     },
     {
       "id": 4,
-      "type": "simnv-drawiomap-panel",
+      "type": "cloudru-drawiomap-panel",
       "title": "v4 chart regions",
       "gridPos": {
         "x": 0,

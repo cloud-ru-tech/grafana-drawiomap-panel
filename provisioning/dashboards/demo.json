@@ -39,7 +39,7 @@
   "panels": [
     {
       "id": 1,
-      "type": "simnv-drawiomap-panel",
+      "type": "cloudru-drawiomap-panel",
       "title": "demo-lab L3",
       "gridPos": {
         "x": 0,
@@ -527,7 +527,7 @@
     },
     {
       "id": 2,
-      "type": "simnv-drawiomap-panel",
+      "type": "cloudru-drawiomap-panel",
       "title": "hand-drawn",
       "gridPos": {
         "x": 0,
@@ -606,7 +606,7 @@
     },
     {
       "id": 4,
-      "type": "simnv-drawiomap-panel",
+      "type": "cloudru-drawiomap-panel",
       "title": "v4 chart regions",
       "gridPos": {
         "x": 0,
@@ -698,7 +698,7 @@
     {
       "id": 3,
       "title": "Sanitized authoring topology",
-      "type": "simnv-drawiomap-panel",
+      "type": "cloudru-drawiomap-panel",
       "gridPos": {
         "x": 0,
         "y": 40,

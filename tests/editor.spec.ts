@@ -34,7 +34,7 @@ test('edit mode opens the bundled draw.io editor, saves, and the panel updates',
   await expect(page.getByTestId('dmap-editor-modal')).not.toContainText('Move or resize');
   const frameEl = page.getByTestId('dmap-editor-frame');
   await expect(frameEl).toBeAttached();
-  await expect(frameEl).toHaveAttribute('srcdoc', /public\/plugins\/simnv-drawiomap-panel\/drawio\//);
+  await expect(frameEl).toHaveAttribute('srcdoc', /public\/plugins\/cloudru-drawiomap-panel\/drawio\//);
   // Opaque origin: an iframe sandbox without allow-same-origin.
   const sandbox = (await frameEl.getAttribute('sandbox')) ?? '';
   expect(sandbox.split(' ')).toContain('allow-scripts');

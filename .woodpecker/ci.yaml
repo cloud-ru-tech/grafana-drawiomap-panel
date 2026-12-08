@@ -73,9 +73,9 @@ steps:
       - chmod -R a+rX ci/plugins-123
       - chmod g+w ci/plugins-123
       # The e2e tests use the files that the package step packed.
-      - diff -r dist ci/plugins/simnv-drawiomap-panel
-      - diff -r dist ci/plugins-13/simnv-drawiomap-panel
-      - diff -r dist ci/plugins-123/simnv-drawiomap-panel
+      - diff -r dist ci/plugins/cloudru-drawiomap-panel
+      - diff -r dist ci/plugins-13/cloudru-drawiomap-panel
+      - diff -r dist ci/plugins-123/cloudru-drawiomap-panel
 
   - name: victoriametrics
     image: victoriametrics/victoria-metrics:v1.126.0
@@ -99,7 +99,7 @@ steps:
     image: grafana/grafana:12.3.11
     detach: true
     environment:
-      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: simnv-drawiomap-panel
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: cloudru-drawiomap-panel
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
       GF_DEFAULT_APP_MODE: development
@@ -117,7 +117,7 @@ steps:
     # The same GF_* settings as x-grafana-env in docker-compose.yaml. Keep the image versions the same as the
     # images of grafana123, grafana12 and grafana13 in docker-compose.yaml.
     environment:
-      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: simnv-drawiomap-panel
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: cloudru-drawiomap-panel
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
       GF_DEFAULT_APP_MODE: development
@@ -133,7 +133,7 @@ steps:
     image: grafana/grafana:13.3.2
     detach: true
     environment:
-      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: simnv-drawiomap-panel
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: cloudru-drawiomap-panel
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
       GF_DEFAULT_APP_MODE: development

@@ -56,7 +56,7 @@ export class FakePanel extends FakeNode {
 }
 
 /** The scene of a dashboard with one panel of this plugin, as Grafana 12 and 13 build it: root > grid > item > panel. */
-export function fakeDashboard(options: Record<string, unknown> = {}, pluginId = 'simnv-drawiomap-panel') {
+export function fakeDashboard(options: Record<string, unknown> = {}, pluginId = 'cloudru-drawiomap-panel') {
   const runner = new FakeRunner({ queries: [{ refId: 'A' }] });
   const transformer = new FakeTransformer({ transformations: [], $data: runner });
   const panel = new FakePanel({ key: 'panel-1', pluginId, options, $data: transformer });

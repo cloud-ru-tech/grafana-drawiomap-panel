@@ -12,7 +12,7 @@ set -euo pipefail
 DRAWIO_VERSION=32.4.1
 DRAWIO_SHA256=b83663313ccdecef6581476a7eaa96750bccf1bfdc3768981eb5d95e94be7820
 # Increase when the output of this script changes for the same draw.io version: --if-missing then vendors again.
-VENDOR_REVISION=3
+VENDOR_REVISION=4
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cache="$root/.drawio/cache"
@@ -84,7 +84,7 @@ cat >"$out/js/PreConfig.js" <<'EOF'
 /**
  * Copyright (c) 2006-2024, JGraph Holdings Ltd
  * Copyright (c) 2006-2024, draw.io AG
- * Changed by simnv-drawiomap-panel: offline configuration for the bundled editor.
+ * Changed by cloudru-drawiomap-panel: offline configuration for the bundled editor.
  */
 window.DRAWIO_PUBLIC_BUILD = true;
 window.EXPORT_URL = null;
@@ -110,7 +110,7 @@ cat >"$out/js/PostConfig.js" <<'EOF'
 /**
  * Copyright (c) 2006-2024, JGraph Holdings Ltd
  * Copyright (c) 2006-2024, draw.io AG
- * Changed by simnv-drawiomap-panel: offline configuration for the bundled editor.
+ * Changed by cloudru-drawiomap-panel: offline configuration for the bundled editor.
  */
 window.ICONSEARCH_PATH = null;
 window.ICON_SERVICE_PATH = null;
@@ -168,9 +168,9 @@ cat >"$out/NOTICE" <<EOF
 This directory contains draw.io $DRAWIO_VERSION (https://github.com/jgraph/drawio),
 Copyright JGraph Holdings Ltd and draw.io AG, licensed under the Apache License 2.0 (LICENSE).
 Source: https://github.com/jgraph/drawio/releases/download/v$DRAWIO_VERSION/draw.war (sha256 $DRAWIO_SHA256).
-simnv-drawiomap-panel changed js/PreConfig.js, js/PostConfig.js and js/bootstrap.js, converted
+cloudru-drawiomap-panel changed js/PreConfig.js, js/PostConfig.js and js/bootstrap.js, converted
 resources/dia*.txt to script files (resources/dia*.txt.js), and removed files that embed mode does
-not use (see scripts/vendor-drawio.sh). js/dmap-shim.js is part of simnv-drawiomap-panel.
+not use (see scripts/vendor-drawio.sh). js/dmap-shim.js is part of cloudru-drawiomap-panel.
 Third-party licenses of bundled libraries are in the license headers of the files and in the
 LICENSE files of their directories.
 draw.io is a trademark of JGraph Holdings Ltd. This plugin is not affiliated with or endorsed by JGraph.

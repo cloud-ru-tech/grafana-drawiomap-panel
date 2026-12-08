@@ -13,7 +13,7 @@ set -euo pipefail
 host=${STACK_HOST:-localhost}
 vm=${VM_URL:-"http://$host:${VM_PORT:-8428}"}
 timeout=${WAIT_TIMEOUT:-180}
-plugin=simnv-drawiomap-panel
+plugin=cloudru-drawiomap-panel
 grafanas=()
 if [ $# -gt 0 ]; then
   for port in "$@"; do grafanas+=("http://$host:$port"); done

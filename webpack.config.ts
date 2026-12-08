@@ -34,7 +34,9 @@ const readmeUrlsPlugin: WebpackPluginInstance = {
             const text = asset.source.source().toString();
             compilation.updateAsset(
               'README.md',
-              new sources.RawSource(rewriteReadmeUrls(text, 'simnv/simnv-drawiomap-panel', getPackageJson().version))
+              new sources.RawSource(
+                rewriteReadmeUrls(text, 'cloud-ru-tech/grafana-drawiomap-panel', getPackageJson().version)
+              )
             );
           }
         }

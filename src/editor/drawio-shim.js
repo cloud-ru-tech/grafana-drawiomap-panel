@@ -1,5 +1,5 @@
 /**
- * Shim for the bundled draw.io editor (simnv-drawiomap-panel). webpack.config.ts copies this file to
+ * Shim for the bundled draw.io editor (cloudru-drawiomap-panel). webpack.config.ts copies this file to
  * dist/drawio/js/dmap-shim.js. The srcdoc document loads it before js/bootstrap.js. A plain script: it runs in the
  * draw.io frame, not in the plugin bundle.
  *

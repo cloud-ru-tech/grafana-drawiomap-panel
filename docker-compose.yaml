@@ -4,7 +4,7 @@
 #   docker compose --profile isolation up -d --wait grafana13-sandbox
 #   docker compose --profile isolation down -v
 x-grafana-env: &grafana-env
-  GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: simnv-drawiomap-panel
+  GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: cloudru-drawiomap-panel
   GF_AUTH_ANONYMOUS_ENABLED: 'true'
   GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
   GF_DEFAULT_APP_MODE: development
@@ -14,7 +14,7 @@ x-grafana-env: &grafana-env
   GF_DASHBOARDS_MIN_REFRESH_INTERVAL: '1s'
 x-sandbox-env: &sandbox-env
   <<: *grafana-env
-  GF_SECURITY_ENABLE_FRONTEND_SANDBOX_FOR_PLUGINS: simnv-drawiomap-panel
+  GF_SECURITY_ENABLE_FRONTEND_SANDBOX_FOR_PLUGINS: cloudru-drawiomap-panel
   GF_FEATURE_TOGGLES_ENABLE: pluginsFrontendSandbox
 # Grafana reads its plugin folder only when it starts. Without a built dist/, the panel shows "Panel plugin not found",
 # and a build after the start does not help until Grafana restarts. So dist/ must exist before `docker compose up`
@@ -23,7 +23,7 @@ x-sandbox-env: &sandbox-env
 x-grafana-volumes: &grafana-volumes
   - type: bind
     source: ./dist
-    target: /var/lib/grafana/plugins/simnv-drawiomap-panel
+    target: /var/lib/grafana/plugins/cloudru-drawiomap-panel
     bind: { create_host_path: false }
   - ./provisioning:/etc/grafana/provisioning
 x-grafana-depends: &grafana-depends

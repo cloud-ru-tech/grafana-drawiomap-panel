@@ -12,7 +12,7 @@
   "panels": [
     {
       "id": 1,
-      "type": "simnv-drawiomap-panel",
+      "type": "cloudru-drawiomap-panel",
       "title": "Draw before data on",
       "gridPos": {
         "x": 0,
@@ -94,7 +94,7 @@
     },
     {
       "id": 2,
-      "type": "simnv-drawiomap-panel",
+      "type": "cloudru-drawiomap-panel",
       "title": "Draw before data off",
       "gridPos": {
         "x": 12,
