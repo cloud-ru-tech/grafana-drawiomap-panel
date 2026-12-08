@@ -16,7 +16,14 @@ describe('withDefaults', () => {
     expect(opts.hover).toEqual(DEFAULT_OPTIONS.hover);
     expect(opts.legend).toEqual(DEFAULT_OPTIONS.legend);
     // the saved groups win; a key the old version did not save takes its default
-    expect(opts.zoom).toEqual({ mode: 'original', percent: 100, wheel: true, pan: false, align: 'top' });
+    expect(opts.zoom).toEqual({
+      mode: 'original',
+      percent: 100,
+      wheel: true,
+      pan: false,
+      align: 'top',
+      controls: true,
+    });
     expect(opts.linkWidth).toEqual({ ...DEFAULT_OPTIONS.linkWidth, min: 1, max: 6, mode: 'load' });
     // other keys go through unchanged
     expect(opts.diagram).toBe(saved.diagram);
@@ -72,5 +79,6 @@ describe('withDefaults', () => {
     expect(withDefaults({ drawBeforeData: undefined } as Options).drawBeforeData).toBe(true);
     expect(withDefaults({ drawBeforeData: false } as Options).drawBeforeData).toBe(false);
     expect(withDefaults({ drawBeforeData: true } as Options).drawBeforeData).toBe(true);
+    expect(withDefaults({ zoom: { ...DEFAULT_OPTIONS.zoom, controls: false } } as Options).zoom.controls).toBe(false);
   });
 });

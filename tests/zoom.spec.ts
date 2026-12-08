@@ -129,6 +129,118 @@ test.describe('live zoom on the desktop', () => {
     expect(await viewBox(panel)).toBe(base);
   });
 
+  test('Zoom in and Zoom out buttons step by 5% from initial view with Wheel zoom off, and reverse cleanly (#28)', async ({
+    gotoDashboardPage,
+    page,
+  }) => {
+    const panel = await openPanel(await gotoDashboardPage({ uid: 'drawiomap-demo' }));
+    const group = panel.getByRole('group', { name: 'Zoom' });
+    const zoomIn = group.getByRole('button', { name: 'Zoom in' });
+    const zoomOut = group.getByRole('button', { name: 'Zoom out' });
+    const reset = group.getByRole('button', { name: 'Reset zoom' });
+    const base = await viewBox(panel);
+    await expect(zoomIn).toBeVisible();
+    await expect(zoomOut).toBeVisible();
+    await expect(reset).toHaveCount(0);
+
+    // 32 px touch targets
+    for (const btn of [zoomIn, zoomOut]) {
+      const b = (await btn.boundingBox())!;
+      expect(b.width).toBeGreaterThanOrEqual(32);
+      expect(b.height).toBeGreaterThanOrEqual(32);
+    }
+
+    // One Zoom in click increases scale by 5% and appends Reset zoom to the group
+    await zoomIn.click();
+    await expect(reset).toBeVisible();
+    expect(width(base) / width(await viewBox(panel))).toBeCloseTo(1.05, 3);
+
+    // A second click compounds predictably; clicking Zoom out twice returns to the base view and hides Reset zoom
+    await zoomIn.click();
+    expect(width(base) / width(await viewBox(panel))).toBeCloseTo(1.05 * 1.05, 3);
+    await zoomOut.click();
+    await zoomOut.click();
+    await expect(reset).toHaveCount(0);
+    expect(await viewBox(panel)).toBe(base);
+
+    // Zooming out from the initial view works and Reset zoom restores
+    await zoomOut.click();
+    await expect(reset).toBeVisible();
+    expect(width(base) / width(await viewBox(panel))).toBeCloseTo(1 / 1.05, 3);
+    await reset.click();
+    await expect(reset).toHaveCount(0);
+    expect(await viewBox(panel)).toBe(base);
+
+    // Plain wheel still does not zoom because Wheel zoom is off
+    const box = (await panel.getByTestId('dmap-panel').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -100);
+    expect(await viewBox(panel)).toBe(base);
+  });
+
+  test('plain wheel zoom scales by total delta rather than event count (#28)', async ({
+    page,
+    config,
+    createDiagram,
+    gotoDashboardPage,
+  }) => {
+    const uid = await createDiagram(config, { zoom: { mode: 'fit', percent: 100, wheel: true, pan: true } });
+    await gotoDashboardPage({ uid });
+    const panel = page.getByTestId('dmap-panel');
+    await expect(panel.locator('svg').first()).toBeVisible();
+    const readW = () => panel.locator('svg').first().getAttribute('viewBox').then(width);
+    const baseW = await readW();
+    const box = (await panel.boundingBox())!;
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+
+    // 1 event × -24
+    await panel.evaluate(
+      (el, pt) => {
+        el.dispatchEvent(
+          new WheelEvent('wheel', {
+            deltaY: -24,
+            deltaMode: 0,
+            clientX: pt.x,
+            clientY: pt.y,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      },
+      { x: cx, y: cy }
+    );
+    await expect(panel.getByRole('button', { name: 'Reset zoom' })).toBeVisible();
+    const oneScale = baseW / (await readW());
+
+    await panel.getByRole('button', { name: 'Reset zoom' }).click();
+    await expect(panel.getByRole('button', { name: 'Reset zoom' })).toHaveCount(0);
+
+    // 24 events × -1, 5 ms apart (same total deltaY = -24; previously gave 9.85×)
+    await panel.evaluate(
+      async (el, pt) => {
+        for (let i = 0; i < 24; i++) {
+          el.dispatchEvent(
+            new WheelEvent('wheel', {
+              deltaY: -1,
+              deltaMode: 0,
+              clientX: pt.x,
+              clientY: pt.y,
+              bubbles: true,
+              cancelable: true,
+            })
+          );
+          await new Promise((r) => setTimeout(r, 5));
+        }
+      },
+      { x: cx, y: cy }
+    );
+    await expect(panel.getByRole('button', { name: 'Reset zoom' })).toBeVisible();
+    const splitScale = baseW / (await readW());
+    expect(splitScale).toBeCloseTo(oneScale, 3);
+    expect(splitScale).toBeCloseTo(Math.exp(0.024), 3);
+  });
+
   test(
     'Fit keeps the whole diagram in the panel in view, panel view and panel edit mode, and after a resize',
     { tag: '@matrix' },

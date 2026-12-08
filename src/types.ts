@@ -102,6 +102,8 @@ export interface ZoomOptions {
   align?: ZoomAlign;
   /** Fit and Fit width do not shrink the diagram below this scale (1 = 100 %); the stage scrolls instead. 0: off. */
   minScale?: number;
+  /** Show Zoom in (+) and Zoom out (−) buttons in the top-left corner of the panel. Default: true. */
+  controls?: boolean;
 }
 
 export interface Options {
@@ -212,7 +214,7 @@ export function focusModeOf(value: unknown): FocusMode {
 }
 
 export const DEFAULT_OPTIONS: ResolvedOptions = {
-  zoom: { mode: 'fit', percent: 100, wheel: false, pan: false, align: 'top' },
+  zoom: { mode: 'fit', percent: 100, wheel: false, pan: false, align: 'top', controls: true },
   linkWidth: {
     min: 2,
     max: 10,

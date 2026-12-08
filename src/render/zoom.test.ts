@@ -7,11 +7,16 @@ import {
   fitCells,
   isDefaultView,
   MAX_SCALE,
+  MIN_SCALE,
   pinchView,
   readViewBox,
+  stepAnchor,
   viewBoxFor,
   viewScaleOf,
+  wheelFactor,
+  ZOOM_STEP,
   zoomAt,
+  zoomBounds,
 } from './zoom';
 
 const base = { x: 0, y: 0, w: 1000, h: 500 };
@@ -312,5 +317,67 @@ describe('fitCells', () => {
     expect(fitCells(index, ['a', 'nope', 'bad'], base, 0)).toEqual(fitCells(index, ['a'], base, 0));
     expect(fitCells(index, ['nope'], base, 10)).toEqual(base);
     expect(fitCells(index, [], base, 10)).toEqual(base);
+  });
+});
+
+describe('wheelFactor', () => {
+  it('scales plain wheel exponentially with deltaY so split events match one combined event (#28)', () => {
+    const one = wheelFactor({ deltaY: -24, deltaMode: 0, ctrlKey: false });
+    const twentyFour = Math.pow(wheelFactor({ deltaY: -1, deltaMode: 0, ctrlKey: false }), 24);
+    expect(twentyFour).toBeCloseTo(one, 10);
+    // ~2.4% zoom in, not 9.85x
+    expect(1 / twentyFour).toBeCloseTo(Math.exp(0.024), 6);
+    // equal opposite scrolls cancel out
+    expect(one * wheelFactor({ deltaY: 24, deltaMode: 0, ctrlKey: false })).toBeCloseTo(1, 10);
+  });
+
+  it('normalises line and page delta modes to pixel-comparable steps and clamps large spikes', () => {
+    const chromeDetent = wheelFactor({ deltaY: -100, deltaMode: 0 });
+    const firefoxDetent = wheelFactor({ deltaY: -3, deltaMode: 1 });
+    expect(1 / chromeDetent).toBeCloseTo(Math.exp(0.1), 6);
+    expect(1 / firefoxDetent).toBeCloseTo(Math.exp(0.099), 6);
+    expect(Math.abs(chromeDetent - firefoxDetent)).toBeLessThan(0.002);
+    // page mode and huge pixel spikes clamp to the same single-event cap
+    const page = wheelFactor({ deltaY: -1, deltaMode: 2 });
+    const huge = wheelFactor({ deltaY: -5000, deltaMode: 0 });
+    expect(page).toBeCloseTo(huge, 10);
+    expect(1 / page).toBeCloseTo(Math.exp(0.24), 6);
+  });
+
+  it('returns 1 for zero or non-finite deltaY and keeps Ctrl+wheel pinch rate unchanged', () => {
+    expect(wheelFactor({ deltaY: 0 })).toBe(1);
+    expect(wheelFactor({ deltaY: NaN })).toBe(1);
+    expect(wheelFactor({ deltaY: -10, ctrlKey: true })).toBeCloseTo(Math.exp(-0.1), 10);
+    expect(wheelFactor({ deltaY: -500, ctrlKey: true })).toBeCloseTo(Math.exp(-0.5), 10);
+  });
+});
+
+describe('zoomBounds and stepAnchor', () => {
+  it('reports zoom limits relative to base', () => {
+    expect(zoomBounds(null, undefined)).toEqual({ canZoomIn: false, canZoomOut: false });
+    expect(zoomBounds(null, base)).toEqual({ canZoomIn: true, canZoomOut: true });
+    expect(zoomBounds({ ...base, w: base.w / MAX_SCALE, h: base.h / MAX_SCALE }, base)).toEqual({
+      canZoomIn: false,
+      canZoomOut: true,
+    });
+    expect(zoomBounds({ ...base, w: base.w / MIN_SCALE, h: base.h / MIN_SCALE }, base)).toEqual({
+      canZoomIn: true,
+      canZoomOut: false,
+    });
+    expect(ZOOM_STEP).toBe(1.05);
+  });
+
+  it('uses viewBox centre when not overflowing and visible stage centre when overflowing', () => {
+    const rootRect = { left: -200, top: -100, width: 1000, height: 500 };
+    const stageRect = { left: 0, top: 0, width: 400, height: 200 };
+    expect(stepAnchor(base, rootRect, stageRect, false, 'top')).toEqual({ x: 500, y: 250 });
+    // scrolled 200 px right and 100 px down at 1:1 scale: visible centre is at (200 + 200, 100 + 100) = (400, 200)
+    expect(stepAnchor(base, rootRect, stageRect, true, 'top')).toEqual({ x: 400, y: 200 });
+    // zooming in then out around that anchor returns to the exact starting viewBox
+    const a = stepAnchor(base, rootRect, stageRect, true, 'top');
+    const zoomedIn = zoomAt(base, 1 / ZOOM_STEP, a.x, a.y);
+    const a2 = stepAnchor(zoomedIn, rootRect, stageRect, true, 'top');
+    const back = zoomAt(zoomedIn, ZOOM_STEP, a2.x, a2.y);
+    expect(isDefaultView(back, base)).toBe(true);
   });
 });

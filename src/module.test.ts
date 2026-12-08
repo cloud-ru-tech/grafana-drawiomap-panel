@@ -64,6 +64,16 @@ describe('Minimum scale option', () => {
   });
 });
 
+describe('Zoom buttons option', () => {
+  it('is a boolean switch in View that is on by default', () => {
+    const item = option('zoom.controls');
+    expect(item?.name).toBe('Zoom buttons');
+    expect(item?.kind).toBe('addBooleanSwitch');
+    expect(item?.category).toEqual(['View']);
+    expect(item?.defaultValue).toBe(true);
+  });
+});
+
 describe('Build id option', () => {
   const saved = {
     build: 'build-1',
