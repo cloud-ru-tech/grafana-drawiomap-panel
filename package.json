@@ -1,6 +1,6 @@
 {
   "name": "cloudru-drawiomap-panel",
-  "version": "1.10.1",
+  "version": "2.0.0",
   "scripts": {
     "build": "./scripts/vendor-drawio.sh --if-missing && webpack -c ./webpack.config.ts --env production",
     "dev": "./scripts/vendor-drawio.sh --if-missing && webpack -w -c ./webpack.config.ts --env development",

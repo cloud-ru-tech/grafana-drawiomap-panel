@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+
+- **Breaking change:** renamed the Grafana plugin ID from `simnv-drawiomap-panel` to `cloudru-drawiomap-panel` and moved the repository to `github.com/cloud-ru-tech/grafana-drawiomap-panel` (author: Cloud.ru). Update existing dashboards (`"type": "cloudru-drawiomap-panel"`) and Grafana's `allow_loading_unsigned_plugins` / `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS` setting to `cloudru-drawiomap-panel` before restarting Grafana.
+- Added **Zoom in** (`+`) and **Zoom out** (`−`) buttons grouped with **Reset zoom** in the top-left corner of the panel (#28). Each click changes the scale by 5% around the centre of the visible diagram, buttons are available from the initial view even with **Wheel zoom** turned off, and clicking the inverse step returns cleanly to the configured view. Added the **Zoom buttons** (`zoom.controls`, View group, default on) option to hide the `+`/`−` buttons when not wanted. See [Zoom](docs/guide/zoom.md#live-zoom).
+- Fixed plain **Wheel zoom** scaling to be proportional to normalized scroll delta (`deltaY`, handling pixel, line, and page `deltaMode`) instead of applying a fixed 1.1× factor per event (#28). Smooth-scrolling mice and drivers that split one detent into many small events now produce the same zoom as a single event of the same total delta, and zero-`deltaY` horizontal scrolls no longer zoom.
+
 ## 1.10.1
 
 - Security: updated the bundled DOMPurify HTML and SVG sanitiser from 3.4.17 to 3.5.0 (PR #29). It closes the published DOMPurify advisories (`GHSA-hrxw-jjj6-2g2j`, `GHSA-qm7q-q8h9-jg8q`) and fixes a DOMPurify crash when an `uponSanitizeAttribute` hook removes several attributes on one node. The sanitised output of the test diagrams does not change.
