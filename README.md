@@ -17,14 +17,14 @@ A Grafana panel that shows a draw.io diagram as a network weathermap. Queries co
 
 - Grafana 12.3 or later.
 - A data source with time series.
-- The plugin is not signed. Set `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=simnv-drawiomap-panel`.
+- The plugin is not signed. Set `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=cloudru-drawiomap-panel`.
 
 ## Install
 
-Download the zip from the [latest GitHub release](https://github.com/simnv/simnv-drawiomap-panel/releases/latest). Restart Grafana after the install.
+Download the zip from the [latest GitHub release](https://github.com/cloud-ru-tech/grafana-drawiomap-panel/releases/latest). Restart Grafana after the install.
 
 ```bash
-grafana cli --pluginUrl https://github.com/simnv/simnv-drawiomap-panel/releases/latest/download/simnv-drawiomap-panel.zip plugins install simnv-drawiomap-panel
+grafana cli --pluginUrl https://github.com/cloud-ru-tech/grafana-drawiomap-panel/releases/latest/download/cloudru-drawiomap-panel.zip plugins install cloudru-drawiomap-panel
 ```
 
 For Docker and manual install, see [Install](docs/guide/install.md).

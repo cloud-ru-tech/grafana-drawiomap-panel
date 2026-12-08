@@ -69,7 +69,7 @@ test.describe('panel queries', () => {
             {
               id: 1,
               title: 'Sanitized refresh',
-              type: 'simnv-drawiomap-panel',
+              type: 'cloudru-drawiomap-panel',
               gridPos: { x: 0, y: 0, w: 24, h: 12 },
               targets,
               fieldConfig: { defaults: {}, overrides: [] },

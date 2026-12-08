@@ -3,7 +3,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SHIM = fs.readFileSync(path.join(__dirname, 'drawio-shim.js'), 'utf8');
-const BASE = 'http://g.local/public/plugins/simnv-drawiomap-panel/drawio/';
+const BASE = 'http://g.local/public/plugins/cloudru-drawiomap-panel/drawio/';
 
 type Call = [string, ...unknown[]];
 

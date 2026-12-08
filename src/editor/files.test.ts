@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { editorFileUrl, parseFileRequest, readEditorFile } from './files';
 
-const BASE = 'http://g.local/grafana/public/plugins/simnv-drawiomap-panel/drawio/';
+const BASE = 'http://g.local/grafana/public/plugins/cloudru-drawiomap-panel/drawio/';
 
 describe('parseFileRequest', () => {
   it('accepts {"dmapFetch":<id>,"url":<string>} and rejects others', () => {
@@ -26,7 +26,7 @@ describe('editorFileUrl', () => {
   it('rejects other directories, other origins, other file types, queries and dot segments', () => {
     const bad = [
       'http://g.local/grafana/api/user',
-      'http://g.local/grafana/public/plugins/simnv-drawiomap-panel/module.js',
+      'http://g.local/grafana/public/plugins/cloudru-drawiomap-panel/module.js',
       BASE + '../module.js',
       BASE + '%2e%2e/%2e%2e/other-plugin/logo.png',
       BASE + 'img/../../x.png',

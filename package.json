@@ -1,5 +1,5 @@
 {
-  "name": "simnv-drawiomap-panel",
+  "name": "cloudru-drawiomap-panel",
   "version": "1.10.1",
   "scripts": {
     "build": "./scripts/vendor-drawio.sh --if-missing && webpack -c ./webpack.config.ts --env production",
@@ -36,7 +36,15 @@
     "ci:status": "./scripts/ci-status.sh",
     "sign": "sign-plugin"
   },
-  "author": "Simnv",
+  "author": "Cloud.ru",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cloud-ru-tech/grafana-drawiomap-panel.git"
+  },
+  "homepage": "https://github.com/cloud-ru-tech/grafana-drawiomap-panel#readme",
+  "bugs": {
+    "url": "https://github.com/cloud-ru-tech/grafana-drawiomap-panel/issues"
+  },
   "license": "Apache-2.0",
   "devDependencies": {
     "@eslint/compat": "^2.1.1",

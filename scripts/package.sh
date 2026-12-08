@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes artifacts/simnv-drawiomap-panel-<version>.zip from dist/, with the layout that Grafana expects:
+# Makes artifacts/cloudru-drawiomap-panel-<version>.zip from dist/, with the layout that Grafana expects:
 # one top folder with the plugin id (https://grafana.com/developers/plugin-tools/publish-a-plugin/package-a-plugin).
 # Run npm run build first. Prints the sizes and fails when the zip is larger than MAX_ZIP_MB (default 30).
 set -euo pipefail

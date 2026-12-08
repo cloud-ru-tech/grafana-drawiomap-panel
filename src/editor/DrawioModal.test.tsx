@@ -174,7 +174,7 @@ describe('DrawioModal start-up', () => {
 
   /** Whether the base of the modal is kept for the session (the next modal starts at once). */
   const kept = () =>
-    initialLoad(new URL('public/plugins/simnv-drawiomap-panel/drawio/', document.baseURI).href) === 'starting';
+    initialLoad(new URL('public/plugins/cloudru-drawiomap-panel/drawio/', document.baseURI).href) === 'starting';
 
   /** A fast start (kept base) whose probe answers only when the test says so. */
   async function openWithLateProbe() {
@@ -259,7 +259,7 @@ describe('DrawioModal start-up', () => {
     expect(screen.getByRole('status').textContent).toContain('Loading the draw.io editor');
     await settle();
     expect(probes()).toEqual([
-      expect.stringMatching(/\/public\/plugins\/simnv-drawiomap-panel\/drawio\/js\/main\.js$/),
+      expect.stringMatching(/\/public\/plugins\/cloudru-drawiomap-panel\/drawio\/js\/main\.js$/),
     ]);
     expect(screen.getByTitle('draw.io')).toBeTruthy();
   });
@@ -391,7 +391,7 @@ describe('DrawioModal during panel refreshes', () => {
 });
 
 describe('DrawioModal image request limits', () => {
-  const image = new URL('public/plugins/simnv-drawiomap-panel/drawio/img/a.png', document.baseURI).href;
+  const image = new URL('public/plugins/cloudru-drawiomap-panel/drawio/img/a.png', document.baseURI).href;
   const imageFetch = vi.fn<() => Promise<Response>>();
   const request = (port: ReturnType<typeof hello>, id: number) => {
     port.onmessage?.({ data: JSON.stringify({ dmapFetch: id, url: image }) });

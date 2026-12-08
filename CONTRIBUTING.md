@@ -42,7 +42,7 @@ npm run e2e:matrix        # all three: the version split suite
 npm run e2e:webkit        # three spec files in WebKit on Grafana 13.3: the card tooltip, the painted cell box, and the value labels (hover, tap, focus)
 npm run e2e:release       # `matrix` on 12.3, both projects on 12.4 and 13.3, then the WebKit check (before a tag)
 npm run stack:wait        # wait for the demo series, Grafana health and the plugin (bounded, no fixed sleep)
-npm run package           # artifacts/simnv-drawiomap-panel-<version>.zip (run npm run build first)
+npm run package           # artifacts/cloudru-drawiomap-panel-<version>.zip (run npm run build first)
 npm run ci:local          # all CI steps in order: install, privacy, checks, build, package, e2e (the version split) on the three versions: 12.3, 12.4 and 13.3
 npm run build:dashboard   # rebuild provisioning/dashboards/demo.json
 npm run docs:screenshots  # capture the doc images
@@ -112,14 +112,14 @@ Run `npm run hooks:install` once for each clone. It sets `core.hooksPath` to `.g
 - `pre-commit`: the privacy check on the staged diff, Prettier on the staged files, then `npm run typecheck` and `npm run lint` when code files are staged. `npm run lint` runs ESLint, `npm run format:check` (Prettier on the whole repository, with `.prettierignore`) and the import guards. `npm run lint:fix` formats.
 - `pre-push`: on any push, of any branch or tag, the privacy check on the pushed commits (a commit that a branch and its tags both publish is scanned once), then `npm test -- --maxWorkers=4`. When another vitest process is active, the hook waits for it to end (at most 10 minutes), because two runs make the timed tests time out.
 
-The privacy check prints `file:line` only. It uses generic patterns (home paths, MAC addresses, private IPv4 outside the demo ranges in `.githooks/privacy-allow.txt`) and the private terms in `~/.config/simnv-drawiomap-panel/denylist` (set `SIMNV_PANEL_DENYLIST` to use another path). Without that file only the generic patterns run. `npm run check:privacy` scans all tracked files. `npm run ci:local` runs it after the install. CI runs the generic patterns in the `privacy` step of `.github/workflows/ci.yml` and `.woodpecker/ci.yaml`.
+The privacy check prints `file:line` only. It uses generic patterns (home paths, MAC addresses, private IPv4 outside the demo ranges in `.githooks/privacy-allow.txt`) and the private terms in `~/.config/cloudru-drawiomap-panel/denylist` (set `CLOUDRU_PANEL_DENYLIST` to use another path). Without that file only the generic patterns run. `npm run check:privacy` scans all tracked files. `npm run ci:local` runs it after the install. CI runs the generic patterns in the `privacy` step of `.github/workflows/ci.yml` and `.woodpecker/ci.yaml`.
 
 ## CI
 
 GitHub is the primary repository. GitHub Actions runs two workflows:
 
 - `.github/workflows/ci.yml`, on push and pull request to `main`: `npm ci`, privacy check, typecheck, lint, unit tests, build, `check:bundle`, `package`. It uploads the plugin zip as the artifact `plugin-zip`. It runs no e2e tests.
-- `.github/workflows/release.yml`, on a pushed tag `vX.Y.Z`: it runs `ci.yml` on the tag, checks that the tag is `v` plus the `package.json` version, and makes a GitHub release with the zip, its `.sha256` file, the same zip and checksum under the stable name `simnv-drawiomap-panel.zip` (the install docs link `releases/latest/download/simnv-drawiomap-panel.zip`, so they need no edit per release) and the notes from the `CHANGELOG.md` section of that version. To release a tag that exists already, run the workflow by hand with the tag as input.
+- `.github/workflows/release.yml`, on a pushed tag `vX.Y.Z`: it runs `ci.yml` on the tag, checks that the tag is `v` plus the `package.json` version, and makes a GitHub release with the zip, its `.sha256` file, the same zip and checksum under the stable name `cloudru-drawiomap-panel.zip` (the install docs link `releases/latest/download/cloudru-drawiomap-panel.zip`, so they need no edit per release) and the notes from the `CHANGELOG.md` section of that version. To release a tag that exists already, run the workflow by hand with the tag as input.
 
 The actions are pinned by commit SHA. Dependabot (`.github/dependabot.yml`) makes no version update PRs. It opens a security update PR only for a high or critical alert. Update the other dependencies by hand.
 

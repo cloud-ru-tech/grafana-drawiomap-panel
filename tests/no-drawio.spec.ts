@@ -12,7 +12,7 @@ test('view mode loads no draw.io code', async ({ gotoDashboardPage, page }) => {
   // fails: a script that the check cannot read must fail the test, not drop out of it.
   const pluginScript = (url: string) => {
     const path = new URL(url).pathname;
-    return path.includes('/plugins/simnv-drawiomap-panel/') && path.endsWith('.js') ? path : undefined;
+    return path.includes('/plugins/cloudru-drawiomap-panel/') && path.endsWith('.js') ? path : undefined;
   };
   const requested: string[] = [];
   const aborted: string[] = [];

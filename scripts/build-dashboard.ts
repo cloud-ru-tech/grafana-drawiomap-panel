@@ -121,7 +121,7 @@ async function main() {
   dashboard.panels.push({
     id: 3,
     title: 'Sanitized authoring topology',
-    type: 'simnv-drawiomap-panel',
+    type: 'cloudru-drawiomap-panel',
     gridPos: { x: 0, y: 40, w: 24, h: 16 },
     datasource: { type: 'datasource', uid: '-- Mixed --' },
     targets: AUTHORING_TARGETS,

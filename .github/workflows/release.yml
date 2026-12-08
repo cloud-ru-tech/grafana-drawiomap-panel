@@ -75,12 +75,12 @@ jobs:
             echo "::error::Tag $TAG differs from package.json version $version"
             exit 1
           fi
-          zip="artifacts/simnv-drawiomap-panel-$version.zip"
+          zip="artifacts/cloudru-drawiomap-panel-$version.zip"
           test -f "$zip" || { echo "::error::$zip is missing"; ls -l artifacts; exit 1; }
           (cd artifacts && sha256sum -c "$(basename "$zip").sha256")
-          # The same zip under a stable name: the URL releases/latest/download/simnv-drawiomap-panel.zip never changes.
-          cp "$zip" artifacts/simnv-drawiomap-panel.zip
-          (cd artifacts && sha256sum simnv-drawiomap-panel.zip >simnv-drawiomap-panel.zip.sha256)
+          # The same zip under a stable name: the URL releases/latest/download/cloudru-drawiomap-panel.zip never changes.
+          cp "$zip" artifacts/cloudru-drawiomap-panel.zip
+          (cd artifacts && sha256sum cloudru-drawiomap-panel.zip >cloudru-drawiomap-panel.zip.sha256)
           echo "VERSION=$version" >>"$GITHUB_ENV"
 
       # The notes are the CHANGELOG section "## <version>" (the heading may have a suffix, for example "(Unreleased)").
@@ -98,10 +98,10 @@ jobs:
             echo
             echo "## Install"
             echo
-            echo "The plugin is not signed. Set \`allow_loading_unsigned_plugins = simnv-drawiomap-panel\` (or \`GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS\`), then:"
+            echo "The plugin is not signed. Set \`allow_loading_unsigned_plugins = cloudru-drawiomap-panel\` (or \`GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS\`), then:"
             echo
             echo '```bash'
-            echo "grafana cli --pluginUrl https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/simnv-drawiomap-panel-$VERSION.zip plugins install simnv-drawiomap-panel"
+            echo "grafana cli --pluginUrl https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/cloudru-drawiomap-panel-$VERSION.zip plugins install cloudru-drawiomap-panel"
             echo '```'
             echo
             echo "See docs/guide/install.md for Docker and a manual install."
@@ -113,7 +113,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md \
-            "artifacts/simnv-drawiomap-panel-$VERSION.zip" \
-            "artifacts/simnv-drawiomap-panel-$VERSION.zip.sha256" \
-            artifacts/simnv-drawiomap-panel.zip \
-            artifacts/simnv-drawiomap-panel.zip.sha256
+            "artifacts/cloudru-drawiomap-panel-$VERSION.zip" \
+            "artifacts/cloudru-drawiomap-panel-$VERSION.zip.sha256" \
+            artifacts/cloudru-drawiomap-panel.zip \
+            artifacts/cloudru-drawiomap-panel.zip.sha256

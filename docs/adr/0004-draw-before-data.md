@@ -51,7 +51,7 @@ Option 5.
 - **Scene lookup:** read `window.__grafanaSceneContext` (the same internal global that `src/stage/gridHeight.ts` uses)
   and walk the scene graph with each host object's own `forEachChild` method (no plugin-local scenes classes or
   `instanceof`), bounded by a visited `WeakSet`, depth 32 and 5000 nodes. Match `VizPanel` instances by
-  `state.pluginId === 'simnv-drawiomap-panel'` and a `forceRender` method. The temporary migration model shares the
+  `state.pluginId === 'cloudru-drawiomap-panel'` and a `forceRender` method. The temporary migration model shares the
   `VizPanel`'s `state.options` object, so reference equality identifies the waiting panel. The read of the global and
   the walk are in `src/stage/hostScene.ts` (`sceneRoot`, `walkScene`), shared with the **Fit height** button.
 - **One walk for each turn:** a dashboard with many panels of this plugin calls the trigger once for each panel, often

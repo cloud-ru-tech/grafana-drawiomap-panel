@@ -53,7 +53,7 @@ function scene(height: number, opts: { row?: boolean; repeat?: boolean } = {}) {
     { x: 0, y: 4, width: 24, height, ...(opts.repeat ? { variableName: 'host', itemHeight: height } : {}) },
     row ?? grid
   );
-  const panel = make({ key: 'panel-7', pluginId: 'simnv-drawiomap-panel' }, item);
+  const panel = make({ key: 'panel-7', pluginId: 'cloudru-drawiomap-panel' }, item);
   item.state.body = panel;
   (row ?? grid).state.children = [item];
   (window as any).__grafanaSceneContext = root;
@@ -143,7 +143,7 @@ describe('fitGridHeight', () => {
     // "Discard changes": the root takes a clone of its body; the old grid and item keep their parent pointers
     const clone = make({ children: [] }, undefined);
     const cloneItem = make({ x: 0, y: 4, width: 24, height: 10 }, clone);
-    const clonePanel = make({ key: 'panel-7', pluginId: 'simnv-drawiomap-panel' }, cloneItem);
+    const clonePanel = make({ key: 'panel-7', pluginId: 'cloudru-drawiomap-panel' }, cloneItem);
     cloneItem.state.body = clonePanel;
     clone.state.children = [cloneItem];
     clone.parent = root;

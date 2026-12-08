@@ -174,7 +174,7 @@ export const test = base.extend<{
       if (process.env.AUTHORING_SANDBOX === '1') {
         const response = await request.get('/api/frontend/settings');
         const settings = await response.json();
-        expect(settings.enableFrontendSandboxForPlugins).toContain('simnv-drawiomap-panel');
+        expect(settings.enableFrontendSandboxForPlugins).toContain('cloudru-drawiomap-panel');
         expect(settings.featureToggles.pluginsFrontendSandbox).toBe(true);
       }
       await use();
@@ -226,7 +226,7 @@ export const test = base.extend<{
               return {
                 id: i + 1,
                 title: panel.title ?? `Sanitized topology ${i + 1}`,
-                type: 'simnv-drawiomap-panel',
+                type: 'cloudru-drawiomap-panel',
                 ...(settings.pluginVersion ? { pluginVersion: settings.pluginVersion } : {}),
                 gridPos: { ...grid, h: settings.height ?? 20 },
                 datasource: MIXED,

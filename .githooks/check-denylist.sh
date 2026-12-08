@@ -1,7 +1,7 @@
 #!/bin/sh
 # Privacy check. Prints file:line of each hit, never the matched text or the denylist path.
 # Modes: (default) staged diff | --range <rev-range> | --commit <sha> | --all (tracked files).
-# Private terms: ${SIMNV_PANEL_DENYLIST:-$HOME/.config/simnv-drawiomap-panel/denylist}, matched in every file.
+# Private terms: ${CLOUDRU_PANEL_DENYLIST:-$HOME/.config/cloudru-drawiomap-panel/denylist}, matched in every file.
 # Generic patterns (home paths, MAC addresses, private IPv4 outside privacy-allow.txt) also run,
 # except on the root package-lock.json.
 # Exit codes: 0 clean, 1 hit, 2 error (for example a git failure, an invalid range or an unsupported file name).
@@ -24,7 +24,7 @@ set +x
 GIT_LITERAL_PATHSPECS=1
 export GIT_LITERAL_PATHSPECS
 
-DENYLIST="${SIMNV_PANEL_DENYLIST:-$HOME/.config/simnv-drawiomap-panel/denylist}"
+DENYLIST="${CLOUDRU_PANEL_DENYLIST:-$HOME/.config/cloudru-drawiomap-panel/denylist}"
 tab=$(printf '\t')
 
 fail() { echo "privacy: $1" >&2; exit 2; }
@@ -266,7 +266,7 @@ echo complete > "$tmp/done" || fail "scan failed"
 
 if [ -s "$tmp/hits" ]; then
   sed "s|^|privacy: ${prefix}|" "$tmp/hits"
-  echo "privacy: hits found; terms are in the private denylist (SIMNV_PANEL_DENYLIST)"
+  echo "privacy: hits found; terms are in the private denylist (CLOUDRU_PANEL_DENYLIST)"
   exit 1
 fi
 exit 0

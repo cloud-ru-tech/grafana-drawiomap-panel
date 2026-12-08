@@ -5,7 +5,7 @@ import { fakeDashboard, FakeNode, FakePanel, FakeRunner, FakeTransformer, setSce
 
 const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 /** The model that the migration callbacks get: the options object of the scene panel. */
-const modelOf = (panel: FakePanel) => ({ id: 1, type: 'simnv-drawiomap-panel', options: panel.state.options });
+const modelOf = (panel: FakePanel) => ({ id: 1, type: 'cloudru-drawiomap-panel', options: panel.state.options });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -57,7 +57,7 @@ describe('drawBeforeData', () => {
 
   it('opens a query runner that is the outer provider', () => {
     const runner = new FakeRunner({ queries: [] });
-    const panel = new FakePanel({ pluginId: 'simnv-drawiomap-panel', options: {}, $data: runner });
+    const panel = new FakePanel({ pluginId: 'cloudru-drawiomap-panel', options: {}, $data: runner });
     setSceneContext(new FakeNode({ body: panel }));
     drawBeforeData(modelOf(panel));
     expect(runner.isDataReadyToDisplay()).toBe(true);
@@ -123,7 +123,7 @@ describe('drawBeforeData', () => {
     ];
     for (const shape of shapes) {
       const provider = shape();
-      const panel = new FakePanel({ pluginId: 'simnv-drawiomap-panel', options: {}, $data: provider });
+      const panel = new FakePanel({ pluginId: 'cloudru-drawiomap-panel', options: {}, $data: provider });
       setSceneContext(new FakeNode({ body: panel }));
       expect(() => drawBeforeData(modelOf(panel))).not.toThrow();
       expect(panel.renders).toBe(0);
@@ -144,7 +144,7 @@ describe('drawBeforeData', () => {
     }
     expect(panel.renders).toBe(0);
     // a panel with no forceRender
-    const plain = new FakeNode({ pluginId: 'simnv-drawiomap-panel', options: {}, $data: transformer });
+    const plain = new FakeNode({ pluginId: 'cloudru-drawiomap-panel', options: {}, $data: transformer });
     setSceneContext(new FakeNode({ body: plain }));
     expect(() => drawBeforeData({ options: plain.state.options })).not.toThrow();
     expect(own(transformer, 'isDataReadyToDisplay')).toBe(false);
@@ -263,7 +263,7 @@ describe('drawBeforeData', () => {
 
   it('isolates errors: a throwing getter skips its object, the other panels open', () => {
     const good = fakeDashboard();
-    const bad = new FakePanel({ pluginId: 'simnv-drawiomap-panel', options: {} });
+    const bad = new FakePanel({ pluginId: 'cloudru-drawiomap-panel', options: {} });
     Object.defineProperty(bad.state, '$data', {
       get() {
         throw new Error('getter');
@@ -275,7 +275,7 @@ describe('drawBeforeData', () => {
       }
     }
     const badGate = new FakePanel({
-      pluginId: 'simnv-drawiomap-panel',
+      pluginId: 'cloudru-drawiomap-panel',
       options: {},
       $data: new ThrowingRunner({ queries: [] }),
     });
@@ -355,7 +355,7 @@ describe('beforeFirstResult', () => {
 
   it('does not mark a panel with no query, with the option off, or that it did not open', () => {
     const noQuery = new FakePanel({
-      pluginId: 'simnv-drawiomap-panel',
+      pluginId: 'cloudru-drawiomap-panel',
       options: {},
       $data: new FakeRunner({ queries: [] }),
     });

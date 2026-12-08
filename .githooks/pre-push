@@ -25,7 +25,7 @@ sort -u "$tmp/all" > "$tmp/unique" || { echo "pre-push: cannot sort the commits"
 while read -r c; do
   sh "$dir/check-denylist.sh" --commit "$c" || exit 1
 done < "$tmp/unique" || exit 1
-[ -n "${SIMNV_PANEL_SKIP_PUSH_TESTS:-}" ] && exit 0
+[ -n "${CLOUDRU_PANEL_SKIP_PUSH_TESTS:-}" ] && exit 0
 # A second vitest run on the same machine makes the timed tests time out. Wait for it (at most 10 minutes).
 # Vitest sets the title of its main process to "node (vitest)" (the workers are "node (vitest N)"). A watch process
 # looks the same, so the wait stops after 10 minutes.

@@ -12,13 +12,13 @@ import {
 
 describe('bundledEditorBase', () => {
   it('resolves the plugin public path against the document base (app_sub_url)', () => {
-    expect(bundledEditorBase('public/plugins/simnv-drawiomap-panel/', 'http://g.local/grafana/')).toBe(
-      'http://g.local/grafana/public/plugins/simnv-drawiomap-panel/drawio/'
+    expect(bundledEditorBase('public/plugins/cloudru-drawiomap-panel/', 'http://g.local/grafana/')).toBe(
+      'http://g.local/grafana/public/plugins/cloudru-drawiomap-panel/drawio/'
     );
   });
   it('keeps an absolute public path (plugin CDN)', () => {
-    expect(bundledEditorBase('https://cdn.example/simnv-drawiomap-panel/1.0.0/public/plugins/x/', 'http://g/')).toBe(
-      'https://cdn.example/simnv-drawiomap-panel/1.0.0/public/plugins/x/drawio/'
+    expect(bundledEditorBase('https://cdn.example/cloudru-drawiomap-panel/1.0.0/public/plugins/x/', 'http://g/')).toBe(
+      'https://cdn.example/cloudru-drawiomap-panel/1.0.0/public/plugins/x/drawio/'
     );
   });
 });
@@ -79,7 +79,7 @@ describe('editorTarget', () => {
   it('uses the bundled editor in an opaque-origin frame', () => {
     const bundled = editorTarget(true, 'f00d');
     expect(bundled).toMatchObject({ origin: 'null', sandbox: EDITOR_SANDBOX });
-    expect(bundled.base).toMatch(/\/public\/plugins\/simnv-drawiomap-panel\/drawio\/$/);
+    expect(bundled.base).toMatch(/\/public\/plugins\/cloudru-drawiomap-panel\/drawio\/$/);
     expect(bundled.srcDoc).toContain('dark=1');
     expect(bundled.srcDoc).toContain('content="f00d"');
     expect(EDITOR_SANDBOX.split(' ')).not.toContain('allow-same-origin');

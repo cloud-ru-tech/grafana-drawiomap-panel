@@ -2,7 +2,7 @@ import { CHANNEL_META, editorSearch } from './protocol';
 
 declare const __webpack_public_path__: string | undefined;
 
-const PLUGIN_PATH = 'public/plugins/simnv-drawiomap-panel/';
+const PLUGIN_PATH = 'public/plugins/cloudru-drawiomap-panel/';
 
 /**
  * iframe sandbox of the bundled editor. No allow-same-origin: draw.io runs in an opaque origin and cannot use

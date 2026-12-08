@@ -5,7 +5,7 @@ const MISSING = 'The draw.io editor is not installed with this plugin build (dis
 
 /** Grafana answers like this for every file of a plugin build without dist/drawio. */
 async function withoutBundledEditor(page: Page) {
-  await page.route(/\/public\/plugins\/simnv-drawiomap-panel\/drawio\//, (route) =>
+  await page.route(/\/public\/plugins\/cloudru-drawiomap-panel\/drawio\//, (route) =>
     route.fulfill({
       status: 404,
       contentType: 'application/json; charset=UTF-8',
