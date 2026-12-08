@@ -17,8 +17,19 @@ vi.mock('@grafana/ui', () => ({
   useStyles2: (fn: (theme: ReturnType<typeof createTheme>) => unknown) => fn(currentTheme),
   Button: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
   Icon: (props: { name?: string }) => <span data-icon={props.name} />,
-  IconButton: (props: { 'aria-label'?: string; 'data-testid'?: string; onClick?: () => void }) => (
-    <button aria-label={props['aria-label']} data-testid={props['data-testid']} onClick={props.onClick} />
+  IconButton: (props: {
+    'aria-label'?: string;
+    tooltip?: string;
+    'data-testid'?: string;
+    disabled?: boolean;
+    onClick?: () => void;
+  }) => (
+    <button
+      aria-label={props['aria-label'] ?? props.tooltip}
+      data-testid={props['data-testid']}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    />
   ),
 }));
 
@@ -419,5 +430,80 @@ describe('the problem list highlight', () => {
     expect(box().classList.contains(LIST_FADED)).toBe(true);
     act(() => buttonOf(rows()[0]).blur());
     expect(box().classList.contains(LIST_FADED)).toBe(false);
+  });
+});
+
+describe('zoom controls in the corner row', () => {
+  it('groups Zoom in and Zoom out from the initial view, appends Reset zoom when zoomed, and respects disabled bounds', () => {
+    const onZoomIn = vi.fn();
+    const onZoomOut = vi.fn();
+    const onReset = vi.fn();
+    const view = render(
+      <CornerControls
+        zoomed={false}
+        zoomControls
+        editing={false}
+        width={600}
+        problems={[]}
+        onZoomIn={onZoomIn}
+        onZoomOut={onZoomOut}
+        canZoomIn
+        canZoomOut
+        onReset={onReset}
+        onEditBindings={() => {}}
+        onRowHeight={() => {}}
+      />
+    );
+    const group = screen.getByRole('group', { name: 'Zoom' });
+    const zoomIn = screen.getByRole('button', { name: 'Zoom in' }) as HTMLButtonElement;
+    const zoomOut = screen.getByRole('button', { name: 'Zoom out' }) as HTMLButtonElement;
+    expect(group.contains(zoomIn)).toBe(true);
+    expect(group.contains(zoomOut)).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Reset zoom' })).toBeNull();
+    fireEvent.click(zoomIn);
+    fireEvent.click(zoomOut);
+    expect(onZoomIn).toHaveBeenCalledTimes(1);
+    expect(onZoomOut).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      <CornerControls
+        zoomed
+        zoomControls
+        editing={false}
+        width={600}
+        problems={[]}
+        onZoomIn={onZoomIn}
+        onZoomOut={onZoomOut}
+        canZoomIn={false}
+        canZoomOut
+        onReset={onReset}
+        onEditBindings={() => {}}
+        onRowHeight={() => {}}
+      />
+    );
+    const reset = screen.getByRole('button', { name: 'Reset zoom' });
+    expect(group.contains(reset)).toBe(true);
+    expect((screen.getByRole('button', { name: 'Zoom in' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(reset);
+    expect(onReset).toHaveBeenCalledTimes(1);
+
+    // zoomControls false hides +/− while keeping Reset zoom when zoomed
+    view.rerender(
+      <CornerControls
+        zoomed
+        zoomControls={false}
+        editing={false}
+        width={600}
+        problems={[]}
+        onZoomIn={onZoomIn}
+        onZoomOut={onZoomOut}
+        onReset={onReset}
+        onEditBindings={() => {}}
+        onRowHeight={() => {}}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeTruthy();
   });
 });

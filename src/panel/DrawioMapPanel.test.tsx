@@ -1039,6 +1039,28 @@ describe('DrawioMapPanel live zoom', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('Zoom in and Zoom out buttons work from the initial view with Wheel zoom off, reverse cleanly, and can be hidden', async () => {
+    const { svgEl, base, rerender } = await setup();
+    const zoomIn = screen.getByRole('button', { name: 'Zoom in' });
+    const zoomOut = screen.getByRole('button', { name: 'Zoom out' });
+    expect(reset()).toBeNull();
+    // zoom in by 5%
+    fireEvent.click(zoomIn);
+    await screen.findByRole('button', { name: 'Reset zoom' });
+    const baseW = Number(base!.split(' ')[2]);
+    const zoomedW = Number(svgEl.getAttribute('viewBox')!.split(' ')[2]);
+    expect(zoomedW).toBeCloseTo(baseW / 1.05, 4);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // zoom out once returns cleanly to the configured view and hides Reset zoom
+    fireEvent.click(zoomOut);
+    await waitFor(() => expect(reset()).toBeNull());
+    expect(svgEl.getAttribute('viewBox')).toBe(base);
+    // Zoom buttons option off hides +/− while Ctrl+wheel still shows Reset zoom
+    rerender(<DrawioMapPanel {...props({ options: { ...options, zoom: { ...options.zoom, controls: false } } })} />);
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull();
+  });
+
   // a saved rule of version 1 gives the problem icon in panel edit
   const withWarning = (legend?: Options['legend']) =>
     props({ options: { ...options, ...(legend ? { legend } : {}), rules: [{ name: 'old' }] } });

@@ -1,6 +1,7 @@
 import React, { forwardRef, useLayoutEffect, useRef } from 'react';
 import { css } from '@emotion/css';
-import { Button, IconButton, useTheme2 } from '@grafana/ui';
+import type { GrafanaTheme2 } from '@grafana/data';
+import { Button, IconButton, useStyles2, useTheme2 } from '@grafana/ui';
 import type { ProblemItem } from '../problems/types';
 import { followTop } from '../util/followViewport';
 import type { ProblemHighlight } from '../legend/highlightStore';
@@ -14,8 +15,8 @@ export const EDIT_TEXT_MIN_WIDTH = 160;
 /** The height of the top-left row: 32 px when any item shows, 0 when the row is empty. */
 export const cornerRowHeight = (buttons: boolean, problems: number) => (buttons || problems > 0 ? ROW_SIZE : 0);
 
-const styles = {
-  // The top-left stack: the reset button, the problem icon and the edit buttons in one row.
+const getStyles = (theme: GrafanaTheme2) => ({
+  // The top-left stack: the zoom group, the problem icon and the edit buttons in one row.
   // The top-right corner is free: Grafana puts its panel menu button there.
   corner: css`
     position: absolute;
@@ -37,25 +38,59 @@ const styles = {
     gap: 4px;
     pointer-events: auto;
   `,
-  // 32 px: a touch target for a finger
-  reset: css`
+  // Compact segmented group for Zoom in (+), Zoom out (−), and Reset zoom (when zoomed).
+  zoomGroup: css`
+    display: inline-flex;
+    align-items: center;
+  `,
+  // 32 px: matches ProblemIcon and Edit bindings to the pixel while keeping a 32 px touch target
+  zoomButton: css`
+    box-sizing: border-box;
     margin: 0;
     min-width: ${ROW_SIZE}px;
     min-height: ${ROW_SIZE}px;
-    border-radius: 4px;
+    background: ${theme.colors.background.primary};
+    border: 1px solid ${theme.colors.border.medium};
+    border-radius: 0;
+    &::before {
+      display: none;
+    }
+    &:first-child {
+      border-top-left-radius: ${theme.shape.radius.default};
+      border-bottom-left-radius: ${theme.shape.radius.default};
+    }
+    &:last-child {
+      border-top-right-radius: ${theme.shape.radius.default};
+      border-bottom-right-radius: ${theme.shape.radius.default};
+    }
+    &:not(:last-child) {
+      border-right: none;
+    }
+    & + & {
+      border-left: 1px solid ${theme.colors.border.weak};
+    }
+    &:hover:not(:disabled) {
+      background: ${theme.colors.action.hover};
+    }
+    &:focus-visible {
+      position: relative;
+      z-index: 1;
+    }
   `,
-  // the text button keeps the 32 px touch target of the reset button
+  // the text button keeps the 32 px touch target of the zoom buttons
   edit: css`
     margin: 0;
     min-width: ${ROW_SIZE}px;
     min-height: ${ROW_SIZE}px;
     white-space: nowrap;
   `,
-};
+});
 
 interface Props {
   /** The live view differs from the configured view: the reset button shows. */
   zoomed: boolean;
+  /** Show Zoom in (+) and Zoom out (−) buttons in the zoom group from the initial view. */
+  zoomControls?: boolean;
   /** Panel edit: the "Edit bindings" button shows. */
   editing: boolean;
   /** The panel width in px: a narrow panel (a phone in panel edit) gets the icon of the button only. */
@@ -66,6 +101,10 @@ interface Props {
   staleColor?: string;
   /** The highlight light of the rows of the pinned list: a row with cells lights them on the map. */
   light?: ProblemHighlight;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  canZoomIn?: boolean;
+  canZoomOut?: boolean;
   onReset: () => void;
   onEditBindings: () => void;
   /** The drawn height of the row in px, also when it wraps to more lines; 0 when there is no row or no layout. */
@@ -76,15 +115,20 @@ interface Props {
   onFitHeight?: () => void;
 }
 
-/** The top-left row holds the reset button, the problem icon and, in panel edit, the "Edit bindings" button. */
+/** The top-left row holds the zoom controls, the problem icon and, in panel edit, the "Edit bindings" button. */
 export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerControls(
   {
     zoomed,
+    zoomControls = false,
     editing,
     width,
     problems,
     staleColor,
     light,
+    onZoomIn,
+    onZoomOut,
+    canZoomIn = true,
+    canZoomOut = true,
     onReset,
     onEditBindings,
     onRowHeight,
@@ -94,8 +138,11 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
   ref
 ) {
   const theme = useTheme2();
+  const styles = useStyles2(getStyles);
   const hasProblems = problems.length > 0;
-  const showRow = !!(zoomed || hasProblems || editing || fitRows > 0);
+  const showStepButtons = !!(zoomControls && onZoomIn && onZoomOut);
+  const showZoomGroup = showStepButtons || zoomed;
+  const showRow = !!(showZoomGroup || hasProblems || editing || fitRows > 0);
   const fitText = `${fitRows} free row${fitRows > 1 ? 's' : ''} in the panel`;
   const rowRef = useRef<HTMLDivElement>(null);
   // A wrapped row is higher than `cornerRowHeight`: the legend below the row reads the drawn height.
@@ -128,17 +175,44 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
     >
       {showRow ? (
         <div ref={rowRef} className={styles.cornerRow} data-testid="dmap-corner-row">
-          {zoomed ? (
-            <IconButton
-              name="search-minus"
-              size="lg"
-              tooltip="Reset zoom"
-              tooltipPlacement="right"
-              className={styles.reset}
-              style={buttonStyle}
-              data-testid="dmap-reset-zoom"
-              onClick={onReset}
-            />
+          {showZoomGroup ? (
+            <div className={styles.zoomGroup} role="group" aria-label="Zoom" data-testid="dmap-zoom-controls">
+              {showStepButtons ? (
+                <>
+                  <IconButton
+                    name="plus"
+                    size="md"
+                    tooltip="Zoom in"
+                    tooltipPlacement="bottom"
+                    className={styles.zoomButton}
+                    data-testid="dmap-zoom-in"
+                    disabled={!canZoomIn}
+                    onClick={onZoomIn}
+                  />
+                  <IconButton
+                    name="minus"
+                    size="md"
+                    tooltip="Zoom out"
+                    tooltipPlacement="bottom"
+                    className={styles.zoomButton}
+                    data-testid="dmap-zoom-out"
+                    disabled={!canZoomOut}
+                    onClick={onZoomOut}
+                  />
+                </>
+              ) : null}
+              {zoomed ? (
+                <IconButton
+                  name="history-alt"
+                  size="md"
+                  tooltip="Reset zoom"
+                  tooltipPlacement="bottom"
+                  className={styles.zoomButton}
+                  data-testid="dmap-reset-zoom"
+                  onClick={onReset}
+                />
+              ) : null}
+            </div>
           ) : null}
           {hasProblems ? <ProblemIcon problems={problems} staleColor={staleColor} light={light} /> : null}
           {editing ? (

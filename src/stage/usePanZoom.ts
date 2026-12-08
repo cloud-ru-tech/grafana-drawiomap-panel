@@ -1,15 +1,27 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { clampFactor, clientToView, isDefaultView, pinchView, Point, Rect, ViewBox, zoomAt } from '../render/zoom';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  clampFactor,
+  clientToView,
+  isDefaultView,
+  pinchView,
+  Point,
+  Rect,
+  stepAnchor,
+  ViewBox,
+  wheelFactor,
+  ZOOM_STEP,
+  zoomAt,
+  zoomBounds,
+} from '../render/zoom';
 import type { ZoomAlign } from '../types';
 
 /** A tap moves less than this distance, in CSS pixels. */
 const TAP_SLOP = 6;
-/** Pinch-zoom and Ctrl+wheel: the view scale changes by exp(-deltaY * WHEEL_RATE). */
-const WHEEL_RATE = 0.01;
-const WHEEL_MAX_DELTA = 50;
 
 interface Args {
   wrapperRef: React.RefObject<HTMLDivElement>;
+  /** The scrolling stage element (when larger than the panel); button zoom anchors on its visible centre. */
+  stageRef?: React.RefObject<HTMLDivElement>;
   root?: SVGSVGElement;
   base?: ViewBox;
   view: ViewBox | null;
@@ -74,6 +86,7 @@ const distOf = (pts: Pointer[]) => (pts.length > 1 ? Math.hypot(pts[0].x - pts[1
  */
 export function usePanZoom({
   wrapperRef,
+  stageRef,
   root,
   base,
   view,
@@ -104,6 +117,35 @@ export function usePanZoom({
     settle: undefined as ReturnType<typeof setTimeout> | undefined,
   });
   const zoomed = !!base && !isDefaultView(view, base);
+  const { canZoomIn, canZoomOut } = zoomBounds(view, base);
+
+  /** Zoom by one button step (`factor < 1` zooms in, `factor > 1` zooms out) and commit immediately. */
+  const stepZoom = useCallback(
+    (factor: number) => {
+      if (!root || !base) {
+        return;
+      }
+      const s = state.current;
+      clearTimeout(s.settle);
+      s.settle = undefined;
+      const cur = current.current.view ?? base;
+      const clamped = clampFactor(cur, factor, base);
+      if (Math.abs(clamped - 1) <= 1e-9) {
+        return;
+      }
+      const stage = stageRef?.current;
+      const overflows = !!stage && (stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight);
+      const anchor = stepAnchor(cur, rectOf(root), stage ? rectOf(stage) : undefined, overflows, latest.current.align);
+      const next = zoomAt(cur, clamped, anchor.x, anchor.y);
+      const settled = isDefaultView(next, base) ? null : next;
+      current.current = { committed: settled, view: settled };
+      latest.current.live?.(settled ?? base);
+      setView(settled);
+    },
+    [root, base, stageRef, setView]
+  );
+  const zoomIn = useCallback(() => stepZoom(1 / ZOOM_STEP), [stepZoom]);
+  const zoomOut = useCallback(() => stepZoom(ZOOM_STEP), [stepZoom]);
 
   useEffect(() => {
     const el = wrapperRef.current;
@@ -238,16 +280,11 @@ export function usePanZoom({
     // React adds wheel listeners as passive, so preventDefault needs a native listener.
     const onWheel = (e: WheelEvent) => {
       // the wheel scrolls a long card
-      if (latest.current.ignore(e.target)) {
+      if (latest.current.ignore(e.target) || (!e.ctrlKey && !latest.current.wheel)) {
         return;
       }
-      let factor: number;
-      if (e.ctrlKey) {
-        const d = Math.max(-WHEEL_MAX_DELTA, Math.min(WHEEL_MAX_DELTA, e.deltaY));
-        factor = Math.exp(d * WHEEL_RATE);
-      } else if (latest.current.wheel) {
-        factor = e.deltaY > 0 ? 1.1 : 1 / 1.1;
-      } else {
+      const factor = wheelFactor(e);
+      if (factor === 1) {
         return;
       }
       e.preventDefault();
@@ -288,6 +325,12 @@ export function usePanZoom({
   return {
     /** The live view differs from the configured view. */
     zoomed,
+    /** Zoom in by one button step (ZOOM_STEP). */
+    zoomIn,
+    /** Zoom out by one button step (ZOOM_STEP). */
+    zoomOut,
+    canZoomIn,
+    canZoomOut,
     /** A pan or a pinch is in progress: no hover card. */
     busy: () => state.current.gesture !== null,
     /** True once after a drag that moved the view: the click that follows is not a tap. */

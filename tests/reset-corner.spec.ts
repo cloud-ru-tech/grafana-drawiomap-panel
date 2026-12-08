@@ -76,12 +76,16 @@ async function checkCorner(page: Page, index: number, corner: string, title: str
   const panel = page.getByTestId('dmap-panel').nth(index);
   const legend = panel.getByTestId('dmap-legend');
   const icon = panel.getByTestId('dmap-problem-icon');
+  const zoomInBtn = panel.getByRole('button', { name: 'Zoom in' });
+  const zoomOutBtn = panel.getByRole('button', { name: 'Zoom out' });
   const reset = panel.getByRole('button', { name: 'Reset zoom' });
   await expect(legend).toHaveAttribute('data-dmap-corner', corner);
   // the legend starts as a chip: open it, the largest case for the overlap checks
   await legend.getByRole('button', { name: 'Legend' }).click();
   await expect(legend.getByTestId('dmap-legend-block').first()).toBeVisible();
   await expect(icon).toBeVisible();
+  await expect(zoomInBtn).toBeVisible();
+  await expect(zoomOutBtn).toBeVisible();
   const viewBox = () => panel.locator('svg').first().getAttribute('viewBox');
   const base = await viewBox();
 
@@ -93,17 +97,25 @@ async function checkCorner(page: Page, index: number, corner: string, title: str
   await page.mouse.move(p.x + p.width - 60, p.y + 8);
   await expect(menu).toBeVisible();
 
+  const zi = await box(zoomInBtn);
+  const zo = await box(zoomOutBtn);
   const r = await box(reset);
   const i = await box(icon);
   const m = await box(menu);
+  const l = await box(legend);
   const at = `${corner}, ${title ? 'titled panel' : 'panel without title'}`;
+  expect(intersects(zi, m), `zoom in vs panel menu (${at})`).toBe(false);
+  expect(intersects(zo, m), `zoom out vs panel menu (${at})`).toBe(false);
   expect(intersects(r, m), `reset vs panel menu (${at})`).toBe(false);
   expect(intersects(i, m), `problem icon vs panel menu (${at})`).toBe(false);
-  expect(intersects(await box(legend), m), `legend vs panel menu (${at})`).toBe(false);
+  expect(intersects(l, m), `legend vs panel menu (${at})`).toBe(false);
   expect(intersects(r, i), `reset vs problem icon (${at})`).toBe(false);
-  expect(intersects(r, await box(legend)), `reset vs legend (${at})`).toBe(false);
-  expect(intersects(i, await box(legend)), `problem icon vs legend (${at})`).toBe(false);
+  expect(intersects(zi, l), `zoom in vs legend (${at})`).toBe(false);
+  expect(intersects(zo, l), `zoom out vs legend (${at})`).toBe(false);
+  expect(intersects(r, l), `reset vs legend (${at})`).toBe(false);
+  expect(intersects(i, l), `problem icon vs legend (${at})`).toBe(false);
   // the top-left corner: inside the panel, left of the menu
+  expect(zi.x, at).toBeGreaterThanOrEqual(p.x);
   expect(r.x, at).toBeGreaterThanOrEqual(p.x);
   expect(r.x + r.width, at).toBeLessThan(m.x);
   // the panel title area is above the panel: the button stays inside the panel
@@ -113,6 +125,10 @@ async function checkCorner(page: Page, index: number, corner: string, title: str
     expect(r.y, at).toBeGreaterThanOrEqual(heading.y + heading.height);
   }
   // touch targets
+  expect(zi.width, at).toBeGreaterThanOrEqual(32);
+  expect(zi.height, at).toBeGreaterThanOrEqual(32);
+  expect(zo.width, at).toBeGreaterThanOrEqual(32);
+  expect(zo.height, at).toBeGreaterThanOrEqual(32);
   expect(r.width, at).toBeGreaterThanOrEqual(32);
   expect(r.height, at).toBeGreaterThanOrEqual(32);
   expect(i.width, at).toBeGreaterThanOrEqual(32);

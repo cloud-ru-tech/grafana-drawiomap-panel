@@ -83,6 +83,7 @@ export function usePanelView(input: PanelViewInput) {
 
   const panZoom = usePanZoom({
     wrapperRef,
+    stageRef: containerRef,
     root: stage.root,
     base: stage.base,
     view,

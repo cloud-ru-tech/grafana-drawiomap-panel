@@ -135,6 +135,23 @@ export function applyLayout(root: SVGSVGElement, layout: Layout): void {
 export const MIN_SCALE = 0.2;
 export const MAX_SCALE = 10;
 
+/** One click on the Zoom in (+) or Zoom out (−) button changes the scale by 5%. */
+export const ZOOM_STEP = 1.05;
+
+/** Pinch-zoom and Ctrl+wheel: the view scale changes by exp(-deltaY * PINCH_WHEEL_RATE). */
+const PINCH_WHEEL_RATE = 0.01;
+const PINCH_MAX_DELTA = 50;
+/**
+ * Plain mouse wheel: the view scale changes by exp(-px * PLAIN_WHEEL_RATE), so splitting one detent into smaller
+ * events with the same total deltaY gives the same scale change (exp(a) * exp(b) = exp(a + b)).
+ * One standard 100 px detent (or 3 lines in Firefox) changes the scale by exp(0.1) ≈ 1.105×.
+ */
+const PLAIN_WHEEL_RATE = 0.001;
+const PLAIN_MAX_DELTA = 240;
+const WHEEL_LINE_PX = 33;
+const WHEEL_PAGE_PX = 300;
+const SCALE_EPS = 1e-6;
+
 export interface Point {
   x: number;
   y: number;
@@ -153,6 +170,73 @@ const clampScale = (s: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
 export function clampFactor(vb: ViewBox, factor: number, base: ViewBox): number {
   const scale = clampScale(base.w / (vb.w * factor));
   return base.w / (vb.w * scale);
+}
+
+/**
+ * ViewBox scale factor (<1 zooms in, >1 zooms out, 1 no change) for one wheel event. Normalises DOM_DELTA_LINE
+ * (1) and DOM_DELTA_PAGE (2) to CSS pixels and scales exponentially with clamped deltaY so smooth-scrolling mice
+ * and drivers that split one scroll into many small events match a single event of the same total delta.
+ */
+export function wheelFactor(e: { deltaY: number; deltaMode?: number; ctrlKey?: boolean }): number {
+  if (!Number.isFinite(e.deltaY) || e.deltaY === 0) {
+    return 1;
+  }
+  const px = e.deltaMode === 1 ? e.deltaY * WHEEL_LINE_PX : e.deltaMode === 2 ? e.deltaY * WHEEL_PAGE_PX : e.deltaY;
+  const max = e.ctrlKey ? PINCH_MAX_DELTA : PLAIN_MAX_DELTA;
+  const rate = e.ctrlKey ? PINCH_WHEEL_RATE : PLAIN_WHEEL_RATE;
+  const d = Math.max(-max, Math.min(max, px));
+  return Math.exp(d * rate);
+}
+
+/** Whether the live view can still zoom in (below MAX_SCALE) or out (above MIN_SCALE) relative to `base`. */
+export function zoomBounds(
+  view: ViewBox | null,
+  base: ViewBox | undefined
+): { canZoomIn: boolean; canZoomOut: boolean } {
+  if (!base) {
+    return { canZoomIn: false, canZoomOut: false };
+  }
+  const scale = view ? base.w / view.w : 1;
+  return {
+    canZoomIn: scale < MAX_SCALE - SCALE_EPS,
+    canZoomOut: scale > MIN_SCALE + SCALE_EPS,
+  };
+}
+
+/**
+ * Anchor point in viewBox units for a button zoom step. Uses the centre of the visible viewport when the stage
+ * overflows (clamped to `cur`), or the centre of `cur` otherwise so zooming in and out by the same step returns
+ * to the exact starting view.
+ */
+export function stepAnchor(
+  cur: ViewBox,
+  rootRect: Rect | undefined,
+  stageRect: Rect | undefined,
+  overflows: boolean,
+  align: ZoomAlign
+): Point {
+  if (
+    overflows &&
+    rootRect &&
+    stageRect &&
+    rootRect.width > 0 &&
+    rootRect.height > 0 &&
+    stageRect.width > 0 &&
+    stageRect.height > 0
+  ) {
+    const p = clientToView(
+      cur,
+      rootRect,
+      stageRect.left + stageRect.width / 2,
+      stageRect.top + stageRect.height / 2,
+      align
+    );
+    return {
+      x: Math.max(cur.x, Math.min(cur.x + cur.w, p.x)),
+      y: Math.max(cur.y, Math.min(cur.y + cur.h, p.y)),
+    };
+  }
+  return { x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 };
 }
 
 /** No live view, or a live view that is the base view. */

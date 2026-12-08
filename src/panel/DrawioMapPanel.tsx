@@ -354,8 +354,9 @@ function DrawioMapPanelView(props: ViewProps) {
     );
   }
 
+  const showZoomControls = opts.zoom.controls !== false;
   const rowHeight = Math.max(
-    cornerRowHeight(panZoom.zoomed || editing || panel.fitRows > 0, problems.length),
+    cornerRowHeight(panZoom.zoomed || showZoomControls || editing || panel.fitRows > 0, problems.length),
     cornerRow
   );
   const corners = legendCorners(rowHeight, width);
@@ -423,11 +424,16 @@ function DrawioMapPanelView(props: ViewProps) {
         <CornerControls
           ref={corner}
           zoomed={panZoom.zoomed}
+          zoomControls={showZoomControls}
           editing={editing}
           width={width}
           problems={problems}
           staleColor={staleColor}
           light={highlight}
+          onZoomIn={panZoom.zoomIn}
+          onZoomOut={panZoom.zoomOut}
+          canZoomIn={panZoom.canZoomIn}
+          canZoomOut={panZoom.canZoomOut}
           onReset={panel.resetView}
           onRowHeight={setCornerRow}
           fitRows={panel.fitRows}

@@ -125,6 +125,13 @@ export const plugin = new PanelPlugin<Options>(DrawioMapPanel)
         category: ['View'],
         defaultValue: DEFAULT_OPTIONS.zoom.pan,
       })
+      .addBooleanSwitch({
+        path: 'zoom.controls',
+        name: 'Zoom buttons',
+        description: 'Show Zoom in and Zoom out buttons in the top-left corner of the panel.',
+        category: ['View'],
+        defaultValue: DEFAULT_OPTIONS.zoom.controls,
+      })
       .addRadio({
         path: 'linkWidth.mode',
         name: 'Link width',
