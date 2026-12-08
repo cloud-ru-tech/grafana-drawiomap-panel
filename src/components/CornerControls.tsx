@@ -69,8 +69,12 @@ const getStyles = (theme: GrafanaTheme2) => ({
     & + & {
       border-left: 1px solid ${theme.colors.border.weak};
     }
-    &:hover:not(:disabled) {
-      background: ${theme.colors.action.hover};
+    &:hover:not([aria-disabled='true']) {
+      background-image: linear-gradient(${theme.colors.action.hover}, ${theme.colors.action.hover});
+    }
+    &[aria-disabled='true'] {
+      cursor: not-allowed;
+      color: ${theme.colors.action.disabledText};
     }
     &:focus-visible {
       position: relative;
@@ -186,8 +190,8 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
                     tooltipPlacement="bottom"
                     className={styles.zoomButton}
                     data-testid="dmap-zoom-in"
-                    disabled={!canZoomIn}
-                    onClick={onZoomIn}
+                    aria-disabled={!canZoomIn || undefined}
+                    onClick={canZoomIn ? onZoomIn : undefined}
                   />
                   <IconButton
                     name="minus"
@@ -196,8 +200,8 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
                     tooltipPlacement="bottom"
                     className={styles.zoomButton}
                     data-testid="dmap-zoom-out"
-                    disabled={!canZoomOut}
-                    onClick={onZoomOut}
+                    aria-disabled={!canZoomOut || undefined}
+                    onClick={canZoomOut ? onZoomOut : undefined}
                   />
                 </>
               ) : null}

@@ -288,7 +288,7 @@ export function DiagramStage({
       {panZoom.zoomed ? (
         <div ref={resetRef} className={styles.reset}>
           <IconButton
-            name="search-minus"
+            name="history-alt"
             size="lg"
             tooltip="Reset zoom"
             tooltipPlacement="right"

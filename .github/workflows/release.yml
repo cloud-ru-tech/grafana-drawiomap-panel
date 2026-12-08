@@ -104,7 +104,7 @@ jobs:
             echo "grafana cli --pluginUrl https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/cloudru-drawiomap-panel-$VERSION.zip plugins install cloudru-drawiomap-panel"
             echo '```'
             echo
-            echo "See docs/guide/install.md for Docker and a manual install."
+            echo "See docs/guide/install.md for Docker, manual install, and upgrading from 1.x."
           } >>notes.md
           cat notes.md
 

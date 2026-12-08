@@ -34,6 +34,25 @@ sha256sum -c cloudru-drawiomap-panel.zip.sha256
 unzip cloudru-drawiomap-panel.zip -d /var/lib/grafana/plugins
 ```
 
+## Upgrade from 1.x
+
+Version `2.0.0` moved the repository to `github.com/cloud-ru-tech/grafana-drawiomap-panel` and renamed the Grafana plugin id from `simnv-drawiomap-panel` to `cloudru-drawiomap-panel`.
+
+Because GitHub redirects the old repository URL to the new one, the 1.x `latest` download URL (`.../releases/latest/download/simnv-drawiomap-panel.zip`) returns `404` once `v2.0.0` is the latest release. To stay on `1.10.1` until you are ready to migrate, pin the versioned zip:
+
+```text
+https://github.com/cloud-ru-tech/grafana-drawiomap-panel/releases/download/v1.10.1/simnv-drawiomap-panel-1.10.1.zip
+```
+
+To upgrade an existing 1.x installation to `2.0.0`:
+
+1. Change the unsigned plugin allowlist (`GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS` or `allow_loading_unsigned_plugins` in `grafana.ini`) from `simnv-drawiomap-panel` to `cloudru-drawiomap-panel`.
+2. Update your install URL and plugin id (`GF_PLUGINS_PREINSTALL_SYNC`, `grafana cli --pluginUrl`, or manual zip download) to `cloudru-drawiomap-panel` and `https://github.com/cloud-ru-tech/grafana-drawiomap-panel/releases/latest/download/cloudru-drawiomap-panel.zip`.
+3. Remove the old `simnv-drawiomap-panel` directory from Grafana's plugin folder (default `/var/lib/grafana/plugins/simnv-drawiomap-panel`).
+4. If you run the Grafana frontend sandbox, change `GF_SECURITY_ENABLE_FRONTEND_SANDBOX_FOR_PLUGINS` from `simnv-drawiomap-panel` to `cloudru-drawiomap-panel`.
+5. Restart Grafana.
+6. Update `"type": "simnv-drawiomap-panel"` to `"type": "cloudru-drawiomap-panel"` in saved dashboards and provisioned dashboard JSON files (for example with `sed -i 's/"type": "simnv-drawiomap-panel"/"type": "cloudru-drawiomap-panel"/g' dashboard.json`, or by editing the dashboard JSON in Grafana). Panels that still reference the old `type` show "Panel plugin not found" until updated; all panel options and v4 binding configs stay compatible.
+
 ## Troubleshooting
 
 **The panel shows "Panel plugin not found", and the Grafana log has these lines:**
