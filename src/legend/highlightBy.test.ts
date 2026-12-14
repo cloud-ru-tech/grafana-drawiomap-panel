@@ -65,6 +65,9 @@ const portograph = indexOf(
     // a link and a port that carry the attribute themselves
     link('rtr-a:eth1', 'isp-a', { role: 'uplink' }),
     port('isp-a', 'ont', { role: 'uplink' }),
+    // an untagged link that ends on the tagged port
+    node('cpe-a'),
+    link('cpe-a', 'isp-a:ont'),
   ].join('')
 );
 const portographEnds = edgeEnds(undefined, portograph);
@@ -198,7 +201,8 @@ describe('highlightLit', () => {
 
   it('a link or a port that carries the attribute lights as itself, and a link on the matching port lights too', () => {
     const lit = highlightLit(value('role', 'uplink'), portographEnds);
-    expect(lit.sort()).toEqual(['pg-link~rtr-a:eth1->isp-a', 'pg-port~isp-a~ont~1'].sort());
+    // the untagged link cpe-a -> isp-a:ont lights from its port end; its far end cpe-a dims
+    expect(lit.sort()).toEqual(['pg-link~cpe-a->isp-a:ont', 'pg-link~rtr-a:eth1->isp-a', 'pg-port~isp-a~ont~1'].sort());
   });
 
   it('a link to a node without a port lights from the node end', () => {

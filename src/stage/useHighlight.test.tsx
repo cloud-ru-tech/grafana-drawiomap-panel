@@ -30,17 +30,23 @@ interface Props {
 const LEGEND: string[] = [];
 const PROBLEMS: never[] = [];
 
-function setup(stage: Stage, reactStrictMode = false) {
+/** The renders of the hook, for the test that a store write paints with no render. */
+let renders = 0;
+const LEGEND_SHOWN = ['pg-node~a', 'pg-node~b'];
+
+function setup(stage: Stage, reactStrictMode = false, legend = false) {
   return renderHook(
-    ({ stage, entries, patches }: Props) =>
-      useHighlight(stage, {
-        legendMembers: LEGEND,
-        legendShown: false,
+    ({ stage, entries, patches }: Props) => {
+      renders += 1;
+      return useHighlight(stage, {
+        legendMembers: legend ? LEGEND_SHOWN : LEGEND,
+        legendShown: legend,
         patches,
         problems: PROBLEMS,
         entries,
         xml: undefined,
-      }),
+      });
+    },
     { initialProps: { stage, entries: RACK, patches: new Map() }, reactStrictMode }
   );
 }
@@ -63,22 +69,31 @@ describe('useHighlight: the highlight selection', () => {
     const stage = stageOf({ a: 'r1', b: 'r2' });
     const { result } = setup(stage);
     const store = result.current.store;
+    const before = renders;
     act(() => store.setSelection({ entry: 'rack', key: keyOf('r1') }));
     await waitFor(() => expect(hits(stage)).toEqual(['pg-link~a->b', 'pg-node~a']));
     act(() => store.setSelection({ entry: 'rack', key: keyOf('r2') }));
     await waitFor(() => expect(hits(stage)).toEqual(['pg-link~a->b', 'pg-node~b']));
     act(() => store.setSelection(null));
     await waitFor(() => expect(stage.root!.classList.contains('dmap-legend-active')).toBe(false));
+    expect(renders).toBe(before);
   });
 
   it('keeps the selection through new data, and a legend entry takes over and gives it back', async () => {
     const stage = stageOf({ a: 'r1', b: 'r2' });
-    const { result, rerender } = setup(stage);
+    const { result, rerender } = setup(stage, false, true);
     const store = result.current.store;
     act(() => store.setSelection({ entry: 'rack', key: keyOf('r1') }));
+    // new data: the same stage and entries, new patches
     rerender({ stage, entries: RACK, patches: new Map() });
     expect(store.get().selection).not.toBeNull();
     await waitFor(() => expect(hits(stage)).toEqual(['pg-link~a->b', 'pg-node~a']));
+    // an entry of the panel legend under the pointer: its cells are the hits
+    act(() => store.setLegend(['pg-node~b']));
+    await waitFor(() => expect(hits(stage)).toEqual(['pg-node~b']));
+    act(() => store.setLegend(null));
+    await waitFor(() => expect(hits(stage)).toEqual(['pg-link~a->b', 'pg-node~a']));
+    expect(store.get().selection).not.toBeNull();
   });
 
   it('keeps the selection through a pending stage (a diagram load, the time between two stages), and it shows again on the same diagram', async () => {
