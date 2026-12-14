@@ -5,6 +5,8 @@ import { Button, IconButton, useStyles2, useTheme2 } from '@grafana/ui';
 import type { ProblemItem } from '../problems/types';
 import { followTop } from '../util/followViewport';
 import type { ProblemHighlight } from '../legend/highlightStore';
+import type { HighlightGroup } from '../legend/highlightBy';
+import { HighlightBy, type SelectionStore } from './HighlightBy';
 import { ProblemIcon, ROW_SIZE } from './ProblemIcon';
 
 export { LIST_FADED } from './ProblemIcon';
@@ -105,6 +107,12 @@ interface Props {
   staleColor?: string;
   /** The highlight light of the rows of the pinned list: a row with cells lights them on the map. */
   light?: ProblemHighlight;
+  /** The values of the **Highlight by** control; empty: no control. */
+  highlightGroups?: readonly HighlightGroup[];
+  /** The store of the highlight selection: the control writes it. */
+  selection?: SelectionStore;
+  /** The panel height in px: the list of the control is not higher. */
+  height?: number;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   canZoomIn?: boolean;
@@ -119,7 +127,10 @@ interface Props {
   onFitHeight?: () => void;
 }
 
-/** The top-left row holds the zoom controls, the problem icon and, in panel edit, the "Edit bindings" button. */
+/**
+ * The top-left row holds the zoom controls, the problem icon, the **Highlight by** control and, in panel edit, the
+ * "Edit bindings" button.
+ */
 export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerControls(
   {
     zoomed,
@@ -129,6 +140,9 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
     problems,
     staleColor,
     light,
+    highlightGroups,
+    selection,
+    height = 0,
     onZoomIn,
     onZoomOut,
     canZoomIn = true,
@@ -146,7 +160,8 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
   const hasProblems = problems.length > 0;
   const showStepButtons = !!(zoomControls && onZoomIn && onZoomOut);
   const showZoomGroup = showStepButtons || zoomed;
-  const showRow = !!(showZoomGroup || hasProblems || editing || fitRows > 0);
+  const showHighlight = !!(selection && highlightGroups?.length);
+  const showRow = !!(showZoomGroup || hasProblems || showHighlight || editing || fitRows > 0);
   const fitText = `${fitRows} free row${fitRows > 1 ? 's' : ''} in the panel`;
   const rowRef = useRef<HTMLDivElement>(null);
   // A wrapped row is higher than `cornerRowHeight`: the legend below the row reads the drawn height.
@@ -219,6 +234,9 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
             </div>
           ) : null}
           {hasProblems ? <ProblemIcon problems={problems} staleColor={staleColor} light={light} /> : null}
+          {showHighlight ? (
+            <HighlightBy groups={highlightGroups!} store={selection!} width={width} height={height} />
+          ) : null}
           {editing ? (
             <Button
               icon="link"

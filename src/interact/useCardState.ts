@@ -35,6 +35,12 @@ const canHover = () => {
 export const CONTROL_OPEN_ATTR = 'data-dmap-control-open';
 
 /**
+ * The mark of a control in the panel that takes Esc for itself now (the **Highlight by** trigger and its Clear button
+ * while a value is selected: Esc clears the selection). Esc on it does not close the card of the same panel.
+ */
+export const OWN_ESCAPE_ATTR = 'data-dmap-own-escape';
+
+/**
  * The elements that take Esc for themselves: a field, a menu or a dialog (an ARIA dialog or alert dialog, or a native
  * `<dialog>`, which the browser closes on Esc). Outside the panel and its card (a select of the dashboard, a query
  * editor, the bindings popup, a confirm dialog), Esc in one of them is not for the card.
@@ -417,6 +423,10 @@ export function useCardDismiss({ open, pinned, finish, outside, wrapperRef, card
       // list of this panel is open (also when a press on its edge left the focus on the page). A list of another
       // panel does not count: it must not keep this card open.
       if (inPortalControl(target) || wrapper?.querySelector(`[${CONTROL_OPEN_ATTR}]`)) {
+        return;
+      }
+      // a control of this panel that takes Esc now: the key is for the control, the card stays
+      if (target?.closest(`[${OWN_ESCAPE_ATTR}]`) && wrapper?.contains(target)) {
         return;
       }
       // The key is in a field, a menu or a dialog outside this panel and its card: Esc is for that element. The card

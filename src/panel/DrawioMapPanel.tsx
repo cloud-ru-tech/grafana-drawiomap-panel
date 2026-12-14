@@ -32,6 +32,7 @@ import { CornerControls, cornerRowHeight } from '../components/CornerControls';
 import { Legend } from '../legend/Legend';
 import { buildLegend } from '../legend/model';
 import { LEGEND_STAGE_CSS } from '../legend/highlight';
+import { highlightEntries } from '../legend/highlightBy';
 import { currentAddress, subscribe } from '../util/popupBus';
 import { LazyBindingsPopup } from './LazyBindingsPopup';
 
@@ -342,7 +343,16 @@ function DrawioMapPanelView(props: ViewProps) {
   });
   // After the patches (the same frame order): the cells of the legend entry, of the legend row of the diagram or of
   // the problem list row under the pointer. The problem list and the legend write the store; nothing renders.
-  const highlight = useHighlight(stage, { legendMembers, legendShown: legendBlocks.length > 0, patches, problems });
+  // The **Highlight by** selection is the last source of the same marks: it stays until the control changes it.
+  const highlightBy = useMemo(() => highlightEntries(options.highlightBy), [options.highlightBy]);
+  const { store: highlight, groups: highlightGroups } = useHighlight(stage, {
+    legendMembers,
+    legendShown: legendBlocks.length > 0,
+    patches,
+    problems,
+    entries: highlightBy,
+    xml: opts.diagram?.xml,
+  });
 
   if (!opts.diagram?.svg) {
     return (
@@ -356,7 +366,10 @@ function DrawioMapPanelView(props: ViewProps) {
 
   const showZoomControls = opts.zoom.controls !== false;
   const rowHeight = Math.max(
-    cornerRowHeight(panZoom.zoomed || showZoomControls || editing || panel.fitRows > 0, problems.length),
+    cornerRowHeight(
+      panZoom.zoomed || showZoomControls || editing || panel.fitRows > 0 || highlightGroups.length > 0,
+      problems.length
+    ),
     cornerRow
   );
   const corners = legendCorners(rowHeight, width);
@@ -430,6 +443,9 @@ function DrawioMapPanelView(props: ViewProps) {
           problems={problems}
           staleColor={staleColor}
           light={highlight}
+          highlightGroups={highlightGroups}
+          selection={highlight}
+          height={height}
           onZoomIn={panZoom.zoomIn}
           onZoomOut={panZoom.zoomOut}
           canZoomIn={panZoom.canZoomIn}

@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CONTROL_OPEN_ATTR, useCardDismiss } from './useCardState';
+import { CONTROL_OPEN_ATTR, OWN_ESCAPE_ATTR, useCardDismiss } from './useCardState';
 import { PORTAL_CONTROL_ATTR } from '../visuals/ChartHover';
 
 /** A panel wrapper and a card (a sheet in a portal outside the panel), with the dismiss listeners of an open card. */
@@ -94,6 +94,18 @@ describe('useCardDismiss: Esc', () => {
     expect(escape(add(wrapper, '<dialog open><button></button></dialog>').firstElementChild!)).toBe(false);
     expect(escape(add(card, '<div role="alertdialog"><button></button></div>').firstElementChild!)).toBe(false);
     expect(finish).toHaveBeenCalledTimes(2);
+  });
+
+  it('a control of this panel that takes Esc (the Highlight by trigger with a selection) keeps the card open', () => {
+    const { wrapper, finish } = openCard();
+    const trigger = add(wrapper, `<button ${OWN_ESCAPE_ATTR}=""><span></span></button>`);
+    expect(escape(trigger)).toBe(true);
+    expect(escape(trigger.firstElementChild!)).toBe(true);
+    expect(finish).not.toHaveBeenCalled();
+    // the same mark in another panel is not for this card
+    const other = add(document.body, `<div><button ${OWN_ESCAPE_ATTR}=""></button></div>`);
+    expect(escape(other.firstElementChild!)).toBe(false);
+    expect(finish).toHaveBeenCalledTimes(1);
   });
 
   it('an open problem list of another panel does not keep this card open', () => {
