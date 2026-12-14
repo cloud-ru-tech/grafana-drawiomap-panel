@@ -16,8 +16,8 @@ const GROUPS: HighlightGroup[] = [
 function setup(groups = GROUPS, width = 600) {
   const store = createHighlightStore();
   const view = render(
-    <div data-testid="panel">
-      <HighlightBy groups={groups} store={store} width={width} height={300} />
+    <div data-testid="dmap-panel">
+      <HighlightBy groups={groups} store={store} width={width} />
     </div>
   );
   const trigger = () => screen.getByTestId('dmap-highlight-by-trigger');
@@ -145,20 +145,101 @@ describe('HighlightBy', () => {
     expect(document.activeElement).toBe(trigger());
   });
 
-  it('a long list is not higher than the panel: it scrolls', async () => {
+  it('a long list ends at the visible bottom of its panel: it scrolls', async () => {
     const many: HighlightGroup[] = [
       { entry: 'rack', values: Array.from({ length: 120 }, (_, i) => value(`rack-${String(i).padStart(3, '0')}`)) },
     ];
     const { trigger } = setup(many);
+    // the panel from y=100 to y=400, the trigger at its top-left corner
+    const rect = (top: number, bottom: number) =>
+      ({
+        x: 104,
+        y: top,
+        left: 104,
+        top,
+        right: 300,
+        bottom,
+        width: 196,
+        height: bottom - top,
+        toJSON() {},
+      }) as DOMRect;
+    vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(rect(100, 400));
+    vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(rect(104, 136));
     fireEvent.click(trigger());
     await waitFor(() => expect(list()).not.toBeNull());
-    expect(list()!.style.maxHeight).toBe('300px');
+    const { top, maxHeight } = list()!.style;
+    expect(parseFloat(top)).toBe(140);
+    expect(parseFloat(top) + parseFloat(maxHeight)).toBeLessThanOrEqual(400);
     // type-ahead reaches a value far down the list
     await waitFor(() => expect(focused()).toBe('rack-000'));
     for (const k of 'rack-11') {
       key(document.activeElement!, k);
     }
     await waitFor(() => expect(focused()).toBe('rack-110'));
+  });
+
+  it('a low panel gets a list no higher than the room below the trigger, with no minimum', async () => {
+    const { trigger } = setup();
+    const rect = (top: number, bottom: number) =>
+      ({ x: 0, y: top, left: 0, top, right: 100, bottom, width: 100, height: bottom - top, toJSON() {} }) as DOMRect;
+    vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(rect(100, 190));
+    vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(rect(104, 136));
+    fireEvent.click(trigger());
+    await waitFor(() => expect(list()).not.toBeNull());
+    expect(parseFloat(list()!.style.top) + parseFloat(list()!.style.maxHeight)).toBeLessThanOrEqual(190);
+  });
+
+  it('Tab reaches the trigger, then Clear: no other stop in the control', () => {
+    const { store, trigger } = setup();
+    act(() => store.setSelection({ entry: 'role', key: JSON.stringify(['leaf']) }));
+    const control = screen.getByTestId('dmap-highlight-by');
+    const stops = [...control.querySelectorAll<HTMLElement>('button, [tabindex]')].filter(
+      (el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled
+    );
+    expect(stops).toEqual([trigger(), screen.getByTestId('dmap-highlight-by-clear')]);
+  });
+
+  it('Esc on Clear clears the selection, also with a pinned card of the panel', () => {
+    const { store } = setup();
+    const finish = vi.fn();
+    renderHook(() =>
+      useCardDismiss({
+        open: true,
+        pinned: true,
+        finish,
+        outside: vi.fn(),
+        wrapperRef: { current: screen.getByTestId('dmap-panel') as HTMLDivElement },
+        cardRef: { current: null },
+      })
+    );
+    act(() => store.setSelection({ entry: 'role', key: JSON.stringify(['leaf']) }));
+    const clear = screen.getByTestId('dmap-highlight-by-clear');
+    act(() => clear.focus());
+    key(clear, 'Escape');
+    expect(store.get().selection).toBeNull();
+    expect(finish).not.toHaveBeenCalled();
+  });
+
+  it('Esc on the trigger clears its selection while a card of another panel is pinned; that card stays', () => {
+    const { store, trigger } = setup();
+    const other = document.body.appendChild(document.createElement('div'));
+    const finish = vi.fn();
+    renderHook(() =>
+      useCardDismiss({
+        open: true,
+        pinned: true,
+        finish,
+        outside: vi.fn(),
+        wrapperRef: { current: other },
+        cardRef: { current: null },
+      })
+    );
+    act(() => store.setSelection({ entry: 'role', key: JSON.stringify(['leaf']) }));
+    act(() => trigger().focus());
+    key(trigger(), 'Escape');
+    expect(store.get().selection).toBeNull();
+    expect(finish).not.toHaveBeenCalled();
+    other.remove();
   });
 
   it('a pointer down outside closes the list', async () => {
@@ -172,7 +253,7 @@ describe('HighlightBy', () => {
   it('with a pinned card, Esc on the closed trigger clears only the selection; the next Esc closes the card', () => {
     const { store, trigger } = setup();
     const finish = vi.fn();
-    const wrapper = screen.getByTestId('panel');
+    const wrapper = screen.getByTestId('dmap-panel');
     renderHook(() =>
       useCardDismiss({
         open: true,

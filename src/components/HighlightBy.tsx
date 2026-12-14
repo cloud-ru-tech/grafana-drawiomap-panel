@@ -10,8 +10,14 @@ import { ROW_SIZE } from './ProblemIcon';
 
 /** Below this panel width in px the trigger shows only its icon. */
 const TEXT_MIN_WIDTH = 160;
-/** The list is never lower than this, in px, also on a low panel: a few items show. */
-const MIN_LIST_HEIGHT = 96;
+/** The panel element (`DrawioMapPanel`): the list stays in its visible part. */
+const PANEL = '[data-testid="dmap-panel"]';
+/** Takes the Tooltip box out of the Tab order: the Grafana Tooltip gives its child `tabIndex` 0. */
+const untab = (box: HTMLElement | null) => {
+  if (box) {
+    box.tabIndex = -1;
+  }
+};
 
 /** The list of the values: a chunk of its own, loaded at the first open. */
 const loadList = () =>
@@ -20,20 +26,23 @@ const loadList = () =>
   }));
 
 const getStyles = (theme: GrafanaTheme2) => ({
-  // the trigger and the Clear button: one unit of the corner row
+  // The trigger and the Clear button: one unit of the corner row. It takes the width that the row has free, up to
+  // the cap of the trigger, and shrinks with the row: a row that wraps gives it a line of its own.
   wrap: css`
     display: inline-flex;
     align-items: center;
     gap: 2px;
     min-width: 0;
+    max-width: 100%;
   `,
-  // the 32 px touch target of the corner row; a long value ends in an ellipsis (the content span of the Button is a
-  // flex box: the text needs a box of its own)
+  // The 32 px touch target of the corner row. A value longer than the cap or than the free width ends in an
+  // ellipsis (the content span of the Button is a flex box: the text needs a box of its own). The cap holds a scoped
+  // label with three parents: `rack-14 · site-02 / room-02` is 27 characters.
   trigger: css`
     margin: 0;
     min-width: ${ROW_SIZE}px;
     min-height: ${ROW_SIZE}px;
-    max-width: 24ch;
+    max-width: min(48ch, 100%);
     & > span {
       min-width: 0;
       overflow: hidden;
@@ -60,8 +69,6 @@ interface Props {
   store: SelectionStore;
   /** The panel width in px: a narrow panel gets the icon of the trigger only. */
   width: number;
-  /** The panel height in px: the list is not higher. */
-  height: number;
 }
 
 /**
@@ -70,7 +77,7 @@ interface Props {
  * Arrow down; the list takes the arrows, Home, End, Enter and a type-ahead of the first letters; Esc or Tab closes it
  * and gives the focus back to the trigger. Esc on the trigger or on Clear, with the list closed, clears the selection.
  */
-export function HighlightBy({ groups, store, width, height }: Props) {
+export function HighlightBy({ groups, store, width }: Props) {
   const theme = useTheme2();
   const styles = useStyles2(getStyles);
   const selection = useSyncExternalStore(store.subscribe, () => store.get().selection);
@@ -87,8 +94,11 @@ export function HighlightBy({ groups, store, width, height }: Props) {
   const openList = () => {
     const r = triggerRef.current?.getBoundingClientRect();
     const y = (r?.bottom ?? 0) + 4;
-    const room = (typeof window === 'undefined' ? height : window.innerHeight) - y - 8;
-    setPlace({ x: r?.left ?? 0, y, maxHeight: Math.max(MIN_LIST_HEIGHT, Math.min(height, room)) });
+    // The list ends at the visible bottom of the panel, 4 px above it: it scrolls inside the panel, and never covers
+    // the panel below. No minimum: a low panel gets a short list.
+    const panel = triggerRef.current?.closest(PANEL)?.getBoundingClientRect();
+    const bottom = Math.min(panel?.bottom ?? Infinity, window.innerHeight) - 4;
+    setPlace({ x: r?.left ?? 0, y, maxHeight: Math.max(0, bottom - y) });
   };
   const clear = () => {
     store.setSelection(null);
@@ -123,7 +133,7 @@ export function HighlightBy({ groups, store, width, height }: Props) {
     <span className={styles.wrap} data-testid="dmap-highlight-by">
       {/* The full name, also for a narrow panel (no text) and a long value that the trigger cuts. The tooltip is on a
           box around the trigger: a Button with a tooltip gets the key handlers of the tooltip in place of its own. */}
-      <Tooltip content={label} placement="bottom">
+      <Tooltip ref={untab} content={label} placement="bottom">
         <span className={styles.wrap}>
           <Button
             ref={triggerRef}
@@ -154,18 +164,22 @@ export function HighlightBy({ groups, store, width, height }: Props) {
         </span>
       </Tooltip>
       {value ? (
-        <IconButton
-          name="times"
-          size="md"
-          tooltip="Clear highlight"
-          tooltipPlacement="bottom"
-          className={styles.clear}
-          style={buttonStyle}
-          data-testid="dmap-highlight-by-clear"
-          data-dmap-own-escape={ownEscape}
-          onClick={clear}
-          onKeyDown={onEscapeClear}
-        />
+        // the same box as the trigger: an IconButton with a tooltip gets the key handlers of the tooltip
+        <Tooltip ref={untab} content="Clear highlight" placement="bottom">
+          <span className={styles.wrap}>
+            <IconButton
+              name="times"
+              size="md"
+              aria-label="Clear highlight"
+              className={styles.clear}
+              style={buttonStyle}
+              data-testid="dmap-highlight-by-clear"
+              data-dmap-own-escape={ownEscape}
+              onClick={clear}
+              onKeyDown={onEscapeClear}
+            />
+          </span>
+        </Tooltip>
       ) : null}
       {place ? (
         <LazyChunk

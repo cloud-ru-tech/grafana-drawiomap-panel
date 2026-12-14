@@ -445,7 +445,6 @@ function DrawioMapPanelView(props: ViewProps) {
           light={highlight}
           highlightGroups={highlightGroups}
           selection={highlight}
-          height={height}
           onZoomIn={panZoom.zoomIn}
           onZoomOut={panZoom.zoomOut}
           canZoomIn={panZoom.canZoomIn}

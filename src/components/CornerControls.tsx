@@ -111,8 +111,6 @@ interface Props {
   highlightGroups?: readonly HighlightGroup[];
   /** The store of the highlight selection: the control writes it. */
   selection?: SelectionStore;
-  /** The panel height in px: the list of the control is not higher. */
-  height?: number;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   canZoomIn?: boolean;
@@ -142,7 +140,6 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
     light,
     highlightGroups,
     selection,
-    height = 0,
     onZoomIn,
     onZoomOut,
     canZoomIn = true,
@@ -234,9 +231,7 @@ export const CornerControls = forwardRef<HTMLDivElement, Props>(function CornerC
             </div>
           ) : null}
           {hasProblems ? <ProblemIcon problems={problems} staleColor={staleColor} light={light} /> : null}
-          {showHighlight ? (
-            <HighlightBy groups={highlightGroups!} store={selection!} width={width} height={height} />
-          ) : null}
+          {showHighlight ? <HighlightBy groups={highlightGroups!} store={selection!} width={width} /> : null}
           {editing ? (
             <Button
               icon="link"
