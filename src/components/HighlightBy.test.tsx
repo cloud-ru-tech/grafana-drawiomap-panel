@@ -30,7 +30,16 @@ function setup(groups = GROUPS, width = 600) {
 }
 const list = () => screen.queryByTestId('dmap-highlight-by-list');
 const items = () => screen.getAllByRole('menuitemradio');
-const focused = () => document.activeElement?.textContent?.trim();
+/**
+ * The text of the focused item of the list. Only an item in the list counts: the trigger shows the selected value
+ * too, and before the list chunk has loaded the focus can be on the body, whose text is that value.
+ */
+const focused = () => {
+  const active = document.activeElement;
+  return active?.getAttribute('role') === 'menuitemradio' && list()?.contains(active)
+    ? active.textContent?.trim()
+    : undefined;
+};
 /** The accessible name of a control: its aria-label, or the label that aria-labelledby names. */
 const nameOf = (el: Element | null) =>
   el?.getAttribute('aria-label') ??
