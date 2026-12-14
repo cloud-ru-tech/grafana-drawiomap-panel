@@ -6,7 +6,13 @@ import {
   ThresholdsMode,
 } from '@grafana/data';
 import { DrawioMapPanel } from './panel/DrawioMapPanel';
-import { ConfigYamlEditor, DiagramEditor, IconRadioEditor, WidthTiersEditor } from './options/lazyEditors';
+import {
+  ConfigYamlEditor,
+  DiagramEditor,
+  HighlightByEditor,
+  IconRadioEditor,
+  WidthTiersEditor,
+} from './options/lazyEditors';
 import { autoSpeed } from './binding/linkWidth';
 import { drawBeforeData } from './stage/drawBeforeData';
 import { DEFAULT_OPTIONS, type HoverKind, migrateOptions, Options } from './types';
@@ -210,6 +216,16 @@ export const plugin = new PanelPlugin<Options>(DrawioMapPanel)
             { value: 'other', label: 'Other' },
           ],
         },
+      })
+      .addCustomEditor({
+        id: 'highlightBy',
+        path: 'highlightBy',
+        name: 'Highlight by',
+        description:
+          'Cell attributes for the Highlight by control in the panel: an attribute name (role) or a path (site/room/rack) that tells repeated values apart by their parent attributes. Empty: no control.',
+        category: ['View'],
+        defaultValue: [],
+        editor: HighlightByEditor,
       })
       .addBooleanSwitch({
         path: 'problems.show',

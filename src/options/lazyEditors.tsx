@@ -52,3 +52,4 @@ export const DiagramEditor = lazyEditor('DiagramEditor');
 export const IconRadioEditor = lazyEditor('IconRadioEditor');
 export const ConfigYamlEditor = lazyEditor('LazyConfigYamlEditor');
 export const WidthTiersEditor = lazyEditor('WidthTiersEditor');
+export const HighlightByEditor = lazyEditor('HighlightByEditor');
