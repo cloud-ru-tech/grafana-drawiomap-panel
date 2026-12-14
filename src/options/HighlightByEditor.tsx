@@ -1,31 +1,49 @@
 import React, { useMemo, useState } from 'react';
 import type { StandardEditorProps } from '@grafana/data';
 import { Field, MultiCombobox } from '@grafana/ui';
-import { attrNameProblem, canonicalAttrName, isReservedAttr } from '../config/cellAttrNames';
-import { highlightEntries, parseHighlightEntry } from '../legend/highlightBy';
+import { attrNameProblem, canonicalAttrName } from '../config/cellAttrNames';
+import { highlightEntries, isCanvasCell, parseHighlightEntry } from '../legend/highlightBy';
 import type { Options } from '../types';
 
-const META_NAME = /\sdata-meta-([A-Za-z_][A-Za-z0-9_-]*)=/g;
+const DRAWN = 'rect, path, ellipse, circle, polygon, polyline, line, image, text, foreignObject';
 
-/** The cell attribute names of a sanitised diagram SVG that are not reserved, in lower case, sorted. */
+/**
+ * The attribute names of a diagram SVG that the **Highlight by** control can use, in lower case, sorted: the names
+ * of the cells that can carry a value (not the root, a layer or the portograph canvas: `isCanvasCell`) that are
+ * valid entries (`parseHighlightEntry`: no reserved name, no `__proto__`).
+ */
 export function diagramAttrNames(svg: string | undefined): string[] {
+  if (!svg) {
+    return [];
+  }
+  // an inert template: the HTML parser reads the SVG as the stage does (mountSvg), and runs and loads nothing
+  const tpl = document.createElement('template');
+  tpl.innerHTML = svg;
   const names = new Set<string>();
-  for (const match of svg?.matchAll(META_NAME) ?? []) {
-    const name = canonicalAttrName(match[1]);
-    if (!isReservedAttr(name)) {
-      names.add(name);
+  for (const cell of tpl.content.querySelectorAll('g[data-cell-id]')) {
+    const above = cell.parentElement?.closest('[data-cell-id]')?.getAttribute('data-cell-id') ?? undefined;
+    const draws = Array.from(cell.querySelectorAll(DRAWN)).some((el) => el.closest('[data-cell-id]') === cell);
+    if (isCanvasCell(cell.getAttribute('data-cell-id')!, above, draws)) {
+      continue;
+    }
+    for (const attr of Array.from(cell.attributes)) {
+      const name = attr.name.startsWith('data-meta-') ? attr.name.slice('data-meta-'.length) : '';
+      if (name && parseHighlightEntry(name)?.path.length === 1) {
+        names.add(canonicalAttrName(name));
+      }
     }
   }
   return [...names].sort();
 }
 
-/** Why an entry is not valid: the problem of its first bad name. */
+/** Why an entry is not valid: the problem of its first bad name, with the name only when the entry is a path. */
 function entryProblem(raw: string): string {
-  for (const part of raw.split('/')) {
+  const parts = raw.split('/');
+  for (const part of parts) {
     const name = canonicalAttrName(part.trim());
     const problem = name ? attrNameProblem(name) : 'Enter a name before and after each /.';
     if (problem) {
-      return name ? `${name}: ${problem}` : problem;
+      return name && parts.length > 1 ? `${name}: ${problem}` : problem;
     }
   }
   return 'Enter a name.';
@@ -48,10 +66,10 @@ export function nextEntries(texts: readonly string[]): { entries: string[] } | {
 
 /**
  * The **Highlight by** option: an ordered list of attribute names and scoped paths. The list offers the attribute
- * names of the current diagram; a typed text is an entry too (`site/room/rack`). A text that is not a valid entry
- * shows its problem and is not saved.
+ * names of the current diagram (`diagramAttrNames`); a typed text is an entry too (`site/room/rack`). A text that is
+ * not a valid entry shows its problem and is not saved; the problem goes when the input changes.
  */
-export function HighlightByEditor({ value, onChange, context }: StandardEditorProps<string[], unknown, Options>) {
+export function HighlightByEditor({ id, value, onChange, context }: StandardEditorProps<string[], unknown, Options>) {
   const entries = highlightEntries(value);
   const svg = context.options?.diagram?.svg;
   const names = useMemo(() => diagramAttrNames(svg), [svg]);
@@ -61,8 +79,11 @@ export function HighlightByEditor({ value, onChange, context }: StandardEditorPr
     [entries, names]
   );
   return (
-    <Field invalid={!!error} error={error}>
+    // A new text in the input ends the problem of the last entry (the input event of the combobox reaches the Field).
+    <Field invalid={!!error} error={error} onInput={() => setError(undefined)}>
       <MultiCombobox<string>
+        // the label of the options pane names the input by this id
+        id={id}
         options={options}
         value={[...entries]}
         createCustomValue
