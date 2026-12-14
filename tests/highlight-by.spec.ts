@@ -294,8 +294,9 @@ test(
     await page.keyboard.press('Escape');
 
     // a bad entry shows its problem and is not saved; the problem goes when the input changes
+    // Grafana 12.3 takes a typed value only from its "Use custom value" option, not from a bare Enter
     await input.fill('pg-kind');
-    await page.keyboard.press('Enter');
+    await page.getByRole('option', { name: /custom value/i }).click();
     await expect(
       page.getByText('"pg-kind": The name pg-kind is reserved. The panel or draw.io owns it.')
     ).toBeVisible();
@@ -307,7 +308,7 @@ test(
 
     // a typed scoped path, saved in its canonical text
     await input.fill('Site / Location');
-    await page.keyboard.press('Enter');
+    await page.getByRole('option', { name: /custom value/i }).click();
     await expect(page.getByRole('button', { name: /^Remove site.*location$/ })).toBeVisible();
     await page.keyboard.press('Escape');
   }
