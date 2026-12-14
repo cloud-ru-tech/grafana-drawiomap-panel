@@ -96,15 +96,18 @@ describe('useCardDismiss: Esc', () => {
     expect(finish).toHaveBeenCalledTimes(2);
   });
 
-  it('a control of this panel that takes Esc (the Highlight by trigger with a selection) keeps the card open', () => {
+  it('a control that takes Esc (the Highlight by trigger with a selection), of any panel, keeps the card open', () => {
     const { wrapper, finish } = openCard();
     const trigger = add(wrapper, `<button ${OWN_ESCAPE_ATTR}=""><span></span></button>`);
     expect(escape(trigger)).toBe(true);
     expect(escape(trigger.firstElementChild!)).toBe(true);
     expect(finish).not.toHaveBeenCalled();
-    // the same mark in another panel is not for this card
+    // the same mark in another panel: the key is for that control, and this card stays too
     const other = add(document.body, `<div><button ${OWN_ESCAPE_ATTR}=""></button></div>`);
-    expect(escape(other.firstElementChild!)).toBe(false);
+    expect(escape(other.firstElementChild!)).toBe(true);
+    expect(finish).not.toHaveBeenCalled();
+    // a plain element of another panel still closes the card
+    expect(escape(add(document.body, '<div><button></button></div>').firstElementChild!)).toBe(false);
     expect(finish).toHaveBeenCalledTimes(1);
   });
 
