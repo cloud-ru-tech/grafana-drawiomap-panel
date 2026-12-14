@@ -4,6 +4,7 @@ import type { GrafanaTheme2 } from '@grafana/data';
 import { Button, IconButton, Tooltip, useStyles2, useTheme2 } from '@grafana/ui';
 import { findHighlightValue, type HighlightGroup } from '../legend/highlightBy';
 import type { HighlightStore } from '../legend/highlightStore';
+import { HEADING_HEIGHT, ITEM_HEIGHT } from './highlightListSize';
 import { LazyChunk } from './lazyChunk';
 import type { ListPlace, ListProps } from './HighlightByList';
 import { ROW_SIZE } from './ProblemIcon';
@@ -12,16 +13,16 @@ import { ROW_SIZE } from './ProblemIcon';
 const TEXT_MIN_WIDTH = 160;
 /** The panel element (`DrawioMapPanel`): the list stays in its visible part. */
 const PANEL = '[data-testid="dmap-panel"]';
-/** The height of one item of the list in px. */
-const ITEM_HEIGHT = 32;
-/** Below this room in px under the trigger the list shows too little: it opens above when the room there is larger. */
-const MIN_ROOM = 96;
+/** The smallest list: the heading and one whole value under it. */
+const MIN_LIST = HEADING_HEIGHT + ITEM_HEIGHT;
+/** Below this room in px under the trigger the list shows too little (the heading and less than three values): it opens above when the room there is larger. */
+const MIN_ROOM = HEADING_HEIGHT + 3 * ITEM_HEIGHT;
 
 /**
  * The place of the list for the trigger box `r` in the panel box `panel` (viewport px). The list opens below the
  * trigger and ends 4 px above the visible bottom of the panel, so it does not cover the panel below. When that room
  * is too small, the list opens above the trigger if the room there is larger; it ends 4 px below the visible top of
- * the panel. With no room for one item on either side, no list opens. The list is never wider than the viewport (`HighlightByList` moves it left to its right edge).
+ * the panel. With no room for the heading and one value on either side, no list opens. The list is never wider than the viewport (`HighlightByList` moves it left to its right edge).
  */
 function listPlace(r: DOMRect, panel: DOMRect | undefined): ListPlace {
   const view = window.innerHeight;
@@ -184,8 +185,8 @@ export function HighlightBy({ groups, store, width }: Props) {
   const openList = () => {
     const r = triggerRef.current?.getBoundingClientRect();
     const place = r && listPlace(r, triggerRef.current?.closest(PANEL)?.getBoundingClientRect());
-    // a panel with no room for one item opens no list: a list with no visible height must not take the focus
-    if (place && place.maxHeight >= ITEM_HEIGHT) {
+    // a panel with no room for the heading and one value opens no list: the focus must not go to a value out of view
+    if (place && place.maxHeight >= MIN_LIST) {
       setPlace(place);
     }
   };

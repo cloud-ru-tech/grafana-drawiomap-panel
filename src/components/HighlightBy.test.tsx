@@ -6,6 +6,7 @@ import { CONTROL_OPEN_ATTR, OWN_ESCAPE_ATTR, useCardDismiss } from '../interact/
 import { createHighlightStore } from '../legend/highlightStore';
 import type { HighlightGroup } from '../legend/highlightBy';
 import { PORTAL_CONTROL_ATTR } from '../visuals/ChartHover';
+import { HEADING_HEIGHT, ITEM_HEIGHT } from './highlightListSize';
 
 const value = (label: string) => ({ key: JSON.stringify([label]), label, cells: [label] });
 const GROUPS: HighlightGroup[] = [
@@ -225,11 +226,12 @@ describe('HighlightBy', () => {
     const { trigger } = setup();
     const rect = (top: number, bottom: number) =>
       ({ x: 0, y: top, left: 0, top, right: 100, bottom, width: 100, height: bottom - top, toJSON() {} }) as DOMRect;
-    vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(rect(100, 190));
+    // 66 px below the trigger: the heading and two values
+    vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(rect(100, 210));
     vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(rect(104, 136));
     fireEvent.click(trigger());
     await waitFor(() => expect(list()).not.toBeNull());
-    expect(parseFloat(list()!.style.top) + parseFloat(list()!.style.maxHeight)).toBeLessThanOrEqual(190);
+    expect(parseFloat(list()!.style.top) + parseFloat(list()!.style.maxHeight)).toBeLessThanOrEqual(210);
   });
 
   describe('the place of the list', () => {
@@ -278,6 +280,42 @@ describe('HighlightBy', () => {
       expect(list()).toBeNull();
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
       expect(document.activeElement).toBe(trigger());
+    });
+
+    // the trigger at y=4..36 in a panel from y=0: the room below is the panel bottom - 4 - (36 + 4)
+    const lowPanel = (room: number) => {
+      const { trigger } = setup();
+      vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(rect(0, 0, 600, 44 + room));
+      vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(rect(4, 4, 100, 36));
+      act(() => trigger().focus());
+      fireEvent.click(trigger());
+      return trigger;
+    };
+
+    it('opens no list when the room holds the heading but not a whole value under it', async () => {
+      const trigger = lowPanel(HEADING_HEIGHT + ITEM_HEIGHT - 1);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(list()).toBeNull();
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('opens the list when the room holds the heading and one value', async () => {
+      lowPanel(HEADING_HEIGHT + ITEM_HEIGHT);
+      await waitFor(() => expect(focused()).toBe('leaf'));
+      expect(parseFloat(list()!.style.maxHeight)).toBe(HEADING_HEIGHT + ITEM_HEIGHT);
+    });
+
+    it('the heading does not scroll: only the values below it scroll', async () => {
+      lowPanel(HEADING_HEIGHT + ITEM_HEIGHT);
+      await waitFor(() => expect(focused()).toBe('leaf'));
+      const heading = list()!.firstElementChild as HTMLElement;
+      const body = heading.nextElementSibling as HTMLElement;
+      expect(body.contains(screen.getByRole('menu'))).toBe(true);
+      expect(getComputedStyle(heading).height).toBe(`${HEADING_HEIGHT}px`);
+      expect(getComputedStyle(heading).position).not.toBe('sticky');
+      expect(getComputedStyle(list()!).overflowY).not.toBe('auto');
+      expect(getComputedStyle(body).overflowY).toBe('auto');
     });
 
     it('stays inside the right edge of the viewport', async () => {

@@ -6,32 +6,42 @@ import type { HighlightGroup, HighlightValue } from '../legend/highlightBy';
 import type { HighlightStore } from '../legend/highlightStore';
 import { PORTAL_CONTROL_ATTR } from '../visuals/ChartHover';
 import { SandboxPortal } from '../util/sandboxHost';
+import { HEADING_HEIGHT } from './highlightListSize';
 
 /** The time in ms after the last key that ends a type-ahead text. */
 const TYPE_AHEAD_MS = 600;
 
 const getStyles = (theme: GrafanaTheme2) => ({
-  // The list is in a portal at the place of the trigger. A long list scrolls in it.
+  // The list is in a portal at the place of the trigger: the heading on top, the values below it. Only the values
+  // scroll: a focused value is never under the heading.
   list: css`
     position: fixed;
     z-index: ${theme.zIndex.tooltip};
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     pointer-events: auto;
     border-radius: ${theme.shape.radius.default};
     box-shadow: ${theme.shadows.z3};
     background: ${theme.colors.background.elevated};
   `,
-  // The name of the list, above the groups. It is not an item, and it stays in view while a long list scrolls.
+  // The name of the list. It is not a value. Its fixed height is the one that the control reserves.
   heading: css`
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding: ${theme.spacing(1, 1.5, 0.5)};
+    flex: none;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: ${HEADING_HEIGHT}px;
+    padding: 0 ${theme.spacing(1.5)};
     font-size: ${theme.typography.bodySmall.fontSize};
     font-weight: ${theme.typography.fontWeightMedium};
     color: ${theme.colors.text.primary};
-    background: ${theme.colors.background.elevated};
     border-bottom: 1px solid ${theme.colors.border.weak};
+  `,
+  body: css`
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
   `,
 });
 
@@ -167,33 +177,35 @@ export function HighlightByList({ groups, value, place, trigger, store, onClose 
         <div id={headingId} className={styles.heading}>
           Highlight by
         </div>
-        <Menu
-          aria-labelledby={headingId}
-          onOpen={(focusOn) => {
-            focusItem.current = focusOn;
-            focusOn(Math.max(value ? order.indexOf(value) : 0, 0));
-          }}
-          onClose={() => onClose(true)}
-          onKeyDown={onListKey}
-        >
-          {groups.map((g) => (
-            <Menu.Group key={g.entry} label={g.entry}>
-              {g.values.map((v) => (
-                <Menu.Item
-                  key={v.key}
-                  label={v.label}
-                  role="menuitemradio"
-                  ariaChecked={v === value}
-                  active={v === value}
-                  onClick={() => {
-                    store.setSelection({ entry: g.entry, key: v.key });
-                    onClose(true);
-                  }}
-                />
-              ))}
-            </Menu.Group>
-          ))}
-        </Menu>
+        <div className={styles.body}>
+          <Menu
+            aria-labelledby={headingId}
+            onOpen={(focusOn) => {
+              focusItem.current = focusOn;
+              focusOn(Math.max(value ? order.indexOf(value) : 0, 0));
+            }}
+            onClose={() => onClose(true)}
+            onKeyDown={onListKey}
+          >
+            {groups.map((g) => (
+              <Menu.Group key={g.entry} label={g.entry}>
+                {g.values.map((v) => (
+                  <Menu.Item
+                    key={v.key}
+                    label={v.label}
+                    role="menuitemradio"
+                    ariaChecked={v === value}
+                    active={v === value}
+                    onClick={() => {
+                      store.setSelection({ entry: g.entry, key: v.key });
+                      onClose(true);
+                    }}
+                  />
+                ))}
+              </Menu.Group>
+            ))}
+          </Menu>
+        </div>
       </div>
     </SandboxPortal>
   );
