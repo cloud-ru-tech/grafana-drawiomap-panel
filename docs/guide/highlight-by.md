@@ -36,22 +36,22 @@ A cell that carries the entry attribute but lacks a parent attribute still gets 
 
 The control is in the row of the top-left corner of the panel, next to the zoom buttons and the problem icon. It shows in view mode and in panel edit. It does not show when no entry has a value in the diagram.
 
-- The trigger shows **Highlight**, or the selected value. A long value ends in an ellipsis. Its tooltip and its accessible name give the full value. A narrow panel shows only the eye icon.
-- A click on the trigger opens the list. The list has one group for each entry. A value that repeats in its entry shows its parent values: `rack-14 · site-01 / room-01`. A long list scrolls; it is not higher than the panel.
+- The trigger shows **Highlight**, or the selected value. It takes the width that the corner row has free, up to about 48 characters. A longer value, or a value on a panel with less free width, ends in an ellipsis. The tooltip and the accessible name of the trigger give the full value. A panel narrower than 160 px shows only the eye icon.
+- A click on the trigger opens the list. The list has one group for each entry. A value that repeats in its entry shows its parent values: `rack-14 · site-01 / room-01`. The list opens below the trigger and ends at the visible bottom of the panel: a long list scrolls in it. On a low panel the list is short.
 - Select a value: its cells stay bright, and the other cells dim.
 - **Clear** (the `×` button next to the trigger) removes the selection. It shows only while a value is selected.
 
 Keyboard:
 
-| Key                                | Result                                                                                                      |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Tab                                | Goes to the trigger, then to **Clear**.                                                                     |
-| Enter, Space or Arrow down         | Opens the list on the selected value, or on the first value.                                                |
-| Arrow up, Arrow down, Home, End    | Move in the list.                                                                                           |
-| Letters                            | Go to the next value that starts with the typed text (type-ahead). There is no filter box.                  |
-| Enter                              | Selects the value and closes the list.                                                                      |
-| Esc or Tab in the list             | Closes the list. The selection does not change. The focus goes back to the trigger.                         |
-| Esc on the trigger or on **Clear** | Clears the selection. With a pinned card, this Esc clears only the selection; the next Esc closes the card. |
+| Key                                | Result                                                                                                                                         |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tab                                | Goes to the trigger, then to **Clear**.                                                                                                        |
+| Enter, Space or Arrow down         | Opens the list on the selected value, or on the first value.                                                                                   |
+| Arrow up, Arrow down, Home, End    | Move in the list.                                                                                                                              |
+| Letters                            | Go to the next value that starts with the typed text (type-ahead). There is no filter box.                                                     |
+| Enter                              | Selects the value and closes the list.                                                                                                         |
+| Esc or Tab in the list             | Closes the list. The selection does not change. The focus goes back to the trigger.                                                            |
+| Esc on the trigger or on **Clear** | Clears the selection. With a pinned card, in this panel or in another panel, this Esc clears only the selection; the next Esc closes the card. |
 
 ## What stays bright
 
@@ -63,7 +63,7 @@ For a selected value, these cells stay bright:
 - Each link with an end on a matching cell, or on a port or a child of one. The label of the link stays bright too: the portograph link label, or the label cell that is a child of the edge in a plain draw.io diagram.
 - A link or a port that carries the value itself.
 
-The node at the far end of a link dims. The colours of the bright cells do not change, and the hover card, the click and the **Hover focus** work on the whole diagram, also on a dimmed cell.
+A group frame that holds a bright cell stays bright, but its title is a cell of its own and dims, as for a problem row of the problem list. The node at the far end of a link dims. The colours of the bright cells do not change, and the hover card, the click and the **Hover focus** work on the whole diagram, also on a dimmed cell.
 
 A plain draw.io diagram (no `pg-schema`) works too: the ends of an edge come from the `source` and `target` of the stored XML, as for the bindings.
 

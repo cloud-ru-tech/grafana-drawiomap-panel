@@ -109,6 +109,9 @@ test('select a value, keep it through a refresh, give way to the legend and the 
   await page.getByRole('menuitemradio', { name: RACK_B, exact: true }).click();
   await expectRackB(panel);
   await expect(trigger(panel)).toHaveAccessibleName(`Highlight by: ${RACK_B}`);
+  // a wide panel shows the whole label: the room tells the two rack-14 apart
+  const text = trigger(panel).locator('span span');
+  expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   if (SHOTS) {
     await page.screenshot({ path: `${SHOTS}/selected.png` });
   }
@@ -131,11 +134,32 @@ test('select a value, keep it through a refresh, give way to the legend and the 
   const row = page.getByTestId('dmap-problem-item').filter({ hasText: 'no data' });
   await row.hover();
   await expect.poll(() => hits(panel)).toEqual(['pg-node~hv-b']);
+  if (SHOTS) {
+    // the problem highlight dims a group title next to a bright frame too (finding 7 of the review)
+    await panel.screenshot({ path: `${SHOTS}/problem-row.png` });
+  }
   await page.mouse.move(1, 1);
   await expectRackB(panel);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('dmap-problem-list')).toHaveCount(0);
   await expectRackB(panel);
+
+  // a long list ends at the visible bottom of the panel
+  await trigger(panel).click();
+  const listBox = (await list.boundingBox())!;
+  const panelBox = (await panel.boundingBox())!;
+  expect(listBox.y + listBox.height).toBeLessThanOrEqual(panelBox.y + panelBox.height);
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+
+  // Tab goes from the trigger to Clear with no stop between; Esc on Clear clears
+  await expect(trigger(panel)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(panel.getByTestId('dmap-highlight-by-clear')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expectNone(panel);
+  await expect(trigger(panel)).toBeFocused();
+  await choose(page, panel, RACK_B);
 
   // Clear
   await panel.getByTestId('dmap-highlight-by-clear').click();
@@ -227,6 +251,16 @@ test('two panels hold their own selections; a panel without the option has no co
   await expect.poll(() => hits(second)).toEqual(['pg-node~hv-a', 'pg-node~hv-b', 'pg-node~hv-b2']);
   await expectRackB(first);
   await expectNone(plain);
+
+  // a pinned card in the second panel; Esc on the trigger of the first clears only its selection
+  await second.locator('g[data-cell-id="pg-node~rtr-a"]').click();
+  const card = page.getByRole('dialog');
+  await expect(card).toBeVisible();
+  await trigger(first).focus();
+  await page.keyboard.press('Escape');
+  await expectNone(first);
+  await expect(card).toBeVisible();
+  await expect.poll(() => hits(second)).toEqual(['pg-node~hv-a', 'pg-node~hv-b', 'pg-node~hv-b2']);
 });
 
 test('an option edit that removes the entry clears the selection in panel edit', async ({
