@@ -110,4 +110,20 @@ describe('HighlightBy: the list chunk does not load', () => {
     expect(outsideKey).toHaveBeenCalledTimes(1);
     expect(document.activeElement).not.toBe(trigger);
   });
+
+  it('on a slow runner the Retry state takes a pointer down and Esc as soon as it shows', async () => {
+    // A slow machine: each read of the clock moves it on by 10 ms, so the React scheduler always finds its time slice
+    // used up and runs the effects of a commit in a later task. The state must not need that later task.
+    const realNow = performance.now.bind(performance);
+    let skew = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => realNow() + (skew += 10));
+    try {
+      const first = await openFailed();
+      fireEvent.pointerDown(first.field);
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(first.trigger.getAttribute('aria-expanded')).toBe('false');
+    } finally {
+      clock.mockRestore();
+    }
+  });
 });

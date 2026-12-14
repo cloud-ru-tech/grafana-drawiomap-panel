@@ -427,6 +427,23 @@ describe('HighlightBy', () => {
     expect(list()).toBeNull();
   });
 
+  it('on a slow runner the list takes a pointer down outside as soon as it shows', async () => {
+    // A slow machine: each read of the clock moves it on by 10 ms, so the React scheduler always finds its time slice
+    // used up and runs the effects of a commit in a later task. The list must not need that later task.
+    const realNow = performance.now.bind(performance);
+    let skew = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => realNow() + (skew += 10));
+    try {
+      const { trigger } = setup();
+      fireEvent.click(trigger());
+      await waitFor(() => expect(list()).not.toBeNull());
+      fireEvent.pointerDown(document.body);
+      expect(list()).toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('with a pinned card, Esc on the closed trigger clears only the selection; the next Esc closes the card', () => {
     const { store, trigger } = setup();
     const finish = vi.fn();

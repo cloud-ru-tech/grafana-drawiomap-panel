@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, type RefObject } from 'react';
+import React, { useId, useLayoutEffect, useRef, type RefObject } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { Menu, useStyles2 } from '@grafana/ui';
@@ -79,7 +79,9 @@ export function HighlightByList({ groups, value, place, trigger, store, onClose 
   const listRef = useRef<HTMLDivElement>(null);
   const headingId = useId();
 
-  useEffect(() => {
+  // A layout effect: the listeners are in place in the commit that shows the list. A plain effect can run a task
+  // later on a slow machine, and a pointer down outside in that gap would not close the list.
+  useLayoutEffect(() => {
     const inside = (t: EventTarget | null) =>
       t instanceof Node && (!!listRef.current?.contains(t) || !!trigger.current?.contains(t));
     // capture: the key closes the list only, Grafana does not also leave the panel view

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { Button, IconButton, Tooltip, useStyles2, useTheme2 } from '@grafana/ui';
@@ -117,7 +117,9 @@ function ListFailed({
   onClose: (focusTrigger: boolean) => void;
 }) {
   const boxRef = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  // A layout effect: the listeners are in place in the commit that shows Retry. A plain effect can run a task later
+  // on a slow machine, and a pointer down or a key in that gap would do nothing.
+  useLayoutEffect(() => {
     const inside = (t: EventTarget | null) =>
       t instanceof Node && (!!boxRef.current?.contains(t) || !!trigger.current?.contains(t));
     // capture: the key closes this state only, Grafana does not also leave the panel view
