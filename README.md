@@ -62,6 +62,7 @@ The cell turns green when its host is up.
 - [Links](docs/guide/links.md): capacity, arrow styles, value labels.
 - [Hover card](docs/guide/hover-card.md): which cells open a card, card titles.
 - [Zoom](docs/guide/zoom.md): zoom options, live zoom, minimum scale.
+- [Highlight by](docs/guide/highlight-by.md): highlight the devices of one rack or role and their links.
 - [Editor](docs/guide/editor.md): the bundled draw.io editor.
 
 ## Gallery

@@ -20,6 +20,7 @@ The panel removes every `<style>` element from the SVG. It keeps only the `--ge-
 - [Links](links.md): capacity, arrow styles, link value labels.
 - [Hover card](hover-card.md): the card, which cells open it, card titles.
 - [Zoom](zoom.md): zoom options, live zoom, minimum scale, draw before data.
+- [Highlight by](highlight-by.md): highlight the devices of one rack, room or role, and their links.
 - [Editor](editor.md): the bundled draw.io editor.
 
 ## Grafana 12 and 13
