@@ -6,11 +6,14 @@ export const LEGEND_HIT = 'dmap-legend-hit';
 
 /**
  * The CSS of the highlight, for the rule of the stage element (`&`: the element that holds the root svg). A legend
- * entry under the pointer: the other cells of the legend dim.
+ * entry under the pointer: the other cells of the legend dim. The same marks show a problem row, a legend row of the
+ * diagram and the highlight selection (`litCells`).
  */
 export const LEGEND_STAGE_CSS = [
   `& .${LEGEND_MEMBER} { transition: opacity 120ms; }`,
-  `& svg.${LEGEND_ACTIVE} .${LEGEND_MEMBER}:not(.${LEGEND_HIT}):not(:has(.${LEGEND_HIT})) { opacity: 0.2; }`,
+  // Only a cell group dims: the copies of the Hover focus (linkFocus) drop data-cell-id and keep the class, and must
+  // show in full above the scrim.
+  `& svg.${LEGEND_ACTIVE} .${LEGEND_MEMBER}[data-cell-id]:not(.${LEGEND_HIT}):not(:has(.${LEGEND_HIT})) { opacity: 0.2; }`,
 ].join('\n');
 
 /** The cells and their parts (icon, description, link label). */

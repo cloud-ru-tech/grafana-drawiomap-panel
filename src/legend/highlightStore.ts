@@ -1,3 +1,4 @@
+import type { HighlightSelection } from './highlightBy';
 import type { RowMarks } from './symbolRows';
 
 export interface HighlightState {
@@ -10,6 +11,12 @@ export interface HighlightState {
    * row now (empty: a row that lights nothing); null: no row.
    */
   problem: { token: number; cells: readonly string[] } | null;
+  /**
+   * The highlight selection of the **Highlight by** control: the entry and the key of the value, not the cells. The
+   * panel finds the cells again for each stage. It stays until the control or the panel sets it again: the sources
+   * above are temporary, and the selection shows again when they end. null: no selection.
+   */
+  selection: HighlightSelection | null;
 }
 
 export interface HighlightStore {
@@ -26,7 +33,9 @@ export interface HighlightStore {
   updateProblem(token: number, cells: readonly string[]): void;
   /** The row of claim `token` lost the pointer or the focus, or went: only the last claim clears the light. */
   releaseProblem(token: number): void;
-  /** Sets all to null. */
+  /** Sets the selection; the same entry and key is no change. */
+  setSelection(selection: HighlightSelection | null): void;
+  /** Ends the temporary sources (legend entry, legend row, problem row). The selection stays: see setSelection. */
   clear(): void;
   /** Calls `listener` after each change. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
@@ -57,6 +66,8 @@ interface LitScope {
   legendMembers: string[];
   /** The panel legend has blocks: without them its entry lights nothing. */
   legendShown: boolean;
+  /** The cells that the selection keeps bright (`highlightLit`); null: no selection, or one that the stage lacks. */
+  selected: string[] | null;
 }
 
 /**
@@ -64,19 +75,27 @@ interface LitScope {
  *
  * 1. a problem list row that lights cells (the pointer is on the list, not on the map): every other cell dims;
  * 2. a legend row of the diagram (a portograph row with a symbol): the other cells with a symbol dim;
- * 3. the active entry of the panel legend: the other cells of the legend dim.
+ * 3. the active entry of the panel legend: the other cells of the legend dim;
+ * 4. the highlight selection: every cell that it does not keep dims.
  *
- * A problem row with no cells lights nothing and does not hide the sources below it.
+ * A problem row with no cells, and an entry of a panel legend with no blocks, light nothing and do not hide the sources
+ * below them.
  */
 export function litCells(state: HighlightState, scope: LitScope): LitCells {
-  const { legend, rows, problem } = state;
+  const { legend, rows, problem, selection } = state;
   if (problem?.cells.length) {
     return { members: [...scope.all], hits: [...problem.cells] };
   }
   if (rows) {
     return { members: rows.members, hits: rows.hits };
   }
-  return { members: scope.legendMembers, hits: scope.legendShown ? legend : null };
+  if (legend && scope.legendShown) {
+    return { members: scope.legendMembers, hits: legend };
+  }
+  if (selection && scope.selected) {
+    return { members: [...scope.all], hits: scope.selected };
+  }
+  return { members: scope.legendMembers, hits: null };
 }
 
 const sameCells = (a: readonly string[], b: readonly string[]) =>
@@ -87,11 +106,16 @@ const sameCells = (a: readonly string[], b: readonly string[]) =>
  * reads it, so a hover does not render the panel. A write of the same value (identity) does not call the listeners.
  */
 export function createHighlightStore(): HighlightStore {
-  let state: HighlightState = { legend: null, rows: null, problem: null };
+  let state: HighlightState = { legend: null, rows: null, problem: null, selection: null };
   const listeners = new Set<() => void>();
   let token = 0;
   const set = (next: HighlightState) => {
-    if (next.legend === state.legend && next.rows === state.rows && next.problem === state.problem) {
+    if (
+      next.legend === state.legend &&
+      next.rows === state.rows &&
+      next.problem === state.problem &&
+      next.selection === state.selection
+    ) {
       return;
     }
     state = next;
@@ -119,7 +143,13 @@ export function createHighlightStore(): HighlightStore {
         set({ ...state, problem: null });
       }
     },
-    clear: () => set({ legend: null, rows: null, problem: null }),
+    setSelection: (selection) => {
+      const old = state.selection;
+      if (selection?.entry !== old?.entry || selection?.key !== old?.key) {
+        set({ legend: state.legend, rows: state.rows, problem: state.problem, selection });
+      }
+    },
+    clear: () => set({ legend: null, rows: null, problem: null, selection: state.selection }),
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
