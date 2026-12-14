@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { edgeEnds } from '../binding/edgeEnds';
 import { buildCellIndex } from '../render/svgStage';
@@ -258,5 +260,38 @@ describe('highlightEntries', () => {
     for (const saved of [undefined, null, 'rack', { rack: 1 }, ['rack', 3]]) {
       expect(highlightEntries(saved)).toEqual([]);
     }
+  });
+});
+
+describe('the synthetic L1 demo inventory', () => {
+  const read = (name: string) => readFileSync(resolve(__dirname, '..', '..', 'fixtures', 'demo', name), 'utf8');
+  const host = document.createElement('div');
+  host.innerHTML = read('svg/demo-l1.svg');
+  const index = buildCellIndex(host.querySelector('svg')!);
+  const ends = edgeEnds(read('demo-l1.drawio'), index);
+
+  it('tells the two rack-14 apart by site and room', () => {
+    const [group] = buildHighlightGroups(index, ['site/room/rack']);
+    expect(group.values.map((v) => [v.label, v.cells])).toEqual([
+      ['rack-14 · site-01 / room-01', ['pg-node~rtr-a', 'pg-node~sw-a1']],
+      ['rack-14 · site-02 / room-02', ['pg-node~rtr-b', 'pg-node~sw-b']],
+      ['rack-15', ['pg-node~hv-a']],
+      ['rack-20 · site-02 / (no room)', ['pg-node~hv-b2']],
+      ['rack-20 · site-02 / room-02', ['pg-node~hv-b']],
+    ]);
+  });
+
+  it('lights the ports, the links and the link labels of a rack, and not the far end', () => {
+    const [group] = buildHighlightGroups(index, ['site/room/rack']);
+    const lit = new Set(highlightLit(group.values[1], ends));
+    expect(lit.has('pg-port~sw-b~ether5~1')).toBe(true);
+    expect([...lit].filter((id) => id.startsWith('pg-link~')).length).toBe(6);
+    expect(lit.has('pg-node~hv-b2')).toBe(false);
+    expect(lit.has('pg-node~isp-b')).toBe(false);
+    // a link label of its own cell is a part of its link (ownerId): highlightCells lights it with the link
+    const siteA = new Set(highlightLit(group.values[0], ends));
+    const wan = index.get('pg-linkLabel~wan-a')!.ownerId!;
+    expect(siteA.has(wan)).toBe(true);
+    expect(siteA.has('pg-node~isp-a')).toBe(false);
   });
 });

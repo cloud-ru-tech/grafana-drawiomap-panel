@@ -7,7 +7,8 @@ portograph: 2
 profile: network
 title: "demo-lab — L1: physical"
 
-# Binding metadata for the draw.io export. It changes no geometry.
+# Binding metadata for the draw.io export. It changes no geometry. The node meta also holds a synthetic
+# inventory (site, room, location, rack, role) for the Highlight by control.
 meta: { datasource: victoriametrics, site: demo-lab }
 
 css: |
@@ -51,7 +52,7 @@ nodes:
     class: router
     label: rtr-a
     description: "10.10.0.1"
-    meta: { host: rtr-a, job: node-rtr-a, instance: "rtr-a:9100", kind: openwrt }
+    meta: { host: rtr-a, job: node-rtr-a, instance: "rtr-a:9100", kind: openwrt, site: site-01, room: room-01, location: zone-01, rack: rack-14, role: router }
     ports:
       - { name: eth0, class: uplink, meta: { device: eth0 } }
       - { name: eth3, class: uplink, meta: { device: eth3 } }
@@ -64,6 +65,7 @@ nodes:
     icon: switch
     label: sw-a1
     description: "Switch 16p PoE · 10.10.0.33"
+    meta: { site: site-01, room: room-01, location: zone-01, rack: rack-14, role: leaf }
     ports:
       - { name: p16, class: uplink }
       - { name: p15, class: uplink }
@@ -78,7 +80,7 @@ nodes:
     icon: server
     label: hv-a
     description: "10.10.0.31"
-    meta: { host: hv-a, job: node-hv-a, instance: "hv-a:9100", kind: proxmox }
+    meta: { host: hv-a, job: node-hv-a, instance: "hv-a:9100", kind: proxmox, site: site-01, room: room-01, location: zone-02, rack: rack-15, role: hypervisor }
     ports: [{ name: nic0, class: uplink, meta: { device: nic0 } }]
   ap-a:
     group: host-a
@@ -86,6 +88,8 @@ nodes:
     icon: router
     label: ap-a
     description: "10.10.0.34"
+    # no rack: the Highlight by control still offers its other values
+    meta: { site: site-01, room: room-01, location: zone-03, role: access-point }
     ports: [{ name: eth, class: uplink }]
   lte-modem:
     group: host-a
@@ -109,7 +113,7 @@ nodes:
     class: router
     label: rtr-b
     description: "10.20.0.1"
-    meta: { host: rtr-b, job: node-rtr-b, instance: "rtr-b:9100", kind: openwrt }
+    meta: { host: rtr-b, job: node-rtr-b, instance: "rtr-b:9100", kind: openwrt, site: site-02, room: room-02, location: zone-01, rack: rack-14, role: router }
     ports:
       - { name: eth0, class: uplink, meta: { device: eth0 } }
       - { name: eth1, class: downlink, meta: { device: eth1 } }
@@ -120,6 +124,8 @@ nodes:
     icon: switch
     label: sw-b
     description: "10.20.0.24"
+    # rack-14 again, in another site and room: the scoped path site/room/rack tells the two apart
+    meta: { site: site-02, room: room-02, location: zone-01, rack: rack-14, role: leaf }
     ports:
       - { name: ether1, class: uplink }
       - { name: ether2, class: downlink }
@@ -132,7 +138,7 @@ nodes:
     icon: server
     label: hv-b
     description: "10.20.0.23"
-    meta: { host: hv-b, job: node-hv-b, instance: "hv-b:9100", kind: proxmox }
+    meta: { host: hv-b, job: node-hv-b, instance: "hv-b:9100", kind: proxmox, site: site-02, room: room-02, location: zone-02, rack: rack-20, role: hypervisor }
     ports: [{ name: nic0, class: uplink, meta: { device: nic0 } }]
   hv-b2:
     group: host-b
@@ -140,6 +146,8 @@ nodes:
     icon: server
     label: hv-b2
     description: "10.20.0.22"
+    # no room: a scoped value with a missing parent
+    meta: { site: site-02, rack: rack-20, role: hypervisor }
     ports:
       - { name: vmnic0, class: uplink }
       - { name: vmnic1, class: uplink }
