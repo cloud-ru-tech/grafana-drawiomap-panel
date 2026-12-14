@@ -1,7 +1,6 @@
-import { hoverKind } from '../adapter/portograph';
 import type { EndContext } from '../binding/edgeEnds';
 import { canonicalAttrName, isReservedAttr, META_KEY } from '../config/attrName';
-import type { CellIndex } from '../types';
+import type { CellEntry, CellIndex } from '../types';
 
 /**
  * One highlight entry of the **Highlight by** option: an attribute name (`role`) or a scoped path (`site/room/rack`).
@@ -60,6 +59,28 @@ export function parseHighlightEntry(raw: string): HighlightEntry | null {
   return valid ? { text: path.join('/'), path } : null;
 }
 
+/**
+ * A canvas cell: the root cell `0`, the portograph canvas and layers, and a cell that draws nothing directly below
+ * the root or at the top of the svg (a draw.io layer). Such a cell gives no highlight value. A plain draw.io group
+ * (`style=group`) also draws nothing, but it is below a layer: it is a container and gives a value.
+ * @param id    the cell id
+ * @param above the id of the nearest cell that holds the cell, or undefined
+ * @param draws the cell has a shape, a line or a label of its own
+ */
+export function isCanvasCell(id: string, above: string | undefined, draws: boolean): boolean {
+  if (id === '0' || id === 'pg-canvas' || id.startsWith('pg-layer~')) {
+    return true;
+  }
+  return !draws && (above === undefined || above === '0');
+}
+
+const canvas = (cell: CellEntry) =>
+  isCanvasCell(
+    cell.meta.id,
+    cell.group.parentElement?.closest('[data-cell-id]')?.getAttribute('data-cell-id') ?? undefined,
+    !!(cell.shape || cell.line || cell.label)
+  );
+
 const byValue = new Intl.Collator(undefined, { numeric: true });
 
 /**
@@ -82,7 +103,7 @@ export function buildHighlightGroups(index: CellIndex, entries: readonly string[
     for (const cell of index.values()) {
       const attrs = cell.meta.attrs;
       const value = Object.hasOwn(attrs, name) ? attrs[name] : '';
-      if (!value || hoverKind(cell) === 'canvas') {
+      if (!value || canvas(cell)) {
         continue;
       }
       const scope = parents.map((p) => (Object.hasOwn(attrs, p) && attrs[p] ? attrs[p] : null));

@@ -295,3 +295,29 @@ describe('the synthetic L1 demo inventory', () => {
     expect(siteA.has('pg-node~isp-a')).toBe(false);
   });
 });
+
+describe('a plain draw.io group (style=group) carries a value', () => {
+  const read = (...path: string[]) => readFileSync(resolve(__dirname, '..', '..', 'fixtures', ...path), 'utf8');
+  const host = document.createElement('div');
+  // the group cell `grp` draws nothing of its own: it holds node-c, node-d and edge-cd
+  host.innerHTML = read('demo', 'svg', 'hand-drawn.svg').replace(
+    'data-cell-id="grp"',
+    'data-cell-id="grp" data-meta-rack="rack-9"'
+  );
+  const index = buildCellIndex(host.querySelector('svg')!);
+  const ends = edgeEnds(read('hand', 'hand-drawn.drawio'), index);
+
+  it('gives a value, and lights the cells in the group', () => {
+    const groups = buildHighlightGroups(index, ['rack']);
+    expect(groups.map((g) => g.values.map((v) => [v.label, v.cells]))).toEqual([[['rack-9', ['grp']]]]);
+    const lit = highlightLit(groups[0].values[0], ends);
+    expect(lit).toEqual(expect.arrayContaining(['grp', 'node-c', 'node-d', 'edge-cd']));
+  });
+
+  it('the root cell and the layer cell still give no value', () => {
+    host.querySelector('[data-cell-id="1"]')!.setAttribute('data-meta-rack', 'rack-0');
+    host.querySelector('[data-cell-id="0"]')!.setAttribute('data-meta-rack', 'rack-x');
+    const again = buildCellIndex(host.querySelector('svg')!);
+    expect(buildHighlightGroups(again, ['rack'])[0].values.map((v) => v.label)).toEqual(['rack-9']);
+  });
+});
