@@ -8,7 +8,7 @@ import { LazyChunk } from './lazyChunk';
 import type { ListPlace, ListProps } from './HighlightByList';
 import { ROW_SIZE } from './ProblemIcon';
 
-/** Below this panel width in px the trigger shows only its icon. */
+/** Below this panel width in px the trigger shows only its icon, also with a selected value. */
 const TEXT_MIN_WIDTH = 160;
 /** The panel element (`DrawioMapPanel`): the list stays in its visible part. */
 const PANEL = '[data-testid="dmap-panel"]';
@@ -60,11 +60,16 @@ const getStyles = (theme: GrafanaTheme2) => ({
   // The 32 px touch target of the corner row. A value longer than the cap or than the free width ends in an
   // ellipsis (the content span of the Button is a flex box: the text needs a box of its own). The cap holds a scoped
   // label with three parents: `rack-14 · site-02 / room-02` is 27 characters.
+  // The icon has the 16 px of the zoom buttons (IconButton md); the small Button gives it 14 px.
   trigger: css`
     margin: 0;
     min-width: ${ROW_SIZE}px;
     min-height: ${ROW_SIZE}px;
     max-width: min(48ch, 100%);
+    & svg {
+      width: 16px;
+      height: 16px;
+    }
     & > span {
       min-width: 0;
       overflow: hidden;
@@ -74,6 +79,18 @@ const getStyles = (theme: GrafanaTheme2) => ({
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  `,
+  // the text is over the diagram: it gets the box of the corner buttons
+  failed: css`
+    display: inline-flex;
+    align-items: center;
+    gap: ${theme.spacing(1)};
+    min-height: ${ROW_SIZE}px;
+    padding: 0 0 0 ${theme.spacing(1)};
+    font-size: ${theme.typography.bodySmall.fontSize};
+    background: ${theme.colors.background.primary};
+    border: 1px solid ${theme.colors.border.medium};
+    border-radius: ${theme.shape.radius.default};
   `,
   clear: css`
     margin: 0;
@@ -88,10 +105,12 @@ const getStyles = (theme: GrafanaTheme2) => ({
  * pointer down or a focus outside the control closes it, and a key outside it is not for it.
  */
 function ListFailed({
+  className,
   retry,
   trigger,
   onClose,
 }: {
+  className: string;
   retry: () => void;
   trigger: React.RefObject<HTMLButtonElement>;
   onClose: (focusTrigger: boolean) => void;
@@ -122,9 +141,10 @@ function ListFailed({
     };
   }, [trigger, onClose]);
   return (
-    <span ref={boxRef} role="status">
+    <span ref={boxRef} role="status" className={className}>
+      The Highlight by list did not load.
       <Button size="sm" variant="secondary" onClick={retry}>
-        Retry the list
+        Retry
       </Button>
     </span>
   );
@@ -142,7 +162,7 @@ interface Props {
 }
 
 /**
- * The **Highlight by** control of the corner row: a trigger with the selected value, a list of the values of each
+ * The **Highlight by** control of the corner row: a trigger (the eye icon, and the selected value), a list of the values of each
  * entry, and a Clear button while a value is selected. The trigger opens the list with a click, Enter, Space or
  * Arrow down; the list takes the arrows, Home, End, Enter and a type-ahead of the first letters; Esc or Tab closes it
  * and gives the focus back to the trigger. Esc on the trigger or on Clear, with the list closed, clears the selection.
@@ -229,7 +249,8 @@ export function HighlightBy({ groups, store, width }: Props) {
               onEscapeClear(e);
             }}
           >
-            {narrow ? null : <span className={styles.text}>{value ? value.label : 'Highlight'}</span>}
+            {/* no selection: the icon only, as the zoom buttons; the tooltip and the accessible name tell what it is */}
+            {value && !narrow ? <span className={styles.text}>{value.label}</span> : null}
           </Button>
         </span>
       </Tooltip>
@@ -256,7 +277,9 @@ export function HighlightBy({ groups, store, width }: Props) {
           load={loadList}
           props={{ groups, value, place, trigger: triggerRef, store, onClose: close }}
           fallback={null}
-          failed={(retry) => <ListFailed retry={retry} trigger={triggerRef} onClose={close} />}
+          failed={(retry) => (
+            <ListFailed className={styles.failed} retry={retry} trigger={triggerRef} onClose={close} />
+          )}
         />
       ) : null}
     </span>

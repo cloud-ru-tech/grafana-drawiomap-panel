@@ -49,10 +49,12 @@ describe('HighlightBy: the list chunk does not load', () => {
     vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(box(0, 0, 600, 600));
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(box(4, 4, 100, 36));
     fireEvent.click(trigger);
-    const retry = await screen.findByRole('button', { name: 'Retry the list' });
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    // the state says in words what did not load: the trigger can show only its icon
+    expect(screen.getByRole('status').textContent).toContain('The Highlight by list did not load.');
     act(() => retry.focus());
     fireEvent.keyDown(retry, { key: 'Escape' });
-    expect(screen.queryByRole('button', { name: 'Retry the list' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.hasAttribute('data-dmap-control-open')).toBe(false);
     expect(document.activeElement).toBe(trigger);
@@ -80,14 +82,14 @@ describe('HighlightBy: the list chunk does not load', () => {
     vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(panel);
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(box);
     fireEvent.click(trigger);
-    await screen.findByRole('button', { name: 'Retry the list' });
+    await screen.findByRole('button', { name: 'Retry' });
     return { trigger, outsideKey, field: screen.getByRole('textbox', { name: 'Dialog field' }) };
   }
 
   it('the focus on an unrelated field closes the Retry state; Esc there stays with that field', async () => {
     const { trigger, outsideKey, field } = await openFailed();
     act(() => field.focus());
-    expect(screen.queryByRole('button', { name: 'Retry the list' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     fireEvent.keyDown(field, { key: 'Escape' });
     expect(outsideKey).toHaveBeenCalledTimes(1);
@@ -97,7 +99,7 @@ describe('HighlightBy: the list chunk does not load', () => {
   it('a pointer down outside closes the Retry state', async () => {
     const { trigger, field } = await openFailed();
     fireEvent.pointerDown(field);
-    expect(screen.queryByRole('button', { name: 'Retry the list' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 

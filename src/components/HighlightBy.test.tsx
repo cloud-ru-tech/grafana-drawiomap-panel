@@ -48,12 +48,13 @@ const nameOf = (el: Element | null) =>
 const key = (target: Element, k: string) => fireEvent.keyDown(target, { key: k });
 
 describe('HighlightBy', () => {
-  it('shows "Highlight" with no selection, and the label of the value with one; Clear shows only then', () => {
+  it('shows only the icon with no selection, and the label of the value with one; Clear shows only then', () => {
     const { store, trigger } = setup();
     expect(nameOf(trigger())).toBe('Highlight by');
     expect(trigger().getAttribute('aria-haspopup')).toBe('menu');
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
-    expect(trigger().textContent).toContain('Highlight');
+    // no visible word: the icon, its tooltip and its accessible name tell what it is
+    expect(trigger().textContent).toBe('');
     expect(screen.queryByTestId('dmap-highlight-by-clear')).toBeNull();
     act(() => store.setSelection({ entry: 'rack', key: JSON.stringify(['rack-14']) }));
     expect(nameOf(trigger())).toBe('Highlight by: rack-14');
@@ -61,10 +62,38 @@ describe('HighlightBy', () => {
     expect(nameOf(screen.getByTestId('dmap-highlight-by-clear'))).toBe('Clear highlight');
   });
 
-  it('a narrow panel shows the icon only, with the same name', () => {
-    const { trigger } = setup(GROUPS, 120);
-    expect(nameOf(trigger())).toBe('Highlight by');
-    expect(trigger().textContent).not.toContain('Highlight');
+  it('a narrow panel shows the icon only also with a selection, with the same name', () => {
+    const { store, trigger } = setup(GROUPS, 120);
+    act(() => store.setSelection({ entry: 'rack', key: JSON.stringify(['rack-14']) }));
+    expect(nameOf(trigger())).toBe('Highlight by: rack-14');
+    expect(trigger().textContent).toBe('');
+  });
+
+  it('the list starts with the heading "Highlight by": it names the menu and is not an item', async () => {
+    const { store, trigger } = setup();
+    act(() => trigger().focus());
+    key(trigger(), 'ArrowDown');
+    await waitFor(() => expect(focused()).toBe('leaf'));
+    const heading = list()!.firstElementChild!;
+    expect(heading.textContent).toBe('Highlight by');
+    const menu = screen.getByRole('menu');
+    // the heading is the name of the menu, not a second name
+    expect(menu.getAttribute('aria-labelledby')).toBe(heading.id);
+    expect(menu.hasAttribute('aria-label')).toBe(false);
+    expect(menu.contains(heading)).toBe(false);
+    expect(heading.getAttribute('role')).toBeNull();
+    expect(heading.hasAttribute('tabindex')).toBe(false);
+    // Arrow up from the first item goes round to the last item, not to the heading
+    key(document.activeElement!, 'ArrowUp');
+    await waitFor(() => expect(focused()).toBe('rack-15'));
+    // type-ahead: the heading text does not match
+    key(document.activeElement!, 'h');
+    expect(focused()).toBe('rack-15');
+    // a click on the heading selects nothing and keeps the list open
+    fireEvent.pointerDown(heading);
+    fireEvent.click(heading);
+    expect(list()).not.toBeNull();
+    expect(store.get().selection).toBeNull();
   });
 
   it('a click opens the list grouped by entry, in a portal control; a click on a value selects it and closes', async () => {

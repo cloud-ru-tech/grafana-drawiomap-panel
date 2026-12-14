@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, type RefObject } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { Menu, useStyles2 } from '@grafana/ui';
@@ -19,6 +19,19 @@ const getStyles = (theme: GrafanaTheme2) => ({
     pointer-events: auto;
     border-radius: ${theme.shape.radius.default};
     box-shadow: ${theme.shadows.z3};
+    background: ${theme.colors.background.elevated};
+  `,
+  // The name of the list, above the groups. It is not an item, and it stays in view while a long list scrolls.
+  heading: css`
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: ${theme.spacing(1, 1.5, 0.5)};
+    font-size: ${theme.typography.bodySmall.fontSize};
+    font-weight: ${theme.typography.fontWeightMedium};
+    color: ${theme.colors.text.primary};
+    background: ${theme.colors.background.elevated};
+    border-bottom: 1px solid ${theme.colors.border.weak};
   `,
 });
 
@@ -47,13 +60,14 @@ export interface ListProps {
 
 /**
  * The list of the **Highlight by** control (`HighlightBy`), in a chunk of its own: the values of each entry in a
- * Grafana `Menu`, one group for each entry. The list opens on the selected value. The menu takes the arrows, Home, End
+ * Grafana `Menu`, one group for each entry, below the heading "Highlight by" (the name of the menu). The list opens on the selected value. The menu takes the arrows, Home, End
  * and Enter; the first letters of a value go to it (type-ahead). Esc or Tab closes the list and gives the focus back
  * to the trigger; a pointer down or a focus outside, a scroll of the page or a resize close it.
  */
 export function HighlightByList({ groups, value, place, trigger, store, onClose }: ListProps) {
   const styles = useStyles2(getStyles);
   const listRef = useRef<HTMLDivElement>(null);
+  const headingId = useId();
 
   useEffect(() => {
     const inside = (t: EventTarget | null) =>
@@ -149,8 +163,12 @@ export function HighlightByList({ groups, value, place, trigger, store, onClose 
         // a pointer or a key in the list is not for the card or the stage
         {...{ [PORTAL_CONTROL_ATTR]: '' }}
       >
+        {/* outside the menu: the menu has items and groups only; the heading is its name */}
+        <div id={headingId} className={styles.heading}>
+          Highlight by
+        </div>
         <Menu
-          ariaLabel="Highlight by"
+          aria-labelledby={headingId}
           onOpen={(focusOn) => {
             focusItem.current = focusOn;
             focusOn(Math.max(value ? order.indexOf(value) : 0, 0));
