@@ -94,14 +94,29 @@ test('select a value, keep it through a refresh, give way to the legend and the 
   await expect(trigger(panel)).toBeVisible();
   await expect(trigger(panel)).toHaveAccessibleName('Highlight by');
   await expectNone(panel);
+  // no selection: the icon only, a box of the same size as a zoom button; the tooltip names it
+  await expect(trigger(panel)).toHaveText('');
+  const box = (await trigger(panel).boundingBox())!;
+  const zoom = (await panel.getByTestId('dmap-zoom-in').boundingBox())!;
+  expect([box.width, box.height]).toEqual([zoom.width, zoom.height]);
+  const icon = (await trigger(panel).locator('svg').boundingBox())!;
+  const zoomIcon = (await panel.getByTestId('dmap-zoom-in').locator('svg').boundingBox())!;
+  expect([icon.width, icon.height]).toEqual([zoomIcon.width, zoomIcon.height]);
+  await trigger(panel).hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Highlight by');
   if (SHOTS) {
     await page.getByTestId('dmap-corner').screenshot({ path: `${SHOTS}/closed.png` });
   }
+  await page.mouse.move(0, 0);
 
   // the list groups the values by entry; rack-14 shows twice, with its site and room
   await trigger(panel).click();
   const list = page.getByTestId('dmap-highlight-by-list');
   await expect(list.getByRole('group')).toHaveCount(2);
+  // the heading of the list is its name; it is not an item
+  await expect(page.getByRole('menu', { name: 'Highlight by' })).toBeVisible();
+  await expect(list.getByText('Highlight by', { exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: 'Highlight by' })).toHaveCount(0);
   await expect(page.getByRole('menuitemradio', { name: /^rack-14 · / })).toHaveCount(2);
   if (SHOTS) {
     await page.screenshot({ path: `${SHOTS}/open.png` });
@@ -433,13 +448,13 @@ test('with no room below the trigger, the list opens above it, inside the panel'
   createDiagram,
   gotoDashboardPage,
 }) => {
-  // a narrow, low panel: the corner row wraps, the trigger is on its second line,
+  // a narrow, low panel: the corner row wraps, the trigger is on a lower line,
   // and the panel ends at the trigger: the only room is above it
   const uid = await createDiagram(config, {
     svg,
     xml,
-    width: 3,
-    height: 3,
+    width: 2,
+    height: 4,
     targets,
     fieldConfig,
     options: { highlightBy: ENTRIES, legend: { show: false } },
