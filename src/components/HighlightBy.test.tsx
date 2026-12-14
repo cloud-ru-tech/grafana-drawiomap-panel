@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HighlightBy } from './HighlightBy';
 import { CONTROL_OPEN_ATTR, OWN_ESCAPE_ATTR, useCardDismiss } from '../interact/useCardState';
 import { createHighlightStore } from '../legend/highlightStore';
@@ -21,6 +21,11 @@ function setup(groups = GROUPS, width = 600) {
     </div>
   );
   const trigger = () => screen.getByTestId('dmap-highlight-by-trigger');
+  // jsdom has no layout: a panel of 600 x 600 px with the trigger in its top-left corner
+  const box = (left: number, top: number, right: number, bottom: number) =>
+    ({ x: left, y: top, left, top, right, bottom, width: right - left, height: bottom - top, toJSON() {} }) as DOMRect;
+  vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(box(0, 0, 600, 600));
+  vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(box(4, 4, 100, 36));
   return { store, trigger, ...view };
 }
 const list = () => screen.queryByTestId('dmap-highlight-by-list');
@@ -187,6 +192,80 @@ describe('HighlightBy', () => {
     fireEvent.click(trigger());
     await waitFor(() => expect(list()).not.toBeNull());
     expect(parseFloat(list()!.style.top) + parseFloat(list()!.style.maxHeight)).toBeLessThanOrEqual(190);
+  });
+
+  describe('the place of the list', () => {
+    const rect = (left: number, top: number, right: number, bottom: number) =>
+      ({
+        x: left,
+        y: top,
+        left,
+        top,
+        right,
+        bottom,
+        width: right - left,
+        height: bottom - top,
+        toJSON() {},
+      }) as DOMRect;
+    const viewport = (width: number, height: number) => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+    };
+    afterEach(() => viewport(1024, 768));
+
+    it('opens above the trigger when the room below is too small and the room above is larger', async () => {
+      viewport(1024, 400);
+      const { trigger } = setup();
+      // a low panel at the bottom of the viewport: 4 px below the trigger, 60 px above it
+      vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(rect(0, 80, 600, 400));
+      vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(rect(4, 360, 100, 392));
+      fireEvent.click(trigger());
+      await waitFor(() => expect(list()).not.toBeNull());
+      const style = list()!.style;
+      expect(style.top).toBe('');
+      // the list ends 4 px above the trigger and starts at the top of the viewport at most
+      expect(parseFloat(style.bottom)).toBe(400 - 356);
+      expect(parseFloat(style.maxHeight)).toBeGreaterThan(100);
+      await waitFor(() => expect(focused()).toBe('leaf'));
+    });
+
+    it('opens no list and keeps the focus on the trigger when the panel has no room for one item', async () => {
+      viewport(1024, 40);
+      const { trigger } = setup();
+      vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(rect(0, 0, 600, 40));
+      vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(rect(4, 4, 100, 36));
+      act(() => trigger().focus());
+      fireEvent.click(trigger());
+      await new Promise((r) => setTimeout(r, 20));
+      expect(list()).toBeNull();
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(trigger());
+    });
+
+    it('stays inside the right edge of the viewport', async () => {
+      viewport(500, 768);
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+      const { trigger } = setup();
+      vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(rect(300, 100, 500, 700));
+      vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(rect(420, 104, 480, 136));
+      fireEvent.click(trigger());
+      await waitFor(() => expect(list()).not.toBeNull());
+      expect(parseFloat(list()!.style.left)).toBe(500 - 4 - 200);
+      expect(list()!.style.maxWidth).toBe('492px');
+      width.mockRestore();
+    });
+  });
+
+  it('Space in a type-ahead never selects, also when the typed text matches nothing', async () => {
+    const { store, trigger } = setup();
+    fireEvent.click(trigger());
+    await waitFor(() => expect(focused()).toBe('leaf'));
+    key(document.activeElement!, 'r');
+    await waitFor(() => expect(focused()).toBe('router'));
+    const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(true);
+    expect(store.get().selection).toBeNull();
   });
 
   it('Tab reaches the trigger, then Clear: no other stop in the control', () => {

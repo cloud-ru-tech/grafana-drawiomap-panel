@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { Button, IconButton, Tooltip, useStyles2, useTheme2 } from '@grafana/ui';
@@ -12,6 +12,28 @@ import { ROW_SIZE } from './ProblemIcon';
 const TEXT_MIN_WIDTH = 160;
 /** The panel element (`DrawioMapPanel`): the list stays in its visible part. */
 const PANEL = '[data-testid="dmap-panel"]';
+/** The height of one item of the list in px. */
+const ITEM_HEIGHT = 32;
+/** Below this room in px under the trigger the list shows too little: it opens above when the room there is larger. */
+const MIN_ROOM = 96;
+
+/**
+ * The place of the list for the trigger box `r` in the panel box `panel` (viewport px). The list opens below the
+ * trigger and ends 4 px above the visible bottom of the panel, so it does not cover the panel below. When that room
+ * is too small, the list opens above the trigger if the room there is larger; it ends 4 px below the visible top of
+ * the panel. With no room for one item on either side, no list opens. The list is never wider than the viewport (`HighlightByList` moves it left to its right edge).
+ */
+function listPlace(r: DOMRect, panel: DOMRect | undefined): ListPlace {
+  const view = window.innerHeight;
+  const below = Math.max(0, Math.min(panel?.bottom ?? view, view) - 4 - (r.bottom + 4));
+  const above = Math.max(0, r.top - 4 - Math.max(panel?.top ?? 0, 0) - 4);
+  const x = Math.max(4, r.left);
+  const maxWidth = window.innerWidth - 8;
+  return below >= MIN_ROOM || below >= above
+    ? { x, top: r.bottom + 4, maxHeight: below, maxWidth }
+    : { x, bottom: view - (r.top - 4), maxHeight: above, maxWidth };
+}
+
 /** Takes the Tooltip box out of the Tab order: the Grafana Tooltip gives its child `tabIndex` 0. */
 const untab = (box: HTMLElement | null) => {
   if (box) {
@@ -60,6 +82,30 @@ const getStyles = (theme: GrafanaTheme2) => ({
   `,
 });
 
+/**
+ * The list did not load (the network): a Retry button in its place. Esc closes it and gives the focus back to the
+ * trigger, as for the list; then the open mark goes, and the next Esc is for a card again.
+ */
+function ListFailed({ retry, onClose }: { retry: () => void; onClose: (focusTrigger: boolean) => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose(true);
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+  return (
+    <span role="status">
+      <Button size="sm" variant="secondary" onClick={retry}>
+        Retry the list
+      </Button>
+    </span>
+  );
+}
+
 /** The part of the highlight store that the control uses. */
 export type SelectionStore = Pick<HighlightStore, 'get' | 'subscribe' | 'setSelection'>;
 
@@ -93,12 +139,11 @@ export function HighlightBy({ groups, store, width }: Props) {
   }, []);
   const openList = () => {
     const r = triggerRef.current?.getBoundingClientRect();
-    const y = (r?.bottom ?? 0) + 4;
-    // The list ends at the visible bottom of the panel, 4 px above it: it scrolls inside the panel, and never covers
-    // the panel below. No minimum: a low panel gets a short list.
-    const panel = triggerRef.current?.closest(PANEL)?.getBoundingClientRect();
-    const bottom = Math.min(panel?.bottom ?? Infinity, window.innerHeight) - 4;
-    setPlace({ x: r?.left ?? 0, y, maxHeight: Math.max(0, bottom - y) });
+    const place = r && listPlace(r, triggerRef.current?.closest(PANEL)?.getBoundingClientRect());
+    // a panel with no room for one item opens no list: a list with no visible height must not take the focus
+    if (place && place.maxHeight >= ITEM_HEIGHT) {
+      setPlace(place);
+    }
   };
   const clear = () => {
     store.setSelection(null);
@@ -186,14 +231,7 @@ export function HighlightBy({ groups, store, width }: Props) {
           load={loadList}
           props={{ groups, value, place, trigger: triggerRef, store, onClose: close }}
           fallback={null}
-          failed={(retry) => (
-            // the list did not load (the network): a press on the trigger tries again
-            <span role="status">
-              <Button size="sm" variant="secondary" onClick={retry}>
-                Retry the list
-              </Button>
-            </span>
-          )}
+          failed={(retry) => <ListFailed retry={retry} onClose={close} />}
         />
       ) : null}
     </span>

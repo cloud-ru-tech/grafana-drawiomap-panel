@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, type RefObject } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
 import { Menu, useStyles2 } from '@grafana/ui';
@@ -22,11 +22,15 @@ const getStyles = (theme: GrafanaTheme2) => ({
   `,
 });
 
-/** The place of the list: below the trigger, in viewport px, and its highest height. */
+/** The place of the list in viewport px: below the trigger (`top`) or above it (`bottom`), and its highest size. */
 export interface ListPlace {
   x: number;
-  y: number;
+  /** The top of a list below the trigger. */
+  top?: number;
+  /** The distance from the bottom of the viewport of a list above the trigger. */
+  bottom?: number;
   maxHeight: number;
+  maxWidth: number;
 }
 
 export interface ListProps {
@@ -92,6 +96,14 @@ export function HighlightByList({ groups, value, place, trigger, store, onClose 
     };
   }, [trigger, onClose]);
 
+  // a list wider than the room right of the trigger moves left, to 4 px inside the viewport
+  useLayoutEffect(() => {
+    const box = listRef.current;
+    if (box) {
+      box.style.left = `${Math.max(4, Math.min(place.x, window.innerWidth - 4 - box.offsetWidth))}px`;
+    }
+  }, [place]);
+
   const order = groups.flatMap((g) => g.values);
   const focusItem = useRef<(index: number) => void>(() => {});
   const typed = useRef({ text: '', at: 0 });
@@ -100,7 +112,12 @@ export function HighlightByList({ groups, value, place, trigger, store, onClose 
       return;
     }
     const now = Date.now();
-    const more = now - typed.current.at < TYPE_AHEAD_MS;
+    const more = now - typed.current.at < TYPE_AHEAD_MS && typed.current.text !== '';
+    // Space with no typed text activates the item (a button); in a type-ahead it is a letter and never selects
+    if (e.key === ' ' && !more) {
+      return;
+    }
+    e.preventDefault();
     typed.current = { text: (more ? typed.current.text : '') + e.key.toLowerCase(), at: now };
     const text = typed.current.text;
     const items = Array.from(listRef.current?.querySelectorAll('[data-role="menuitem"]') ?? []);
@@ -110,7 +127,6 @@ export function HighlightByList({ groups, value, place, trigger, store, onClose 
     for (let step = 0; step < items.length; step++) {
       const i = (start + step) % items.length;
       if ((items[i].textContent ?? '').trim().toLowerCase().startsWith(text)) {
-        e.preventDefault();
         focusItem.current(i);
         return;
       }
@@ -122,7 +138,13 @@ export function HighlightByList({ groups, value, place, trigger, store, onClose 
       <div
         ref={listRef}
         className={styles.list}
-        style={{ left: place.x, top: place.y, maxHeight: place.maxHeight }}
+        style={{
+          left: place.x,
+          top: place.top,
+          bottom: place.bottom,
+          maxHeight: place.maxHeight,
+          maxWidth: place.maxWidth,
+        }}
         data-testid="dmap-highlight-by-list"
         // a pointer or a key in the list is not for the card or the stage
         {...{ [PORTAL_CONTROL_ATTR]: '' }}
