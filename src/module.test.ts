@@ -173,6 +173,20 @@ describe('Draw before data option', () => {
   });
 });
 
+describe('Highlight by option', () => {
+  it('is a View option with an empty list by default; a saved panel without it needs no migration', () => {
+    expect(option('highlightBy')).toMatchObject({
+      kind: 'addCustomEditor',
+      name: 'Highlight by',
+      category: ['View'],
+      defaultValue: [],
+    });
+    const saved = { zoom: { mode: 'fit' }, hover: { kinds: ['node'], focus: 'on' }, problems: { show: true } };
+    expect(plugin.shouldMigrate!({ options: saved } as never)).toBe(false);
+    expect(plugin.shouldMigrate!({ options: { ...saved, highlightBy: ['site/room/rack'] } } as never)).toBe(false);
+  });
+});
+
 describe('Compact icon options', () => {
   /** Renders the editor of an option (a lazy chunk) and gives its radio buttons. */
   async function radios(path: string, value: string) {

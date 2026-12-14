@@ -17,6 +17,7 @@ vi.mock('@grafana/ui', () => ({
   useStyles2: (fn: (theme: ReturnType<typeof createTheme>) => unknown) => fn(currentTheme),
   Button: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
   Icon: (props: { name?: string }) => <span data-icon={props.name} />,
+  Tooltip: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
   IconButton: (props: {
     'aria-label'?: string;
     'aria-disabled'?: boolean | 'true' | 'false';
@@ -516,5 +517,34 @@ describe('zoom controls in the corner row', () => {
     expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeTruthy();
+  });
+});
+
+describe('the Highlight by control in the corner row', () => {
+  const groups = [{ entry: 'rack', values: [{ key: '["rack-14"]', label: 'rack-14', cells: ['a'] }] }];
+  const withHighlight = (g: typeof groups, onRowHeight = () => {}) => (
+    <CornerControls
+      zoomed={false}
+      editing={false}
+      width={600}
+      problems={[]}
+      highlightGroups={g}
+      selection={createHighlightStore()}
+      onReset={() => {}}
+      onEditBindings={() => {}}
+      onRowHeight={onRowHeight}
+    />
+  );
+
+  it('is hidden with no values, and the row with it', () => {
+    render(withHighlight([]));
+    expect(screen.queryByTestId('dmap-highlight-by')).toBeNull();
+    expect(screen.queryByTestId('dmap-corner-row')).toBeNull();
+  });
+
+  it('shows in the row when the stage has values', () => {
+    render(withHighlight(groups));
+    const row = screen.getByTestId('dmap-corner-row');
+    expect(row.querySelector('[data-testid="dmap-highlight-by"]')).not.toBeNull();
   });
 });

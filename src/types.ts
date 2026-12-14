@@ -135,6 +135,12 @@ export interface Options {
   legend?: LegendOptions;
   /** Draw the diagram with grey cells before the first query result (best-effort). Default: true. */
   drawBeforeData?: boolean;
+  /**
+   * The highlight entries of the **Highlight by** control: attribute names (`role`) or scoped paths
+   * (`site/room/rack`), in their canonical text. Default: none, and the panel shows no control. The panel reads the
+   * saved value with `highlightEntries`: a value that is not an array of strings is no entries.
+   */
+  highlightBy?: string[];
 }
 
 /** One step of the link speed scale: a half whose capacity (bit/s) is at least `min` is drawn `width` units wide. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCellIndex } from '../render/svgStage';
-import { highlightCells } from './highlight';
+import { highlightCells, LEGEND_STAGE_CSS } from './highlight';
 
 describe('highlightCells', () => {
   const host = document.createElement('div');
@@ -25,5 +25,21 @@ describe('highlightCells', () => {
     for (const id of ['a', 'icon-a', 'b']) {
       expect(classes(id)).toEqual([]);
     }
+  });
+
+  it('the dim rule matches the cell groups that are not hits, not the copies of the Hover focus', () => {
+    const dim = LEGEND_STAGE_CSS.split('\n')
+      .find((rule) => rule.includes('opacity: 0.2'))!
+      .replace(/^& /, '')
+      .replace(/\s*\{.*$/, '');
+    highlightCells(root, cells, ['a', 'b'], ['a']);
+    // linkFocus copies a group with its classes and without data-cell-id
+    const copy = cells.get('b')!.group.cloneNode(true) as Element;
+    copy.removeAttribute('data-cell-id');
+    const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    layer.appendChild(copy);
+    root.appendChild(layer);
+    expect([...host.querySelectorAll(dim)].map((el) => el.getAttribute('data-cell-id'))).toEqual(['b']);
+    layer.remove();
   });
 });

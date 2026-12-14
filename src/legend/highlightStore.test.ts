@@ -4,7 +4,7 @@ import { createHighlightStore, litCells, problemLit, type HighlightState } from 
 describe('createHighlightStore', () => {
   it('starts empty and returns the same state until a change', () => {
     const store = createHighlightStore();
-    expect(store.get()).toEqual({ legend: null, rows: null, problem: null });
+    expect(store.get()).toEqual({ legend: null, rows: null, problem: null, selection: null });
     expect(store.get()).toBe(store.get());
   });
 
@@ -19,12 +19,12 @@ describe('createHighlightStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     const marks = { members: ['a', 'b'], hits: ['a'] };
     store.setRows(marks);
-    expect(store.get()).toEqual({ legend: ids, rows: marks, problem: null });
+    expect(store.get()).toEqual({ legend: ids, rows: marks, problem: null, selection: null });
     store.setRows(marks);
     expect(listener).toHaveBeenCalledTimes(2);
     const cells = ['b'];
     const token = store.claimProblem(cells);
-    expect(store.get()).toEqual({ legend: ids, rows: marks, problem: { token, cells } });
+    expect(store.get()).toEqual({ legend: ids, rows: marks, problem: { token, cells }, selection: null });
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
@@ -64,18 +64,44 @@ describe('createHighlightStore', () => {
     expect(problemLit(store.get())).toBe(false);
   });
 
-  it('clear sets all to null with one call; a clear of an empty store calls nothing', () => {
+  it('clear ends the temporary sources with one call and keeps the selection; a clear of an empty store calls nothing', () => {
     const store = createHighlightStore();
+    const selection = { entry: 'rack', key: '["rack-14"]' };
+    store.setSelection(selection);
     store.setLegend(['a']);
     store.setRows({ members: ['a'], hits: ['a'] });
     store.claimProblem(['a']);
     const listener = vi.fn();
     store.subscribe(listener);
     store.clear();
-    expect(store.get()).toEqual({ legend: null, rows: null, problem: null });
+    expect(store.get()).toEqual({ legend: null, rows: null, problem: null, selection });
     expect(listener).toHaveBeenCalledTimes(1);
     store.clear();
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('the selection stays through the temporary sources; only setSelection changes it', () => {
+    const store = createHighlightStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const selection = { entry: 'site/room/rack', key: '["site-01","room-02","rack-14"]' };
+    store.setSelection(selection);
+    expect(store.get().selection).toBe(selection);
+    expect(listener).toHaveBeenCalledTimes(1);
+    // the same entry and key: no call
+    store.setSelection({ ...selection });
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.setLegend(['a']);
+    store.setLegend(null);
+    const token = store.claimProblem(['b']);
+    store.releaseProblem(token);
+    store.setRows({ members: ['a'], hits: ['a'] });
+    store.setRows(null);
+    expect(store.get().selection).toBe(selection);
+    store.setSelection(null);
+    expect(store.get().selection).toBeNull();
+    store.setSelection(null);
+    expect(listener).toHaveBeenCalledTimes(8);
   });
 
   it('unsubscribe stops the calls', () => {
@@ -89,8 +115,15 @@ describe('createHighlightStore', () => {
 });
 
 describe('litCells', () => {
-  const scope = { all: ['a', 'b', 'c', 'legend-row'], legendMembers: ['a', 'b'], legendShown: true };
-  const NONE: HighlightState = { legend: null, rows: null, problem: null };
+  const scope = {
+    all: ['a', 'b', 'c', 'legend-row'],
+    legendMembers: ['a', 'b'],
+    legendShown: true,
+    selected: null as string[] | null,
+  };
+  const NONE: HighlightState = { legend: null, rows: null, problem: null, selection: null };
+  const selection = { entry: 'rack', key: '["rack-14"]' };
+  const selected = ['c'];
   const legend = ['a'];
   const rows = { members: ['b', 'c'], hits: ['c'] };
   const problem = { token: 1, cells: ['b'] };
@@ -117,17 +150,33 @@ describe('litCells', () => {
 
   it('a problem list row comes first and dims every other cell of the stage', () => {
     const lit = { members: ['a', 'b', 'c', 'legend-row'], hits: ['b'] };
-    expect(litCells({ legend, rows, problem }, scope)).toEqual(lit);
+    expect(litCells({ legend, rows, problem, selection }, { ...scope, selected })).toEqual(lit);
     expect(litCells({ ...NONE, problem }, scope)).toEqual(lit);
   });
 
   it('a problem row with no cells does not hide the row of the diagram or the panel legend', () => {
     const empty = { token: 2, cells: [] };
-    expect(litCells({ legend, rows, problem: empty }, scope)).toEqual({ members: ['b', 'c'], hits: ['c'] });
-    expect(litCells({ legend, rows: null, problem: empty }, scope)).toEqual({ members: ['a', 'b'], hits: ['a'] });
+    expect(litCells({ ...NONE, legend, rows, problem: empty }, scope)).toEqual({ members: ['b', 'c'], hits: ['c'] });
+    expect(litCells({ ...NONE, legend, problem: empty }, scope)).toEqual({ members: ['a', 'b'], hits: ['a'] });
+    expect(litCells({ ...NONE, problem: empty, selection }, { ...scope, selected })).toEqual({
+      members: scope.all,
+      hits: selected,
+    });
   });
 
-  it('reads the cells of the stage only for a problem row, and copies the cells of the claim', () => {
+  it('the selection is last: it shows when no other source lights, and dims every other cell of the stage', () => {
+    const withSelection = { ...scope, selected };
+    expect(litCells({ ...NONE, selection }, withSelection)).toEqual({ members: scope.all, hits: ['c'] });
+    expect(litCells({ ...NONE, selection, legend }, withSelection)).toEqual({ members: ['a', 'b'], hits: ['a'] });
+    expect(litCells({ ...NONE, selection, rows }, withSelection)).toEqual(rows);
+    expect(litCells({ ...NONE, selection, problem }, withSelection).hits).toEqual(['b']);
+    // a legend entry of a panel legend with no blocks lights nothing: the selection shows
+    expect(litCells({ ...NONE, selection, legend }, { ...withSelection, legendShown: false }).hits).toEqual(['c']);
+    // a selection that the panel did not resolve (no stage yet) lights nothing
+    expect(litCells({ ...NONE, selection }, scope)).toEqual({ members: ['a', 'b'], hits: null });
+  });
+
+  it('reads the cells of the stage only for a problem row or a selection, and copies the cells of the claim', () => {
     const all = {
       [Symbol.iterator]: (): Iterator<string> => {
         throw new Error('read');

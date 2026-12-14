@@ -98,6 +98,17 @@ A generated rate or utilisation label drawn beside a link half on the stage, dis
 **Colour legend**:
 The panel's generated scale and state legend, distinct from any **symbol legend** drawn inside the diagram itself.
 
+**Highlight entry**:
+One item of the **Highlight by** option: a cell attribute name (`role`) or a scoped path (`site/room/rack`) whose earlier names are parent attributes of the same cell. The option saves its canonical text: the names trimmed and in lower case.
+_Avoid_: filter, inventory key.
+
+**Highlight value**:
+One choice of the **Highlight by** control: a value of a highlight entry in the diagram, with its parent values, and the cells that carry it in their own attributes. The type is `HighlightValue` in `src/legend/highlightBy.ts`.
+
+**Highlight selection**:
+The highlight value that a viewer selected in one panel: its entry and its key, not its cells. It is the last source of the highlight (`litCells`): a temporary highlight of the problem list or a legend comes first. It lives in the memory of the panel, not in the options or the URL.
+_Avoid_: filter, pick.
+
 **Bindings editor**:
 The modal split editor opened from panel edit to author the binding config, inspect cell matches, and edit cell attributes.
 _Avoid_: bindings popup, split editor.
