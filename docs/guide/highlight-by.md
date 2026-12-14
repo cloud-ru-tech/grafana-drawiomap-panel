@@ -37,24 +37,25 @@ A cell that carries the entry attribute but lacks a parent attribute still gets 
 
 The control is in the row of the top-left corner of the panel, next to the zoom buttons and the problem icon. It shows in view mode and in panel edit. It does not show when no entry has a value in the diagram.
 
-- The trigger shows **Highlight**, or the selected value. It takes the width that the corner row has free, up to about 48 characters. A longer value, or a value on a panel with less free width, ends in an ellipsis. The tooltip and the accessible name of the trigger give the full value. A panel narrower than 160 px shows only the eye icon.
-- A click on the trigger opens the list. The list has one group for each entry. A value that repeats in its entry shows its parent values: `rack-14 · site-01 / room-01`. The list opens below the trigger and ends at the visible bottom of the panel: a long list scrolls in it. When the room below is less than three values and the room above the trigger in the panel is larger, the list opens above the trigger. When the panel has no room for one value, the list does not open. The list stays inside the width of the browser window.
+- With no selection, the trigger is the eye icon only, with the size of the zoom buttons. Its tooltip and its accessible name are **Highlight by**.
+- With a selection, the trigger shows the eye icon and the selected value. It takes the width that the corner row has free, up to about 48 characters. A longer value, or a value on a panel with less free width, ends in an ellipsis. The tooltip and the accessible name of the trigger give the full value. A panel narrower than 160 px shows only the eye icon.
+- A click on the trigger opens the list. The heading **Highlight by** is the first line of the list. It stays in view while a long list scrolls, and it is not a value. The list has one group for each entry. A value that repeats in its entry shows its parent values: `rack-14 · site-01 / room-01`. The list opens below the trigger and ends at the visible bottom of the panel: a long list scrolls in it. When the room below is less than three values and the room above the trigger in the panel is larger, the list opens above the trigger. When the panel has no room for one value, the list does not open. The list stays inside the width of the browser window.
 - Select a value: its cells stay bright, and the other cells dim.
 - **Clear** (the `×` button next to the trigger) removes the selection. It shows only while a value is selected.
 
 Keyboard:
 
-| Key                                | Result                                                                                                                                         |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tab                                | Goes to the trigger, then to **Clear**.                                                                                                        |
-| Enter, Space or Arrow down         | Opens the list on the selected value, or on the first value.                                                                                   |
-| Arrow up, Arrow down, Home, End    | Move in the list.                                                                                                                              |
-| Letters                            | Go to the next value that starts with the typed text (type-ahead). There is no filter box.                                                     |
-| Space in the list                  | Selects the value. During a type-ahead (less than 0.6 s after a letter), Space is part of the typed text and does not select.                  |
-| Enter                              | Selects the value and closes the list.                                                                                                         |
-| Esc or Tab in the list             | Closes the list. The selection does not change. The focus goes back to the trigger.                                                            |
-| Esc on **Retry the list**          | The list did not load. Esc closes this state, and the focus goes back to the trigger.                                                          |
-| Esc on the trigger or on **Clear** | Clears the selection. With a pinned card, in this panel or in another panel, this Esc clears only the selection; the next Esc closes the card. |
+| Key                                | Result                                                                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tab                                | Goes to the trigger, then to **Clear**.                                                                                                                      |
+| Enter, Space or Arrow down         | Opens the list on the selected value, or on the first value.                                                                                                 |
+| Arrow up, Arrow down, Home, End    | Move in the list.                                                                                                                                            |
+| Letters                            | Go to the next value that starts with the typed text (type-ahead). There is no filter box.                                                                   |
+| Space in the list                  | Selects the value. During a type-ahead (less than 0.6 s after a letter), Space is part of the typed text and does not select.                                |
+| Enter                              | Selects the value and closes the list.                                                                                                                       |
+| Esc or Tab in the list             | Closes the list. The selection does not change. The focus goes back to the trigger.                                                                          |
+| Esc on **Retry**                   | The list did not load: the control shows "The Highlight by list did not load." and **Retry**. Esc closes this state, and the focus goes back to the trigger. |
+| Esc on the trigger or on **Clear** | Clears the selection. With a pinned card, in this panel or in another panel, this Esc clears only the selection; the next Esc closes the card.               |
 
 ## What stays bright
 
