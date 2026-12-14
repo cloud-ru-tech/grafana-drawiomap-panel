@@ -60,7 +60,8 @@ describe('HighlightBy', () => {
   it('a click opens the list grouped by entry, in a portal control; a click on a value selects it and closes', async () => {
     const { store, trigger } = setup();
     fireEvent.click(trigger());
-    expect(list()).not.toBeNull();
+    // the list is a chunk of its own: it comes after the load
+    await waitFor(() => expect(list()).not.toBeNull());
     expect(list()!.getAttribute(PORTAL_CONTROL_ATTR)).toBe('');
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
     expect(trigger().getAttribute(CONTROL_OPEN_ATTR)).toBe('');
@@ -137,9 +138,26 @@ describe('HighlightBy', () => {
     expect(document.activeElement).toBe(trigger());
   });
 
-  it('a pointer down outside closes the list', () => {
+  it('a long list is not higher than the panel: it scrolls', async () => {
+    const many: HighlightGroup[] = [
+      { entry: 'rack', values: Array.from({ length: 120 }, (_, i) => value(`rack-${String(i).padStart(3, '0')}`)) },
+    ];
+    const { trigger } = setup(many);
+    fireEvent.click(trigger());
+    await waitFor(() => expect(list()).not.toBeNull());
+    expect(list()!.style.maxHeight).toBe('300px');
+    // type-ahead reaches a value far down the list
+    await waitFor(() => expect(focused()).toBe('rack-000'));
+    for (const k of 'rack-11') {
+      key(document.activeElement!, k);
+    }
+    await waitFor(() => expect(focused()).toBe('rack-110'));
+  });
+
+  it('a pointer down outside closes the list', async () => {
     const { trigger } = setup();
     fireEvent.click(trigger());
+    await waitFor(() => expect(list()).not.toBeNull());
     fireEvent.pointerDown(document.body);
     expect(list()).toBeNull();
   });

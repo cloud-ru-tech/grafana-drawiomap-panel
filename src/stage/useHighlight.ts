@@ -79,7 +79,7 @@ export function useHighlight(stage: Stage, input: HighlightInput): StageHighligh
       }
       const inOption = entries.some((raw) => {
         const entry = parseHighlightEntry(raw);
-        return 'text' in entry && entry.text === selection.entry;
+        return entry?.text === selection.entry;
       });
       if (!inOption || (!pending && !findHighlightValue(groups, selection))) {
         highlight.setSelection(null);

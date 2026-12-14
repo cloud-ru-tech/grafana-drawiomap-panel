@@ -1,13 +1,6 @@
-export const META_KEY = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-export const RESERVED_META = /^(?:pg-.*|id|label|placeholders|xml.*)$/i;
+import { canonicalAttrName, isReservedAttr, META_KEY } from './attrName';
 
-/** Fold ASCII letters only, so a non-ASCII name cannot become a valid ASCII name. */
-export function canonicalAttrName(name: string): string {
-  return name.replace(/[A-Z]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) + 32));
-}
-
-/** The attributes that the panel or draw.io own: the inspector shows them and never writes them. */
-export const isReservedAttr = (name: string) => RESERVED_META.test(name);
+export { canonicalAttrName, isReservedAttr, META_KEY, RESERVED_META } from './attrName';
 
 /** Explain an invalid cell attribute name, or return undefined. Give the name in lowercase. */
 export function attrNameProblem(name: string): string | undefined {

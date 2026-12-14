@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { StandardEditorProps } from '@grafana/data';
 import { Field, MultiCombobox } from '@grafana/ui';
-import { canonicalAttrName, isReservedAttr } from '../config/cellAttrNames';
+import { attrNameProblem, canonicalAttrName, isReservedAttr } from '../config/cellAttrNames';
 import { highlightEntries, parseHighlightEntry } from '../legend/highlightBy';
 import type { Options } from '../types';
 
@@ -19,13 +19,25 @@ export function diagramAttrNames(svg: string | undefined): string[] {
   return [...names].sort();
 }
 
+/** Why an entry is not valid: the problem of its first bad name. */
+function entryProblem(raw: string): string {
+  for (const part of raw.split('/')) {
+    const name = canonicalAttrName(part.trim());
+    const problem = name ? attrNameProblem(name) : 'Enter a name before and after each /.';
+    if (problem) {
+      return name ? `${name}: ${problem}` : problem;
+    }
+  }
+  return 'Enter a name.';
+}
+
 /** The entries to save for the chosen texts, in their order, canonical and once each; or the problem of the first bad one. */
 export function nextEntries(texts: readonly string[]): { entries: string[] } | { error: string } {
   const entries: string[] = [];
   for (const raw of texts) {
     const entry = parseHighlightEntry(raw);
-    if ('error' in entry) {
-      return { error: `"${raw.trim()}": ${entry.error}` };
+    if (!entry) {
+      return { error: `"${raw.trim()}": ${entryProblem(raw)}` };
     }
     if (!entries.includes(entry.text)) {
       entries.push(entry.text);

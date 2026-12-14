@@ -1,0 +1,160 @@
+import React, { useEffect, useRef, type RefObject } from 'react';
+import { css } from '@emotion/css';
+import type { GrafanaTheme2 } from '@grafana/data';
+import { Menu, useStyles2 } from '@grafana/ui';
+import type { HighlightGroup, HighlightValue } from '../legend/highlightBy';
+import type { HighlightStore } from '../legend/highlightStore';
+import { PORTAL_CONTROL_ATTR } from '../visuals/ChartHover';
+import { SandboxPortal } from '../util/sandboxHost';
+
+/** The time in ms after the last key that ends a type-ahead text. */
+const TYPE_AHEAD_MS = 600;
+
+const getStyles = (theme: GrafanaTheme2) => ({
+  // The list is in a portal at the place of the trigger. A long list scrolls in it.
+  list: css`
+    position: fixed;
+    z-index: ${theme.zIndex.tooltip};
+    overflow-y: auto;
+    pointer-events: auto;
+    border-radius: ${theme.shape.radius.default};
+    box-shadow: ${theme.shadows.z3};
+  `,
+});
+
+/** The place of the list: below the trigger, in viewport px, and its highest height. */
+export interface ListPlace {
+  x: number;
+  y: number;
+  maxHeight: number;
+}
+
+export interface ListProps {
+  groups: readonly HighlightGroup[];
+  /** The selected value: the list opens on it. */
+  value: HighlightValue | undefined;
+  place: ListPlace;
+  /** The trigger: a pointer or the focus on it is not outside the list. */
+  trigger: RefObject<HTMLButtonElement>;
+  store: Pick<HighlightStore, 'setSelection'>;
+  /** Closes the list; true gives the focus back to the trigger. */
+  onClose: (focusTrigger: boolean) => void;
+}
+
+/**
+ * The list of the **Highlight by** control (`HighlightBy`), in a chunk of its own: the values of each entry in a
+ * Grafana `Menu`, one group for each entry. The list opens on the selected value. The menu takes the arrows, Home, End
+ * and Enter; the first letters of a value go to it (type-ahead). Esc or Tab closes the list and gives the focus back
+ * to the trigger; a pointer down or a focus outside, a scroll of the page or a resize close it.
+ */
+export function HighlightByList({ groups, value, place, trigger, store, onClose }: ListProps) {
+  const styles = useStyles2(getStyles);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const inside = (t: EventTarget | null) =>
+      t instanceof Node && (!!listRef.current?.contains(t) || !!trigger.current?.contains(t));
+    // capture: the key closes the list only, Grafana does not also leave the panel view
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose(true);
+      }
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!inside(e.target)) {
+        onClose(false);
+      }
+    };
+    // the list has the place of the trigger at the open: a scroll of the page or a resize moves the trigger
+    const onScroll = (e: Event) => {
+      if (!(e.target instanceof Node && listRef.current?.contains(e.target))) {
+        onClose(false);
+      }
+    };
+    const onResize = () => onClose(false);
+    const onFocusIn = (e: FocusEvent) => {
+      if (!inside(e.target)) {
+        onClose(false);
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('focusin', onFocusIn);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [trigger, onClose]);
+
+  const order = groups.flatMap((g) => g.values);
+  const focusItem = useRef<(index: number) => void>(() => {});
+  const typed = useRef({ text: '', at: 0 });
+  const onListKey = (e: React.KeyboardEvent) => {
+    if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) {
+      return;
+    }
+    const now = Date.now();
+    const more = now - typed.current.at < TYPE_AHEAD_MS;
+    typed.current = { text: (more ? typed.current.text : '') + e.key.toLowerCase(), at: now };
+    const text = typed.current.text;
+    const items = Array.from(listRef.current?.querySelectorAll('[data-role="menuitem"]') ?? []);
+    const current = items.findIndex((item) => item === document.activeElement);
+    // one letter goes on to the next value with it; more letters stay on the current value while it still matches
+    const start = text.length === 1 ? current + 1 : Math.max(current, 0);
+    for (let step = 0; step < items.length; step++) {
+      const i = (start + step) % items.length;
+      if ((items[i].textContent ?? '').trim().toLowerCase().startsWith(text)) {
+        e.preventDefault();
+        focusItem.current(i);
+        return;
+      }
+    }
+  };
+
+  return (
+    <SandboxPortal>
+      <div
+        ref={listRef}
+        className={styles.list}
+        style={{ left: place.x, top: place.y, maxHeight: place.maxHeight }}
+        data-testid="dmap-highlight-by-list"
+        // a pointer or a key in the list is not for the card or the stage
+        {...{ [PORTAL_CONTROL_ATTR]: '' }}
+      >
+        <Menu
+          ariaLabel="Highlight by"
+          onOpen={(focusOn) => {
+            focusItem.current = focusOn;
+            focusOn(Math.max(value ? order.indexOf(value) : 0, 0));
+          }}
+          onClose={() => onClose(true)}
+          onKeyDown={onListKey}
+        >
+          {groups.map((g) => (
+            <Menu.Group key={g.entry} label={g.entry}>
+              {g.values.map((v) => (
+                <Menu.Item
+                  key={v.key}
+                  label={v.label}
+                  role="menuitemradio"
+                  ariaChecked={v === value}
+                  active={v === value}
+                  onClick={() => {
+                    store.setSelection({ entry: g.entry, key: v.key });
+                    onClose(true);
+                  }}
+                />
+              ))}
+            </Menu.Group>
+          ))}
+        </Menu>
+      </div>
+    </SandboxPortal>
+  );
+}

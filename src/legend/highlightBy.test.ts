@@ -87,7 +87,7 @@ describe('parseHighlightEntry', () => {
   it.each(['', 'site//rack', '/rack', 'rack/', '1rack', 'ra ck', 'pg-kind', 'site/label', 'id', '__proto__'])(
     'refuses %j',
     (raw) => {
-      expect(parseHighlightEntry(raw)).toHaveProperty('error');
+      expect(parseHighlightEntry(raw)).toBeNull();
     }
   );
 });

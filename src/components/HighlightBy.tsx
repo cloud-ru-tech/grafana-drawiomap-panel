@@ -1,18 +1,23 @@
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
-import { Button, IconButton, Menu, useStyles2, useTheme2 } from '@grafana/ui';
+import { Button, IconButton, useStyles2, useTheme2 } from '@grafana/ui';
 import { findHighlightValue, type HighlightGroup } from '../legend/highlightBy';
 import type { HighlightStore } from '../legend/highlightStore';
-import { SandboxPortal } from '../util/sandboxHost';
+import { LazyChunk } from './lazyChunk';
+import type { ListPlace, ListProps } from './HighlightByList';
 import { ROW_SIZE } from './ProblemIcon';
 
 /** Below this panel width in px the trigger shows only its icon. */
 const TEXT_MIN_WIDTH = 160;
 /** The list is never lower than this, in px, also on a low panel: a few items show. */
 const MIN_LIST_HEIGHT = 96;
-/** The time in ms after the last key that ends a type-ahead text. */
-const TYPE_AHEAD_MS = 600;
+
+/** The list of the values: a chunk of its own, loaded at the first open. */
+const loadList = () =>
+  import(/* webpackChunkName: "highlight-list" */ './HighlightByList').then((m) => ({
+    default: m.HighlightByList as React.ComponentType<ListProps>,
+  }));
 
 const getStyles = (theme: GrafanaTheme2) => ({
   // the trigger and the Clear button: one unit of the corner row
@@ -38,15 +43,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     margin: 0;
     min-width: ${ROW_SIZE}px;
     min-height: ${ROW_SIZE}px;
-  `,
-  // The list is in a portal at the place of the trigger. A long list scrolls in it.
-  list: css`
-    position: fixed;
-    z-index: ${theme.zIndex.tooltip};
-    overflow-y: auto;
-    pointer-events: auto;
-    border-radius: ${theme.shape.radius.default};
-    box-shadow: ${theme.shadows.z3};
   `,
 });
 
@@ -75,8 +71,7 @@ export function HighlightBy({ groups, store, width, height }: Props) {
   const selection = useSyncExternalStore(store.subscribe, () => store.get().selection);
   const value = selection ? findHighlightValue(groups, selection) : undefined;
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ x: number; y: number; maxHeight: number } | null>(null);
+  const [place, setPlace] = useState<ListPlace | null>(null);
   const open = place !== null;
   const close = useCallback((focusTrigger: boolean) => {
     setPlace(null);
@@ -93,76 +88,6 @@ export function HighlightBy({ groups, store, width, height }: Props) {
   const clear = () => {
     store.setSelection(null);
     triggerRef.current?.focus({ preventScroll: true });
-  };
-
-  // Esc, a pointer down outside, a scroll of the page, a resize or a focus outside close the list.
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const inside = (t: EventTarget | null) =>
-      t instanceof Node && (!!listRef.current?.contains(t) || !!triggerRef.current?.contains(t));
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        close(true);
-      }
-    };
-    const onDown = (e: PointerEvent) => {
-      if (!inside(e.target)) {
-        close(false);
-      }
-    };
-    const onScroll = (e: Event) => {
-      if (!(e.target instanceof Node && listRef.current?.contains(e.target))) {
-        close(false);
-      }
-    };
-    const onResize = () => close(false);
-    const onFocusIn = (e: FocusEvent) => {
-      if (!inside(e.target)) {
-        close(false);
-      }
-    };
-    document.addEventListener('keydown', onKey, true);
-    document.addEventListener('pointerdown', onDown, true);
-    document.addEventListener('focusin', onFocusIn);
-    window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onResize);
-    return () => {
-      document.removeEventListener('keydown', onKey, true);
-      document.removeEventListener('pointerdown', onDown, true);
-      document.removeEventListener('focusin', onFocusIn);
-      window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [open, close]);
-
-  // the items in list order, for the first focus and the type-ahead
-  const items = groups.flatMap((g) => g.values.map((v) => ({ entry: g.entry, value: v })));
-  const activeIndex = value ? items.findIndex((item) => item.value === value) : -1;
-  const focusItem = useRef<(index: number) => void>(() => {});
-  const typed = useRef({ text: '', at: 0 });
-  const onListKey = (e: React.KeyboardEvent) => {
-    if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) {
-      return;
-    }
-    const now = Date.now();
-    const repeat = now - typed.current.at < TYPE_AHEAD_MS;
-    typed.current = { text: (repeat ? typed.current.text : '') + e.key.toLowerCase(), at: now };
-    const nodes = Array.from(listRef.current?.querySelectorAll('[data-role="menuitem"]') ?? []);
-    const current = nodes.findIndex((n) => n === document.activeElement);
-    const text = typed.current.text;
-    // one letter goes on to the next match; more letters stay on the current item while it still matches
-    const start = text.length === 1 ? current + 1 : Math.max(current, 0);
-    for (let step = 0; step < nodes.length; step++) {
-      const i = (start + step) % nodes.length;
-      if ((nodes[i].textContent ?? '').trim().toLowerCase().startsWith(text)) {
-        e.preventDefault();
-        focusItem.current(i);
-        return;
-      }
-    }
   };
 
   const narrow = width < TEXT_MIN_WIDTH;
@@ -226,44 +151,19 @@ export function HighlightBy({ groups, store, width, height }: Props) {
         />
       ) : null}
       {place ? (
-        <SandboxPortal>
-          <div
-            ref={listRef}
-            className={styles.list}
-            style={{ left: place.x, top: place.y, maxHeight: place.maxHeight }}
-            data-testid="dmap-highlight-by-list"
-            // PORTAL_CONTROL_ATTR: a pointer or a key in the list is not for the card or the stage
-            data-dmap-control=""
-          >
-            <Menu
-              ariaLabel="Highlight by"
-              onOpen={(focusOn) => {
-                focusItem.current = focusOn;
-                focusOn(Math.max(activeIndex, 0));
-              }}
-              onClose={() => close(true)}
-              onKeyDown={onListKey}
-            >
-              {groups.map((g) => (
-                <Menu.Group key={g.entry} label={g.entry}>
-                  {g.values.map((v) => (
-                    <Menu.Item
-                      key={v.key}
-                      label={v.label}
-                      role="menuitemradio"
-                      ariaChecked={v === value}
-                      active={v === value}
-                      onClick={() => {
-                        store.setSelection({ entry: g.entry, key: v.key });
-                        close(true);
-                      }}
-                    />
-                  ))}
-                </Menu.Group>
-              ))}
-            </Menu>
-          </div>
-        </SandboxPortal>
+        <LazyChunk
+          load={loadList}
+          props={{ groups, value, place, trigger: triggerRef, store, onClose: close }}
+          fallback={null}
+          failed={(retry) => (
+            // the list did not load (the network): a press on the trigger tries again
+            <span role="status">
+              <Button size="sm" variant="secondary" onClick={retry}>
+                Retry the list
+              </Button>
+            </span>
+          )}
+        />
       ) : null}
     </span>
   );

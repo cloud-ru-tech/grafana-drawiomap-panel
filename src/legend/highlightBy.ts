@@ -1,6 +1,6 @@
 import { hoverKind } from '../adapter/portograph';
 import type { EndContext } from '../binding/edgeEnds';
-import { attrNameProblem, canonicalAttrName } from '../config/cellAttrNames';
+import { canonicalAttrName, isReservedAttr, META_KEY } from '../config/attrName';
 import type { CellIndex } from '../types';
 
 /**
@@ -50,16 +50,14 @@ export function highlightEntries(saved: unknown): readonly string[] {
 }
 const NO_ENTRIES: readonly string[] = [];
 
-/** Reads one entry of the option, or explains why it is not valid. */
-export function parseHighlightEntry(raw: string): HighlightEntry | { error: string } {
+/**
+ * Reads one entry of the option; null for an entry that is not valid: an empty name, a name that is not a cell
+ * attribute name, or a reserved name. The option editor tells why (`attrNameProblem`); view mode needs only the answer.
+ */
+export function parseHighlightEntry(raw: string): HighlightEntry | null {
   const path = namesOf(raw);
-  for (const name of path) {
-    const problem = attrNameProblem(name);
-    if (problem) {
-      return { error: name ? `${name}: ${problem}` : 'Enter a name before and after each /.' };
-    }
-  }
-  return { text: path.join('/'), path };
+  const valid = path.every((name) => META_KEY.test(name) && name !== '__proto__' && !isReservedAttr(name));
+  return valid ? { text: path.join('/'), path } : null;
 }
 
 const byValue = new Intl.Collator(undefined, { numeric: true });
@@ -74,7 +72,7 @@ export function buildHighlightGroups(index: CellIndex, entries: readonly string[
   const seen = new Set<string>();
   for (const raw of entries) {
     const entry = parseHighlightEntry(raw);
-    if ('error' in entry || seen.has(entry.text)) {
+    if (!entry || seen.has(entry.text)) {
       continue;
     }
     seen.add(entry.text);
