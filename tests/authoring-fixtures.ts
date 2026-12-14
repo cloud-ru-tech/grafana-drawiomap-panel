@@ -117,6 +117,8 @@ export const test = base.extend<{
       height?: number;
       /** grid columns of the panel; default: the full row */
       width?: number;
+      /** the grid column of the first panel; default: 0 */
+      x?: number;
       zoom?: Record<string, unknown>;
       /** the panel targets of every panel; default: the targets of the authoring panel */
       targets?: PanelTarget[];
@@ -224,7 +226,7 @@ export const test = base.extend<{
               // `panels` lay out one below the other, as wide as the row; `clones` in one row.
               const grid = settings.panels
                 ? { x: 0, y: i * (settings.height ?? 20), w: 24 }
-                : { x: i * 12, y: 0, w: settings.width ?? (settings.clones ? 12 : 24) };
+                : { x: (settings.x ?? 0) + i * 12, y: 0, w: settings.width ?? (settings.clones ? 12 : 24) };
               return {
                 id: i + 1,
                 title: panel.title ?? `Sanitized topology ${i + 1}`,

@@ -462,3 +462,38 @@ test('with no room below the trigger, the list opens above it, inside the panel'
     await page.screenshot({ path: `${SHOTS}/low-panel.png` });
   }
 });
+
+test('at the right edge of the window the list moves left: it stays in the window and does not cut a value', async ({
+  page,
+  createDiagram,
+  gotoDashboardPage,
+}) => {
+  const uid = await createDiagram(config, {
+    svg,
+    xml,
+    x: 21,
+    width: 3,
+    targets,
+    fieldConfig,
+    options: { highlightBy: ENTRIES, legend: { show: false } },
+  });
+  await gotoDashboardPage({ uid });
+  const panel = page.getByTestId('dmap-panel');
+  await trigger(panel).click();
+  const list = page.getByTestId('dmap-highlight-by-list');
+  await expect(list).toBeVisible();
+  const box = (await list.boundingBox())!;
+  const view = page.viewportSize()!;
+  // the Grafana Menu is an inline block as wide as its longest value: the fixed list does not shrink at the edge
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  // no value is cut: the text of each item fits its box
+  const cut = await list
+    .locator('[role="menuitemradio"] span')
+    .evaluateAll((spans) => spans.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent));
+  expect(cut).toEqual([]);
+  await expect(page.getByRole('menuitemradio', { name: RACK_B })).toBeVisible();
+  if (SHOTS) {
+    await page.screenshot({ path: `${SHOTS}/right-edge.png` });
+  }
+});
