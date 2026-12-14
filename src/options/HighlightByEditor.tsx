@@ -69,35 +69,50 @@ export function nextEntries(texts: readonly string[]): { entries: string[] } | {
  * names of the current diagram (`diagramAttrNames`); a typed text is an entry too (`site/room/rack`). A text that is
  * not a valid entry shows its problem and is not saved; the problem goes when the input changes.
  */
-export function HighlightByEditor({ id, value, onChange, context }: StandardEditorProps<string[], unknown, Options>) {
+export function HighlightByEditor({
+  id,
+  item,
+  value,
+  onChange,
+  context,
+}: StandardEditorProps<string[], unknown, Options>) {
   const entries = highlightEntries(value);
   const svg = context.options?.diagram?.svg;
   const names = useMemo(() => diagramAttrNames(svg), [svg]);
   const [error, setError] = useState<string | undefined>(undefined);
+  const nameId = `${id ?? 'option-highlight-by'}-name`;
   const options = useMemo(
     () => [...new Set([...entries, ...names])].map((name) => ({ value: name, label: name })),
     [entries, names]
   );
   return (
-    // A new text in the input ends the problem of the last entry (the input event of the combobox reaches the Field).
-    <Field invalid={!!error} error={error} onInput={() => setError(undefined)}>
-      <MultiCombobox<string>
-        // the label of the options pane names the input by this id
-        id={id}
-        options={options}
-        value={[...entries]}
-        createCustomValue
-        placeholder={names.length ? 'Choose or type an attribute, or a path: site/room/rack' : 'Type an attribute'}
-        onChange={(chosen) => {
-          const next = nextEntries(chosen.map((o) => o.value));
-          if ('error' in next) {
-            setError(next.error);
-            return;
-          }
-          setError(undefined);
-          onChange(next.entries);
-        }}
-      />
-    </Field>
+    <>
+      {/* aria-labelledby reads a hidden element too: this name is for the accessibility tree only */}
+      <span id={nameId} hidden>
+        {item?.name ?? 'Highlight by'}
+      </span>
+      {/* A new text in the input ends the problem of the last entry (the input event of the combobox reaches the Field). */}
+      <Field invalid={!!error} error={error} onInput={() => setError(undefined)}>
+        <MultiCombobox<string>
+          // The label of the options pane names the input by this id. Grafana 12.3 does not put the id on the input:
+          // the hidden name below names it there.
+          id={id}
+          aria-labelledby={nameId}
+          options={options}
+          value={[...entries]}
+          createCustomValue
+          placeholder={names.length ? 'Choose or type an attribute, or a path: site/room/rack' : 'Type an attribute'}
+          onChange={(chosen) => {
+            const next = nextEntries(chosen.map((o) => o.value));
+            if ('error' in next) {
+              setError(next.error);
+              return;
+            }
+            setError(undefined);
+            onChange(next.entries);
+          }}
+        />
+      </Field>
+    </>
   );
 }

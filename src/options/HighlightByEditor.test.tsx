@@ -93,6 +93,11 @@ describe('HighlightByEditor', () => {
     expect(input.id).toBe('option-highlight-by');
   });
 
+  it('the input has the name of the option also without the label of the options pane (Grafana 12.3 drops the id)', () => {
+    setupEditor();
+    expect(screen.getByRole('combobox', { name: 'Highlight by' })).toBeTruthy();
+  });
+
   // Picking an attribute, a typed scoped path and an invalid entry are e2e checks (tests/highlight-by.spec.ts):
   // the menu of MultiCombobox is a virtual list, and in jsdom it renders no item.
 });
