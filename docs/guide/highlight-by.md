@@ -13,7 +13,7 @@ The option **Highlight by** is in the **View** group of the panel options. It is
 | `role`           | An attribute name. Each value of `role` in the diagram is one choice.                                                                                         |
 | `site/room/rack` | A scoped path. The last name (`rack`) is the attribute. The names before it are parent attributes: two racks with the same name in two rooms are two choices. |
 
-The list offers the attribute names of the current diagram. You can also type an entry, for example a scoped path. The order of the list is the order of the groups in the control.
+The list offers the attribute names of the current diagram that can give a choice: names that are valid entries, on cells that are not canvas cells. You can also type an entry, for example a scoped path. The order of the list is the order of the groups in the control.
 
 Rules for an entry:
 
@@ -28,7 +28,8 @@ The default is an empty list. Then the panel shows no control and does no work f
 - A cell carries a value only in its **own** attributes. A cell does not inherit an attribute from a container or from the diagram.
 - The parent names of a scoped path are attributes of the **same** cell. A `room` that only a container carries is not a scope value of the cells in the container.
 - An empty value is no value.
-- The canvas cells (the root cell, the layers, the portograph canvas) carry no value. For example, the diagram-level `site` of a portograph export is on the root cell and gives no choice.
+- The canvas cells (the root cell, the layers, the portograph canvas and its layers) carry no value. For example, the diagram-level `site` of a portograph export is on the root cell and gives no choice.
+- A plain draw.io group (`style=group`) is not a canvas cell. It carries its own value, and its members stay bright with it.
 
 A cell that carries the entry attribute but lacks a parent attribute still gets its own choice. Its label shows `(no <name>)` for the missing parent, for example `rack-20 · site-02 / (no room)`.
 
@@ -37,7 +38,7 @@ A cell that carries the entry attribute but lacks a parent attribute still gets 
 The control is in the row of the top-left corner of the panel, next to the zoom buttons and the problem icon. It shows in view mode and in panel edit. It does not show when no entry has a value in the diagram.
 
 - The trigger shows **Highlight**, or the selected value. It takes the width that the corner row has free, up to about 48 characters. A longer value, or a value on a panel with less free width, ends in an ellipsis. The tooltip and the accessible name of the trigger give the full value. A panel narrower than 160 px shows only the eye icon.
-- A click on the trigger opens the list. The list has one group for each entry. A value that repeats in its entry shows its parent values: `rack-14 · site-01 / room-01`. The list opens below the trigger and ends at the visible bottom of the panel: a long list scrolls in it. On a low panel the list is short.
+- A click on the trigger opens the list. The list has one group for each entry. A value that repeats in its entry shows its parent values: `rack-14 · site-01 / room-01`. The list opens below the trigger and ends at the visible bottom of the panel: a long list scrolls in it. When the room below is less than three values and the room above the trigger in the panel is larger, the list opens above the trigger. When the panel has no room for one value, the list does not open. The list stays inside the width of the browser window.
 - Select a value: its cells stay bright, and the other cells dim.
 - **Clear** (the `×` button next to the trigger) removes the selection. It shows only while a value is selected.
 
@@ -49,8 +50,10 @@ Keyboard:
 | Enter, Space or Arrow down         | Opens the list on the selected value, or on the first value.                                                                                   |
 | Arrow up, Arrow down, Home, End    | Move in the list.                                                                                                                              |
 | Letters                            | Go to the next value that starts with the typed text (type-ahead). There is no filter box.                                                     |
+| Space in the list                  | Selects the value. During a type-ahead (less than 0.6 s after a letter), Space is part of the typed text and does not select.                  |
 | Enter                              | Selects the value and closes the list.                                                                                                         |
 | Esc or Tab in the list             | Closes the list. The selection does not change. The focus goes back to the trigger.                                                            |
+| Esc on **Retry the list**          | The list did not load. Esc closes this state, and the focus goes back to the trigger.                                                          |
 | Esc on the trigger or on **Clear** | Clears the selection. With a pinned card, in this panel or in another panel, this Esc clears only the selection; the next Esc closes the card. |
 
 ## What stays bright
