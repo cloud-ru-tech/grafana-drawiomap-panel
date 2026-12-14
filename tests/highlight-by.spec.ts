@@ -471,11 +471,32 @@ test('with no room below the trigger, the list opens above it, inside the panel'
   expect(listBox.y + listBox.height).toBeLessThanOrEqual(triggerBox.y);
   expect(listBox.y).toBeGreaterThanOrEqual(panelBox.y);
   expect(listBox.x + listBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  // the focus is on a visible item
+  // the focus is on an item that is in full view: below the heading and inside the list box
   await expect(page.getByRole('menuitemradio').first()).toBeFocused();
+  const heading = list.getByText('Highlight by', { exact: true });
+  const inView = async () => {
+    const item = (await list.locator('[role="menuitemradio"]:focus').boundingBox())!;
+    const head = (await heading.boundingBox())!;
+    const box = (await list.boundingBox())!;
+    expect(item.y).toBeGreaterThanOrEqual(head.y + head.height - 0.5);
+    expect(item.y + item.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
+  };
+  await inView();
   if (SHOTS) {
     await page.screenshot({ path: `${SHOTS}/low-panel.png` });
   }
+  // the list is longer than its room: it scrolls under a heading that stays; End and Home keep the item in view
+  expect(
+    await list.evaluate(
+      (el) => el.scrollHeight > el.clientHeight || el.lastElementChild!.scrollHeight > el.lastElementChild!.clientHeight
+    )
+  ).toBe(true);
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitemradio').last()).toBeFocused();
+  await inView();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('menuitemradio').first()).toBeFocused();
+  await inView();
 });
 
 test('at the right edge of the window the list moves left: it stays in the window and does not cut a value', async ({
