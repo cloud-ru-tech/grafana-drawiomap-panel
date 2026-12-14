@@ -187,35 +187,36 @@ test('select a value, keep it through a refresh, give way to the legend and the 
   await expectNone(panel);
 });
 
-test('with a pinned card, Esc on the trigger clears only the selection; the next Esc closes the card', async ({
-  page,
-  createDiagram,
-  gotoDashboardPage,
-}) => {
-  const uid = await createDiagram(config, {
-    svg,
-    xml,
-    height: 22,
-    targets,
-    fieldConfig,
-    options: { highlightBy: ENTRIES },
-  });
-  await gotoDashboardPage({ uid });
-  const panel = page.getByTestId('dmap-panel');
-  await choose(page, panel, RACK_B);
-  await expectRackB(panel);
-  // a click on a dimmed node pins its card: the dim does not take the pointer
-  await panel.locator('g[data-cell-id="pg-node~rtr-a"]').click();
-  const card = page.getByRole('dialog');
-  await expect(card).toBeVisible();
-  await expectRackB(panel);
-  await trigger(panel).focus();
-  await page.keyboard.press('Escape');
-  await expectNone(panel);
-  await expect(card).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(card).toHaveCount(0);
-});
+// @matrix: the list is a Grafana Menu, a surface that can differ between Grafana versions
+test(
+  'with a pinned card, Esc on the trigger clears only the selection; the next Esc closes the card',
+  { tag: '@matrix' },
+  async ({ page, createDiagram, gotoDashboardPage }) => {
+    const uid = await createDiagram(config, {
+      svg,
+      xml,
+      height: 22,
+      targets,
+      fieldConfig,
+      options: { highlightBy: ENTRIES },
+    });
+    await gotoDashboardPage({ uid });
+    const panel = page.getByTestId('dmap-panel');
+    await choose(page, panel, RACK_B);
+    await expectRackB(panel);
+    // a click on a dimmed node pins its card: the dim does not take the pointer
+    await panel.locator('g[data-cell-id="pg-node~rtr-a"]').click();
+    const card = page.getByRole('dialog');
+    await expect(card).toBeVisible();
+    await expectRackB(panel);
+    await trigger(panel).focus();
+    await page.keyboard.press('Escape');
+    await expectNone(panel);
+    await expect(card).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+  }
+);
 
 test('two panels hold their own selections; a panel without the option has no control', async ({
   page,
@@ -263,22 +264,54 @@ test('two panels hold their own selections; a panel without the option has no co
   await expect.poll(() => hits(second)).toEqual(['pg-node~hv-a', 'pg-node~hv-b', 'pg-node~hv-b2']);
 });
 
-test('an option edit that removes the entry clears the selection in panel edit', async ({
-  page,
-  createDiagram,
-  gotoPanelEditPage,
-}) => {
-  const uid = await createDiagram(config, { svg, xml, targets, fieldConfig, options: { highlightBy: ENTRIES } });
-  await gotoPanelEditPage({ dashboard: { uid }, id: '1' });
-  const panel = page.getByTestId('dmap-panel');
-  await choose(page, panel, RACK_B);
-  await expectRackB(panel);
-  // the entry site/room/rack leaves the option: its chip has a remove button
-  // Grafana 13.3 writes the slashes of the chip name as HTML entities: match the ends of the name only
-  await page.getByRole('button', { name: /^Remove site.*room.*rack$/ }).click();
-  await expectNone(panel);
-  await expect(trigger(panel)).toHaveAccessibleName('Highlight by');
-});
+// @matrix: the option editor is a Grafana MultiCombobox, a surface that differs between Grafana versions
+test(
+  'the option editor picks, takes a scoped path, refuses a bad entry; removing the entry clears the selection',
+  { tag: '@matrix' },
+  async ({ page, createDiagram, gotoPanelEditPage }) => {
+    const uid = await createDiagram(config, { svg, xml, targets, fieldConfig, options: { highlightBy: ENTRIES } });
+    await gotoPanelEditPage({ dashboard: { uid }, id: '1' });
+    const panel = page.getByTestId('dmap-panel');
+    await choose(page, panel, RACK_B);
+    await expectRackB(panel);
+    // the entry site/room/rack leaves the option: its chip has a remove button
+    // Grafana 13.3 writes the slashes of the chip name as HTML entities: match the ends of the name only
+    await page.getByRole('button', { name: /^Remove site.*room.*rack$/ }).click();
+    await expectNone(panel);
+    await expect(trigger(panel)).toHaveAccessibleName('Highlight by');
+
+    // the label of the option names the input
+    const input = page.getByRole('combobox', { name: 'Highlight by' });
+    await expect(input).toBeVisible();
+
+    // an attribute of the diagram from the list; the root-only `datasource` is not offered
+    await input.click();
+    await input.fill('loc');
+    await page.getByRole('option', { name: 'location', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Remove location' })).toBeVisible();
+    await input.fill('datasource');
+    await expect(page.getByRole('option', { name: 'datasource', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    // a bad entry shows its problem and is not saved; the problem goes when the input changes
+    await input.fill('pg-kind');
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByText('"pg-kind": The name pg-kind is reserved. The panel or draw.io owns it.')
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Remove pg-kind$/ })).toHaveCount(0);
+    await input.fill('room');
+    await expect(page.getByText(/The name pg-kind is reserved/)).toHaveCount(0);
+    await input.fill('');
+    await page.keyboard.press('Escape');
+
+    // a typed scoped path, saved in its canonical text
+    await input.fill('Site / Location');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: /^Remove site.*location$/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+);
 
 test('a diagram edit in the bindings editor that removes the value clears the selection', async ({
   page,
@@ -392,4 +425,39 @@ test('Hover focus on a dimmed node of a selection shows the node and its links i
   await page.mouse.move(1, 1);
   await expect(panel.locator('svg.dmap-link-focus')).toHaveCount(0);
   await expectRackB(panel);
+});
+
+test('with no room below the trigger, the list opens above it, inside the panel', async ({
+  page,
+  createDiagram,
+  gotoDashboardPage,
+}) => {
+  // a narrow, low panel: the corner row wraps, the trigger is on its second line,
+  // and the panel ends at the trigger: the only room is above it
+  const uid = await createDiagram(config, {
+    svg,
+    xml,
+    width: 3,
+    height: 3,
+    targets,
+    fieldConfig,
+    options: { highlightBy: ENTRIES, legend: { show: false } },
+  });
+  await gotoDashboardPage({ uid });
+  const panel = page.getByTestId('dmap-panel');
+  await expect(trigger(panel)).toBeVisible();
+  await trigger(panel).click();
+  const list = page.getByTestId('dmap-highlight-by-list');
+  await expect(list).toBeVisible();
+  const listBox = (await list.boundingBox())!;
+  const triggerBox = (await trigger(panel).boundingBox())!;
+  const panelBox = (await panel.boundingBox())!;
+  expect(listBox.y + listBox.height).toBeLessThanOrEqual(triggerBox.y);
+  expect(listBox.y).toBeGreaterThanOrEqual(panelBox.y);
+  expect(listBox.x + listBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // the focus is on a visible item
+  await expect(page.getByRole('menuitemradio').first()).toBeFocused();
+  if (SHOTS) {
+    await page.screenshot({ path: `${SHOTS}/low-panel.png` });
+  }
 });
