@@ -407,7 +407,13 @@ for (const columns of [3, 6]) {
         'dmap-highlight-by-clear',
         'dmap-legend',
         'dmap-last-data',
-      ].map(async (id) => ({ id, box: await panel.getByTestId(id).boundingBox() }))
+      ].map(async (id) => {
+        // Only a control that shows counts. In a narrow panel the last-data stamp can have no room and stays hidden
+        // (visibility: hidden, `stampCorner`); its box is then still in the layout, on the legend. That depends on the
+        // text width: the digits of the time and the font rendering (Linux draws it wider than macOS).
+        const control = panel.getByTestId(id);
+        return { id, box: (await control.isVisible()) ? await control.boundingBox() : null };
+      })
     );
     const shown = boxes.filter((b) => b.box);
     expect(shown.map((b) => b.id)).toEqual(expect.arrayContaining(['dmap-highlight-by-trigger', 'dmap-legend']));
