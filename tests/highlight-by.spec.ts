@@ -52,6 +52,16 @@ const hits = (panel: Locator) =>
 const opacity = (panel: Locator, id: string) =>
   panel.locator(`g[data-cell-id="${id}"]`).evaluate((el) => Number(getComputedStyle(el).opacity));
 const trigger = (panel: Locator) => panel.getByTestId('dmap-highlight-by-trigger');
+/** The distance in px from the centre of the trigger icon to the centre of the trigger box, x and y. */
+const iconOffset = (panel: Locator) =>
+  trigger(panel).evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const icon = button.querySelector('svg')!.getBoundingClientRect();
+    return [
+      icon.left + icon.width / 2 - (box.left + box.width / 2),
+      icon.top + icon.height / 2 - (box.top + box.height / 2),
+    ];
+  });
 
 async function choose(page: Page, panel: Locator, label: string) {
   await trigger(panel).click();
@@ -102,6 +112,10 @@ test('select a value, keep it through a refresh, give way to the legend and the 
   const icon = (await trigger(panel).locator('svg').boundingBox())!;
   const zoomIcon = (await panel.getByTestId('dmap-zoom-in').locator('svg').boundingBox())!;
   expect([icon.width, icon.height]).toEqual([zoomIcon.width, zoomIcon.height]);
+  // the icon is in the centre of the box
+  const [dx, dy] = await iconOffset(panel);
+  expect(Math.abs(dx)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(dy)).toBeLessThanOrEqual(0.5);
   await trigger(panel).hover();
   await expect(page.getByRole('tooltip')).toHaveText('Highlight by');
   if (SHOTS) {
@@ -127,6 +141,15 @@ test('select a value, keep it through a refresh, give way to the legend and the 
   // a wide panel shows the whole label: the room tells the two rack-14 apart
   const text = trigger(panel).locator('span span');
   expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // icon, then the value, with the same space on the left and the right
+  const [left, right] = await trigger(panel).evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    return [
+      button.querySelector('svg')!.getBoundingClientRect().left - box.left,
+      box.right - button.lastElementChild!.getBoundingClientRect().right,
+    ];
+  });
+  expect(Math.abs(left - right)).toBeLessThanOrEqual(0.5);
   if (SHOTS) {
     await page.screenshot({ path: `${SHOTS}/selected.png` });
   }
@@ -401,6 +424,13 @@ for (const columns of [3, 6]) {
           b.box!.y + b.box!.height <= a.box!.y + 0.5;
         expect(apart, `${a.id} and ${b.id}`).toBe(true);
       }
+    }
+    // a narrow panel with a selection: the icon only, in the centre of the box
+    if (columns === 3) {
+      await expect(trigger(panel)).toHaveText('');
+      const [dx, dy] = await iconOffset(panel);
+      expect(Math.abs(dx)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(dy)).toBeLessThanOrEqual(0.5);
     }
     if (SHOTS) {
       await panel.screenshot({ path: `${SHOTS}/narrow-${columns}.png` });

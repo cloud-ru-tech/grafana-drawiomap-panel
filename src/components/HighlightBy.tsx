@@ -62,11 +62,14 @@ const getStyles = (theme: GrafanaTheme2) => ({
   // ellipsis (the content span of the Button is a flex box: the text needs a box of its own). The cap holds a scoped
   // label with three parents: `rack-14 · site-02 / room-02` is 27 characters.
   // The icon has the 16 px of the zoom buttons (IconButton md); the small Button gives it 14 px.
+  // The small Button puts its content at the start, and its natural icon-only width is 24 px: in the 32 px box the
+  // icon only would sit 4 px left of the centre. A value fills the box, so the centre changes nothing there.
   trigger: css`
     margin: 0;
     min-width: ${ROW_SIZE}px;
     min-height: ${ROW_SIZE}px;
     max-width: min(48ch, 100%);
+    justify-content: center;
     & svg {
       width: 16px;
       height: 16px;
