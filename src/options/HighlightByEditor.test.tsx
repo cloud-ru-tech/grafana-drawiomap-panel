@@ -21,6 +21,30 @@ describe('diagramAttrNames', () => {
     expect(diagramAttrNames(undefined)).toEqual([]);
   });
 
+  it('offers no name whose only values are empty: it gives no choice', () => {
+    const svg =
+      '<svg><g data-cell-id="0"><g data-cell-id="1">' +
+      '<g data-cell-id="a" data-meta-rack="" data-meta-role="leaf"><rect/></g>' +
+      '</g></g></svg>';
+    expect(diagramAttrNames(svg)).toEqual(['role']);
+  });
+
+  it('reads the drawn parts of a cell only when its id and place leave the question open', () => {
+    const svg =
+      '<svg><g data-cell-id="0" data-meta-site="s"><g data-cell-id="pg-layer~a"><g data-cell-id="pg-canvas">' +
+      '<g data-cell-id="n" data-meta-role="leaf"><g data-cell-id="m" data-meta-rack="r"><rect/></g></g>' +
+      '</g></g></g></svg>';
+    const query = vi.spyOn(Element.prototype, 'querySelectorAll');
+    try {
+      expect(diagramAttrNames(svg)).toEqual(['rack', 'role']);
+      const asked = query.mock.contexts.map((el) => (el as Element).getAttribute?.('data-cell-id')).filter(Boolean);
+      // 0, the layer and the canvas are canvas cells by id; n and m are below a cell that is not the root
+      expect(asked).toEqual([]);
+    } finally {
+      query.mockRestore();
+    }
+  });
+
   it('offers no name that only the root cell of the L1 demo carries', () => {
     const l1 = readFileSync(resolve(__dirname, '..', '..', 'fixtures', 'demo', 'svg', 'demo-l1.svg'), 'utf8');
     const names = diagramAttrNames(l1);

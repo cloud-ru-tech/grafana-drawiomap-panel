@@ -65,20 +65,21 @@ export function parseHighlightEntry(raw: string): HighlightEntry | null {
  * (`style=group`) also draws nothing, but it is below a layer: it is a container and gives a value.
  * @param id    the cell id
  * @param above the id of the nearest cell that holds the cell, or undefined
- * @param draws the cell has a shape, a line or a label of its own
+ * @param draws whether the cell has a shape, a line or a label of its own; called only when the id and the place do
+ *              not decide
  */
-export function isCanvasCell(id: string, above: string | undefined, draws: boolean): boolean {
+export function isCanvasCell(id: string, above: string | undefined, draws: () => boolean): boolean {
   if (id === '0' || id === 'pg-canvas' || id.startsWith('pg-layer~')) {
     return true;
   }
-  return !draws && (above === undefined || above === '0');
+  return (above === undefined || above === '0') && !draws();
 }
 
 const canvas = (cell: CellEntry) =>
   isCanvasCell(
     cell.meta.id,
     cell.group.parentElement?.closest('[data-cell-id]')?.getAttribute('data-cell-id') ?? undefined,
-    !!(cell.shape || cell.line || cell.label)
+    () => !!(cell.shape || cell.line || cell.label)
   );
 
 const byValue = new Intl.Collator(undefined, { numeric: true });

@@ -10,7 +10,7 @@ const DRAWN = 'rect, path, ellipse, circle, polygon, polyline, line, image, text
 /**
  * The attribute names of a diagram SVG that the **Highlight by** control can use, in lower case, sorted: the names
  * of the cells that can carry a value (not the root, a layer or the portograph canvas: `isCanvasCell`) that are
- * valid entries (`parseHighlightEntry`: no reserved name, no `__proto__`).
+ * valid entries (`parseHighlightEntry`: no reserved name, no `__proto__`) and have a value that is not empty.
  */
 export function diagramAttrNames(svg: string | undefined): string[] {
   if (!svg) {
@@ -22,13 +22,14 @@ export function diagramAttrNames(svg: string | undefined): string[] {
   const names = new Set<string>();
   for (const cell of tpl.content.querySelectorAll('g[data-cell-id]')) {
     const above = cell.parentElement?.closest('[data-cell-id]')?.getAttribute('data-cell-id') ?? undefined;
-    const draws = Array.from(cell.querySelectorAll(DRAWN)).some((el) => el.closest('[data-cell-id]') === cell);
+    const draws = () => Array.from(cell.querySelectorAll(DRAWN)).some((el) => el.closest('[data-cell-id]') === cell);
     if (isCanvasCell(cell.getAttribute('data-cell-id')!, above, draws)) {
       continue;
     }
     for (const attr of Array.from(cell.attributes)) {
       const name = attr.name.startsWith('data-meta-') ? attr.name.slice('data-meta-'.length) : '';
-      if (name && parseHighlightEntry(name)?.path.length === 1) {
+      // an empty value is no value (buildHighlightGroups): a name with only empty values gives no choice
+      if (name && attr.value !== '' && parseHighlightEntry(name)?.path.length === 1) {
         names.add(canonicalAttrName(name));
       }
     }
