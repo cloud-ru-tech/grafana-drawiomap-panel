@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HighlightBy } from './HighlightBy';
 import { CONTROL_OPEN_ATTR, OWN_ESCAPE_ATTR, useCardDismiss } from '../interact/useCardState';
 import { createHighlightStore } from '../legend/highlightStore';
@@ -32,10 +32,6 @@ const nameOf = (el: Element | null) =>
   document.getElementById(el?.getAttribute('aria-labelledby') ?? '')?.textContent ??
   el?.textContent;
 const key = (target: Element, k: string) => fireEvent.keyDown(target, { key: k });
-
-afterEach(() => {
-  document.body.replaceChildren();
-});
 
 describe('HighlightBy', () => {
   it('shows "Highlight" with no selection, and the label of the value with one; Clear shows only then', () => {
@@ -128,6 +124,17 @@ describe('HighlightBy', () => {
     key(trigger(), 'Escape');
     expect(store.get().selection).toBeNull();
     expect(trigger().hasAttribute(OWN_ESCAPE_ATTR)).toBe(false);
+  });
+
+  it('Esc on the trigger while the list chunk still loads closes the list and keeps the selection', async () => {
+    const { store, trigger } = setup();
+    const selection = { entry: 'role', key: JSON.stringify(['leaf']) };
+    act(() => store.setSelection(selection));
+    fireEvent.click(trigger());
+    key(trigger(), 'Escape');
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(store.get().selection).toBe(selection);
+    expect(list()).toBeNull();
   });
 
   it('Clear clears the selection and gives the focus to the trigger', () => {

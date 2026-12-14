@@ -82,6 +82,8 @@ export type DiagramPanel = {
   targets?: PanelTarget[];
   /** the field config of this panel; default: the `fieldConfig` setting */
   fieldConfig?: FieldConfig;
+  /** the options of this panel, over the `options` setting */
+  options?: Record<string, unknown>;
 };
 /** The panel datasource for targets of more than one datasource. */
 const MIXED = { type: 'datasource', uid: '-- Mixed --' };
@@ -234,6 +236,7 @@ export const test = base.extend<{
                 fieldConfig: panel.fieldConfig ?? settings.fieldConfig ?? authoringFieldConfig(),
                 options: {
                   ...settings.options,
+                  ...panel.options,
                   config: panel.config,
                   diagram: {
                     svg: panel.svg ?? settings.svg ?? svg,

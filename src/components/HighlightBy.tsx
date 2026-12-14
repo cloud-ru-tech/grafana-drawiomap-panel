@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { css } from '@emotion/css';
 import type { GrafanaTheme2 } from '@grafana/data';
-import { Button, IconButton, useStyles2, useTheme2 } from '@grafana/ui';
+import { Button, IconButton, Tooltip, useStyles2, useTheme2 } from '@grafana/ui';
 import { findHighlightValue, type HighlightGroup } from '../legend/highlightBy';
 import type { HighlightStore } from '../legend/highlightStore';
 import { LazyChunk } from './lazyChunk';
@@ -27,17 +27,22 @@ const getStyles = (theme: GrafanaTheme2) => ({
     gap: 2px;
     min-width: 0;
   `,
-  // the 32 px touch target of the corner row; a long value ends in an ellipsis
+  // the 32 px touch target of the corner row; a long value ends in an ellipsis (the content span of the Button is a
+  // flex box: the text needs a box of its own)
   trigger: css`
     margin: 0;
     min-width: ${ROW_SIZE}px;
     min-height: ${ROW_SIZE}px;
-    max-width: 22ch;
+    max-width: 24ch;
     & > span {
+      min-width: 0;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
+  `,
+  text: css`
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   `,
   clear: css`
     margin: 0;
@@ -100,7 +105,14 @@ export function HighlightBy({ groups, store, width, height }: Props) {
   // (OWN_ESCAPE_ATTR). The marks are written by name: an object spread costs this view module the inlined helpers.
   const ownEscape = value ? '' : undefined;
   const onEscapeClear = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape' && !open && value) {
+    if (e.key !== 'Escape') {
+      return;
+    }
+    // the list is open but its chunk still loads (the list takes Esc once it shows): Esc closes it
+    if (open) {
+      e.stopPropagation();
+      close(true);
+    } else if (value) {
       e.preventDefault();
       e.stopPropagation();
       clear();
@@ -109,33 +121,38 @@ export function HighlightBy({ groups, store, width, height }: Props) {
 
   return (
     <span className={styles.wrap} data-testid="dmap-highlight-by">
-      <Button
-        ref={triggerRef}
-        icon="eye"
-        size="sm"
-        variant="secondary"
-        className={styles.trigger}
-        style={buttonStyle}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        tooltip={narrow ? label : undefined}
-        data-testid="dmap-highlight-by-trigger"
-        data-dmap-own-escape={ownEscape}
-        // CONTROL_OPEN_ATTR: the list is in a portal, the mark tells the card of this panel that it is its own
-        data-dmap-control-open={open ? '' : undefined}
-        onClick={() => (open ? close(false) : openList())}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' && !open) {
-            e.preventDefault();
-            openList();
-            return;
-          }
-          onEscapeClear(e);
-        }}
-      >
-        {narrow ? null : value ? value.label : 'Highlight'}
-      </Button>
+      {/* The full name, also for a narrow panel (no text) and a long value that the trigger cuts. The tooltip is on a
+          box around the trigger: a Button with a tooltip gets the key handlers of the tooltip in place of its own. */}
+      <Tooltip content={label} placement="bottom">
+        <span className={styles.wrap}>
+          <Button
+            ref={triggerRef}
+            icon="eye"
+            size="sm"
+            variant="secondary"
+            className={styles.trigger}
+            style={buttonStyle}
+            aria-label={label}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            data-testid="dmap-highlight-by-trigger"
+            data-dmap-own-escape={ownEscape}
+            // CONTROL_OPEN_ATTR: the list is in a portal, the mark tells the card of this panel that it is its own
+            data-dmap-control-open={open ? '' : undefined}
+            onClick={() => (open ? close(false) : openList())}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown' && !open) {
+                e.preventDefault();
+                openList();
+                return;
+              }
+              onEscapeClear(e);
+            }}
+          >
+            {narrow ? null : <span className={styles.text}>{value ? value.label : 'Highlight'}</span>}
+          </Button>
+        </span>
+      </Tooltip>
       {value ? (
         <IconButton
           name="times"

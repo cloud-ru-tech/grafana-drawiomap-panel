@@ -17,6 +17,7 @@ vi.mock('@grafana/ui', () => ({
   useStyles2: (fn: (theme: ReturnType<typeof createTheme>) => unknown) => fn(currentTheme),
   Button: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
   Icon: (props: { name?: string }) => <span data-icon={props.name} />,
+  Tooltip: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
   IconButton: (props: {
     'aria-label'?: string;
     'aria-disabled'?: boolean | 'true' | 'false';
