@@ -60,4 +60,52 @@ describe('HighlightBy: the list chunk does not load', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(finish).toHaveBeenCalledWith({ type: 'escape' });
   });
+
+  /** Renders the control next to an unrelated dialog field and opens the failed list. */
+  async function openFailed() {
+    const outsideKey = vi.fn();
+    render(
+      <>
+        <div data-testid="dmap-panel">
+          <HighlightBy groups={[{ entry: 'role', values: [value] }]} store={createHighlightStore()} width={600} />
+        </div>
+        <div role="dialog" onKeyDown={outsideKey}>
+          <input aria-label="Dialog field" />
+        </div>
+      </>
+    );
+    const trigger = screen.getByTestId('dmap-highlight-by-trigger');
+    const box = { x: 4, y: 4, left: 4, top: 4, right: 100, bottom: 36, width: 96, height: 32, toJSON() {} } as DOMRect;
+    const panel = { ...box, x: 0, y: 0, left: 0, top: 0, right: 600, bottom: 600, width: 600, height: 600 } as DOMRect;
+    vi.spyOn(screen.getByTestId('dmap-panel'), 'getBoundingClientRect').mockReturnValue(panel);
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(box);
+    fireEvent.click(trigger);
+    await screen.findByRole('button', { name: 'Retry the list' });
+    return { trigger, outsideKey, field: screen.getByRole('textbox', { name: 'Dialog field' }) };
+  }
+
+  it('the focus on an unrelated field closes the Retry state; Esc there stays with that field', async () => {
+    const { trigger, outsideKey, field } = await openFailed();
+    act(() => field.focus());
+    expect(screen.queryByRole('button', { name: 'Retry the list' })).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(outsideKey).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('a pointer down outside closes the Retry state', async () => {
+    const { trigger, field } = await openFailed();
+    fireEvent.pointerDown(field);
+    expect(screen.queryByRole('button', { name: 'Retry the list' })).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('Esc outside the control is not taken while the Retry state shows', async () => {
+    const { trigger, outsideKey, field } = await openFailed();
+    // no focus move (a key sent to an element that does not have the focus, as a keyboard shortcut layer can do)
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(outsideKey).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).not.toBe(trigger);
+  });
 });

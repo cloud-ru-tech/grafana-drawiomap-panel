@@ -321,6 +321,28 @@ describe('HighlightBy', () => {
     other.remove();
   });
 
+  it('Esc on the open trigger with no selection, while the list chunk still loads, is not for a card of another panel', () => {
+    const { trigger } = setup();
+    const other = document.body.appendChild(document.createElement('div'));
+    const finish = vi.fn();
+    renderHook(() =>
+      useCardDismiss({
+        open: true,
+        pinned: true,
+        finish,
+        outside: vi.fn(),
+        wrapperRef: { current: other },
+        cardRef: { current: null },
+      })
+    );
+    act(() => trigger().focus());
+    fireEvent.click(trigger());
+    key(trigger(), 'Escape');
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(finish).not.toHaveBeenCalled();
+    other.remove();
+  });
+
   it('a pointer down outside closes the list', async () => {
     const { trigger } = setup();
     fireEvent.click(trigger());

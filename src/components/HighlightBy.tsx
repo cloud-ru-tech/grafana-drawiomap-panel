@@ -83,22 +83,46 @@ const getStyles = (theme: GrafanaTheme2) => ({
 });
 
 /**
- * The list did not load (the network): a Retry button in its place. Esc closes it and gives the focus back to the
- * trigger, as for the list; then the open mark goes, and the next Esc is for a card again.
+ * The list did not load (the network): a Retry button in its place. Esc on it closes it and gives the focus back to
+ * the trigger, as for the list; then the open mark goes, and the next Esc is for a card again. As for the list, a
+ * pointer down or a focus outside the control closes it, and a key outside it is not for it.
  */
-function ListFailed({ retry, onClose }: { retry: () => void; onClose: (focusTrigger: boolean) => void }) {
+function ListFailed({
+  retry,
+  trigger,
+  onClose,
+}: {
+  retry: () => void;
+  trigger: React.RefObject<HTMLButtonElement>;
+  onClose: (focusTrigger: boolean) => void;
+}) {
+  const boxRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
+    const inside = (t: EventTarget | null) =>
+      t instanceof Node && (!!boxRef.current?.contains(t) || !!trigger.current?.contains(t));
+    // capture: the key closes this state only, Grafana does not also leave the panel view
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && inside(e.target)) {
         e.stopPropagation();
         onClose(true);
       }
     };
+    const onOutside = (e: Event) => {
+      if (!inside(e.target)) {
+        onClose(false);
+      }
+    };
     document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('focusin', onOutside);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onOutside, true);
+      document.removeEventListener('focusin', onOutside);
+    };
+  }, [trigger, onClose]);
   return (
-    <span role="status">
+    <span ref={boxRef} role="status">
       <Button size="sm" variant="secondary" onClick={retry}>
         Retry the list
       </Button>
@@ -156,8 +180,9 @@ export function HighlightBy({ groups, store, width }: Props) {
     background: theme.colors.background.primary,
     border: `1px solid ${theme.colors.border.medium}`,
   };
-  // While a value is selected, Esc on the trigger or on Clear is for the control, not for the card of the panel
-  // (OWN_ESCAPE_ATTR). The marks are written by name: an object spread costs this view module the inlined helpers.
+  // While a value is selected, Esc on the trigger or on Clear is for the control, not for a card (OWN_ESCAPE_ATTR).
+  // While the list is open, Esc on the trigger closes it, also with no value. The marks are written by name: an
+  // object spread costs this view module the inlined helpers.
   const ownEscape = value ? '' : undefined;
   const onEscapeClear = (e: React.KeyboardEvent) => {
     if (e.key !== 'Escape') {
@@ -191,7 +216,7 @@ export function HighlightBy({ groups, store, width }: Props) {
             aria-haspopup="menu"
             aria-expanded={open}
             data-testid="dmap-highlight-by-trigger"
-            data-dmap-own-escape={ownEscape}
+            data-dmap-own-escape={value || open ? '' : undefined}
             // CONTROL_OPEN_ATTR: the list is in a portal, the mark tells the card of this panel that it is its own
             data-dmap-control-open={open ? '' : undefined}
             onClick={() => (open ? close(false) : openList())}
@@ -231,7 +256,7 @@ export function HighlightBy({ groups, store, width }: Props) {
           load={loadList}
           props={{ groups, value, place, trigger: triggerRef, store, onClose: close }}
           fallback={null}
-          failed={(retry) => <ListFailed retry={retry} onClose={close} />}
+          failed={(retry) => <ListFailed retry={retry} trigger={triggerRef} onClose={close} />}
         />
       ) : null}
     </span>
