@@ -137,10 +137,18 @@ const HEAD_ON_LINE_EPS = 0.01;
 
 /**
  * The heading, in degrees clockwise on the screen, above which a run reads bottom to top. This is Visio's gravity
- * limit (a Visio angle of −60°); Visio does not say which side owns the limit itself: here exactly 60° stays
- * unturned. Portograph uses the same limit for its link names.
+ * limit (a Visio angle of −60°); Visio does not say which side owns the limit itself. Portograph uses the same limit
+ * and the same slack for its link names.
  */
 export const GRAVITY_LIMIT = 60;
+
+/**
+ * A run turns only when its heading is over `GRAVITY_LIMIT + GRAVITY_SLACK`. A run drawn at a nominal 60° (a hexagon
+ * layout) lands on either side of the limit by the rounding of its coordinates; without the slack, two parallel links
+ * read in opposite directions. The slack is in degrees: 0.5° is more than the rounding of two decimals on a run of
+ * 20 units or more.
+ */
+export const GRAVITY_SLACK = 0.5;
 
 /** True when the labels read at `viewScale` pixels per user unit (section 6). */
 export function labelsVisible(viewScale: number): boolean {
@@ -151,22 +159,21 @@ export function labelsVisible(viewScale: number): boolean {
  * The reading direction of a run and the side a label tries first (portograph `candidateBox`, ADR-0014). A vertical
  * run reads bottom to top and takes the left side first (the side the letters' tops face). Any other run follows the
  * Visio gravity rule `GRAVITY(Angle, -60 deg, 120 deg)`: the text keeps its line, and its baseline points to the bottom
- * or the right edge of the page. In screen terms the heading is in (−120, 60]: a run that leans more than
- * `GRAVITY_LIMIT` down turns by a half turn and reads bottom to top, like a vertical run. The first side is the side
- * the letters' tops face (up at 0°, up-left at −45°, down-left at −100°).
+ * or the right edge of the page. In screen terms the heading is in (−120, 60.5]: a run that leans more than
+ * `GRAVITY_LIMIT + GRAVITY_SLACK` down turns by a half turn and reads bottom to top, like a vertical run. The first
+ * side is the side the letters' tops face (up at 0°, up-left at −45°, down-left at −100°). The result does not depend
+ * on the direction of travel: the vector is folded to dx > 0 first, so both directions give the same bits.
  */
 export function runHeading(dx: number, dy: number): { degrees: number; first: Point } {
   if (Math.abs(dx) <= VERTICAL_EPS) {
     return { degrees: -90, first: { x: -1, y: 0 } };
   }
-  let degrees = (Math.atan2(dy, dx) * 180) / Math.PI;
-  if (degrees > 90) {
-    degrees -= 180;
+  if (dx < 0) {
+    dx = -dx;
+    dy = dy === 0 ? 0 : -dy;
   }
-  if (degrees <= -90) {
-    degrees += 180;
-  }
-  if (degrees > GRAVITY_LIMIT) {
+  let degrees = (Math.atan2(dy, dx) * 180) / Math.PI; // in (−90, 90)
+  if (degrees > GRAVITY_LIMIT + GRAVITY_SLACK) {
     degrees -= 180;
   }
   const r = (degrees * Math.PI) / 180;

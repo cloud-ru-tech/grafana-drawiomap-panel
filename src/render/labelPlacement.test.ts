@@ -5,6 +5,7 @@ import {
   boundsOf,
   cornersOf,
   GRAVITY_LIMIT,
+  GRAVITY_SLACK,
   labelsVisible,
   drawnCentre,
   LABEL_SIDES,
@@ -86,25 +87,47 @@ describe('runHeading', () => {
     expect(b.x).toBeLessThan(0);
     expect(b.y).toBeLessThan(0);
   });
-  it('a diagonal run that leans down-right up to 60° keeps its heading, over it the text turns by a half turn (Visio gravity)', () => {
+  it('a run turns only over the limit plus the slack: 60.4° stays, 60.6° turns, in both directions of travel', () => {
     const lean = (degrees: number, sign = 1) => {
       const r = (degrees * Math.PI) / 180;
       return runHeading(sign * 1000 * Math.cos(r), sign * 1000 * Math.sin(r)).degrees;
     };
     expect(GRAVITY_LIMIT).toBe(60);
-    expect(lean(59.9)).toBeCloseTo(59.9);
-    expect(lean(60)).toBeCloseTo(60);
-    expect(lean(60.1)).toBeCloseTo(-119.9);
-    expect(lean(89.9)).toBeCloseTo(-90.1);
-    // the direction of travel does not matter
-    expect(lean(59.9, -1)).toBeCloseTo(59.9);
-    expect(lean(60.1, -1)).toBeCloseTo(-119.9);
-    expect(lean(89.9, -1)).toBeCloseTo(-90.1);
+    expect(GRAVITY_SLACK).toBe(0.5);
+    for (const sign of [1, -1]) {
+      expect(lean(59.9, sign)).toBeCloseTo(59.9);
+      expect(lean(60, sign)).toBeCloseTo(60);
+      expect(lean(60.4, sign)).toBeCloseTo(60.4);
+      expect(lean(60.6, sign)).toBeCloseTo(-119.4);
+      expect(lean(89.9, sign)).toBeCloseTo(-90.1);
+    }
     // a backslash that is nearly vertical reads bottom to top, like the vertical run beside it
     expect(runHeading(1, 57.29).degrees).toBeCloseTo(-91, 0);
     expect(runHeading(-1, -57.29).degrees).toBeCloseTo(-91, 0);
     expect(runHeading(1, -57.29).degrees).toBeCloseTo(-89, 0);
     expect(runHeading(-1, 57.29).degrees).toBeCloseTo(-89, 0);
+  });
+  it('a run drawn at a nominal 60° (a hexagon layout) never turns, whatever the rounding of its coordinates', () => {
+    expect(runHeading(50, 86.6).degrees).toBeCloseTo(60, 2);
+    expect(runHeading(50, 86.61).degrees).toBeCloseTo(60, 2);
+    expect(runHeading(-50, -86.61).degrees).toBeCloseTo(60, 2);
+  });
+  it('the heading has the same bits in both directions of travel and is never −120 or below', () => {
+    const s3 = Math.sqrt(3);
+    for (const [dx, dy] of [
+      [3.33, 3.33 * s3],
+      [Math.sin(Math.PI / 6), Math.cos(Math.PI / 6)],
+      [1, 3],
+      [100, 0],
+      [7, -3],
+    ]) {
+      const forward = runHeading(dx, dy);
+      const back = runHeading(-dx, -dy);
+      expect(back.degrees).toBe(forward.degrees);
+      expect(back.first).toEqual(forward.first);
+      expect(forward.degrees).toBeGreaterThan(-120);
+    }
+    expect(Object.is(runHeading(-100, 0).degrees, 0)).toBe(true);
   });
   it('a slash that leans up-right keeps its heading in (−90, 0), whatever the angle, either way', () => {
     for (const deg of [10, 45, 60.1, 80, 89.9]) {
@@ -113,18 +136,18 @@ describe('runHeading', () => {
       expect(runHeading(-1000 * Math.cos(r), 1000 * Math.sin(r)).degrees).toBeCloseTo(-deg);
     }
   });
-  it('every non-vertical heading is in (−120, 60]', () => {
+  it('every non-vertical heading is in (−120, 60.5]', () => {
     for (let deg = -179; deg <= 180; deg += 1) {
       const r = (deg * Math.PI) / 180;
       const h = runHeading(1000 * Math.cos(r), 1000 * Math.sin(r)).degrees;
       expect(h).toBeGreaterThan(-120);
-      expect(h).toBeLessThanOrEqual(60);
+      expect(h).toBeLessThanOrEqual(60.5);
     }
   });
   it('a turned run takes the other side first, as a vertical run does: the side the tops of the letters face', () => {
     const turned = runHeading(1, 3); // about 71.6° leans down-right, so the heading is about −108.4°
     expect(turned.degrees).toBeCloseTo(-108.43, 1);
-    // down-left: the tops of the letters face left of the reading direction (up the screen, leaning right)
+    // down-left: the tops of the letters face left of the reading direction (up the screen, leaning left)
     expect(turned.first.x).toBeCloseTo(-0.949, 2);
     expect(turned.first.y).toBeCloseTo(0.316, 2);
     const before = runHeading(1, 1.7); // 59.5° is not turned: first side up-right
@@ -153,6 +176,31 @@ describe('runHeading', () => {
 });
 
 describe('placeHalfLabel: position', () => {
+  it('a steep backslash run (200,20) to (220,80): the label reads at −108.4° and stands on the lower-left side', () => {
+    const p = placed(
+      placeHalfLabel(
+        leg([
+          { x: 200, y: 20 },
+          { x: 220, y: 80 },
+        ]),
+        'e',
+        obstacleIndex([]),
+        [1]
+      )
+    );
+    expect(p.degrees).toBeCloseTo(-108.43, 1);
+    expect(p.normal.x).toBeCloseTo(-0.9487, 3);
+    expect(p.normal.y).toBeCloseTo(0.3162, 3);
+    // the anchor is the middle of the run; the centre stands one shift from it along the normal, on the left of it
+    expect(p.anchor.x).toBeCloseTo(210, 1);
+    expect(p.anchor.y).toBeCloseTo(50, 1);
+    expect(p.centre.x).toBeLessThan(p.anchor.x);
+    expect(p.centre.y).toBeGreaterThan(p.anchor.y);
+    const shift = Math.hypot(p.centre.x - p.anchor.x, p.centre.y - p.anchor.y);
+    expect(p.centre.x - p.anchor.x).toBeCloseTo(p.normal.x * shift, 6);
+    expect(p.centre.y - p.anchor.y).toBeCloseTo(p.normal.y * shift, 6);
+    expect(p.box.degrees).toBeCloseTo(-108.43, 1);
+  });
   it('a horizontal link of 400 split at 200 puts the labels at 100 and 300, both above, angle 0', () => {
     const y0 = 50;
     const a2b = placed(placeHalfLabel(leg(horizontal(0, 200, y0)), 'e', obstacleIndex([])));

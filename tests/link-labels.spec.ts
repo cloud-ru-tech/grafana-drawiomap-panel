@@ -90,8 +90,12 @@ async function sideOf(panel: Locator, cell: string, half: 'a2b' | 'b2a') {
       const t = Math.max(0, Math.min(1, ((centre.x - a.x) * dx + (centre.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
       const distance = Math.hypot(a.x + t * dx - centre.x, a.y + t * dy - centre.y);
       if (distance < best.distance) {
-        // the sign against the reading direction (left to right, or bottom to top), not the drawing direction
-        const forward = Math.abs(dx) <= 0.01 ? dy < 0 : dx > 0;
+        // the sign against the reading direction (the heading of the gravity rule), not the drawing direction
+        // (the page cannot import `runHeading`: this is its rule, with the limit 60° and the slack 0.5°)
+        const folded = dx < 0 ? -dy : dy;
+        const lean = Math.abs(dx) <= 0.01 ? -90 : (Math.atan2(folded, Math.abs(dx)) * 180) / Math.PI;
+        const degrees = lean > 60.5 ? lean - 180 : lean;
+        const forward = dx * Math.cos((degrees * Math.PI) / 180) + dy * Math.sin((degrees * Math.PI) / 180) > 0;
         best = { distance, sign: Math.sign((dx * (centre.y - a.y) - dy * (centre.x - a.x)) * (forward ? 1 : -1)) };
       }
     }

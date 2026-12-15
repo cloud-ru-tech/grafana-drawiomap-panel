@@ -733,6 +733,21 @@ describe('renderLinkLabels: the cut follows its label', () => {
     const y = Number(a.getAttribute('y'));
     expect(gapsOf(root, 'e1', 'y')).toEqual([[y - 15.5, y + 15.5]]);
   });
+  it('a steep backslash link has its label turned to −108.4° and its cut along its run', () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" style="background-color: #1d2d3d">
+      <g data-cell-id="e1"><g><path d="M 100 10 L 140 130" fill="none" stroke="#333" pointer-events="stroke"/></g></g></svg>`;
+    const { root, index } = build(svg);
+    render(root, index, new Map([['e1', linkPatch('e1', { a2b: half(), labelMode: 'percent' })]]));
+    const a = byHalf(root, 'a2b')!;
+    expect(a.getAttribute('data-dmap-side')).toBe('line');
+    expect(Number(/^rotate\((-?[\d.]+) /.exec(a.getAttribute('transform')!)?.[1])).toBeCloseTo(-108.43, 1);
+    // the gap is 31 long along the run (28 slot plus 1.5 each end) and centred on the label
+    const y = Number(a.getAttribute('y'));
+    const [[from, to]] = gapsOf(root, 'e1', 'y');
+    const run = Math.hypot(40, 120);
+    expect(to - from).toBeCloseTo((31 * 120) / run, 1);
+    expect((from + to) / 2).toBeCloseTo(y, 1);
+  });
   it('two panels draw their cuts with no shared id', () => {
     const one = build();
     const two = build();

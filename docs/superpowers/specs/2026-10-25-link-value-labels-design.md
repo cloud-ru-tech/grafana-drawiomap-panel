@@ -88,7 +88,7 @@ one bound direction has one leg over the whole polyline. The anchor `d0` of a ha
 root arc length (about 25 % and 75 % of a two-leg link). The straight run of the leg that holds `d0` is the
 label's run.
 
-Angle and side: the rules of portograph's `candidateBox` (`run-label-box.ts:306-337`) and ADR-0014, copied:
+Angle and side: the rules of portograph's `candidateBox` (the heading range of the code below is superseded by decision 10 in section 9: Visio gravity, with `GRAVITY_LIMIT` and `GRAVITY_SLACK`) (`run-label-box.ts:306-337`) and ADR-0014, copied:
 
 ```ts
 export function runHeading(dx: number, dy: number): { degrees: number; first: Point } {
@@ -414,9 +414,13 @@ spec, the bench figure and the three screenshots.
    Portograph also writes no text below 9. The 7 CSS px rule of decision 7 does not change, so the labels now show
    from the view scale 7 / 9.
 10. Reading direction (owner, 2026-12-16): the labels follow the Visio gravity rule, not the portograph rule of
-    section 4 ("the heading is in (−90, 90)"). The heading of a run that is not vertical is in (−120, 60]: a heading
-    over `GRAVITY_LIMIT` (60°) turns by 180°, so a steep backslash reads bottom to top, like a vertical run. Exactly
-    60° is not turned (the Visio documents do not give the limit itself). The first side is still the side the tops
+    section 4 ("the heading is in (−90, 90)"). The heading of a run that is not vertical is in (−120, 60.5]: a heading
+    over `GRAVITY_LIMIT + GRAVITY_SLACK` (60° + 0.5°) turns by 180°, so a steep backslash reads bottom to top, like a
+    vertical run. The slack exists because a run drawn at a nominal 60° (a hexagon layout) lands on either side of 60°
+    by the rounding of its coordinates, and two parallel links would read in opposite directions. The vector is
+    folded to dx > 0 before `atan2`, so both directions of travel give the same bits. A link whose two halves stand
+    on runs on the two sides of the limit (for example 55° and 65°) reads in two directions and tries opposite sides
+    first; the old rule had the same split at 90°. The first side is still the side the tops
     of the letters face, so a turned run takes the other side first. The box has the same extent after a half turn.
     Portograph takes the same rule and the same limit for its link names.
 
