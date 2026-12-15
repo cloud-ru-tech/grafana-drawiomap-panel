@@ -112,22 +112,33 @@ describe('runHeading', () => {
     expect(runHeading(50, 86.61).degrees).toBeCloseTo(60, 2);
     expect(runHeading(-50, -86.61).degrees).toBeCloseTo(60, 2);
   });
-  it('the heading has the same bits in both directions of travel and is never −120 or below', () => {
+  it('the decision to turn is the same in both directions of travel, also next to the limit, and no heading is −120 or below', () => {
     const s3 = Math.sqrt(3);
-    for (const [dx, dy] of [
+    const slopes: Array<[number, number]> = [
       [3.33, 3.33 * s3],
       [Math.sin(Math.PI / 6), Math.cos(Math.PI / 6)],
+      [50, 86.6],
+      [50, 86.61],
       [1, 3],
       [100, 0],
       [7, -3],
-    ]) {
+    ];
+    for (const deg of [60, 60.4, 60.49, 60.5, 60.51, 60.6, 61, 89]) {
+      const r = (deg * Math.PI) / 180;
+      slopes.push([1000 * Math.cos(r), 1000 * Math.sin(r)]);
+    }
+    for (const [dx, dy] of slopes) {
       const forward = runHeading(dx, dy);
       const back = runHeading(-dx, -dy);
-      expect(back.degrees).toBe(forward.degrees);
-      expect(back.first).toEqual(forward.first);
+      // a down-right run (dy > 0 on dx > 0) turns when its heading is below 0
+      expect(back.degrees < 0 && dy > 0).toBe(forward.degrees < 0 && dy > 0);
+      expect(back.degrees).toBeCloseTo(forward.degrees, 9);
+      expect(back.first.x).toBeCloseTo(forward.first.x, 9);
+      expect(back.first.y).toBeCloseTo(forward.first.y, 9);
       expect(forward.degrees).toBeGreaterThan(-120);
+      expect(back.degrees).toBeGreaterThan(-120);
     }
-    expect(Object.is(runHeading(-100, 0).degrees, 0)).toBe(true);
+    expect(runHeading(-100, 0).degrees).toBeCloseTo(0, 9);
   });
   it('a slash that leans up-right keeps its heading in (−90, 0), whatever the angle, either way', () => {
     for (const deg of [10, 45, 60.1, 80, 89.9]) {

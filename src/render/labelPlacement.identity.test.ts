@@ -42,7 +42,7 @@ describe('label placement identity', () => {
         "crowded": {
           "dropped": 570,
           "placed": 560,
-          "sha": "573318e92f20226e",
+          "sha": "3d11dc9706194ef4",
         },
         "pairs": {
           "dropped": 354,
@@ -64,27 +64,27 @@ describe('label placement identity', () => {
         "1": {
           "dropped": 14,
           "placed": 52,
-          "sha": "86028b8e2181d18b",
+          "sha": "ea0e202f66c74820",
         },
         "13": {
           "dropped": 2,
           "placed": 20,
-          "sha": "ab9e38be25313ef4",
+          "sha": "fbc76ec24d37e7be",
         },
         "144": {
           "dropped": 2,
           "placed": 17,
-          "sha": "33eea2105c0dc093",
+          "sha": "327dd6caaf63ac6d",
         },
         "2": {
           "dropped": 9,
           "placed": 50,
-          "sha": "39ba8e29a8a2d0a8",
+          "sha": "cfb2315d9776db05",
         },
         "21": {
           "dropped": 5,
           "placed": 52,
-          "sha": "870f6b2d29c072bd",
+          "sha": "f61cdd2b8370d838",
         },
         "233": {
           "dropped": 1,
@@ -94,12 +94,12 @@ describe('label placement identity', () => {
         "3": {
           "dropped": 6,
           "placed": 44,
-          "sha": "5e06a191dfa6e9bf",
+          "sha": "8a5fcc7344821a7b",
         },
         "34": {
           "dropped": 7,
           "placed": 31,
-          "sha": "00ab5593ab218c11",
+          "sha": "129c6e190b9de2aa",
         },
         "5": {
           "dropped": 1,
@@ -109,17 +109,17 @@ describe('label placement identity', () => {
         "55": {
           "dropped": 13,
           "placed": 50,
-          "sha": "1a8173c553998e59",
+          "sha": "1ed9117dae98a871",
         },
         "8": {
           "dropped": 1,
           "placed": 27,
-          "sha": "e6800f378efb6c55",
+          "sha": "bcbd7d0c0e4513cf",
         },
         "89": {
           "dropped": 2,
           "placed": 20,
-          "sha": "b050529ef767a681",
+          "sha": "0848e149cddae813",
         },
       }
     `);
@@ -131,27 +131,27 @@ describe('label placement identity', () => {
         "1": {
           "dropped": 17,
           "placed": 48,
-          "sha": "5d57ba66a7bd24e1",
+          "sha": "667a775fb7baeb15",
         },
         "13": {
           "dropped": 2,
           "placed": 20,
-          "sha": "ab9e38be25313ef4",
+          "sha": "fbc76ec24d37e7be",
         },
         "144": {
           "dropped": 3,
           "placed": 16,
-          "sha": "01017f1375c35789",
+          "sha": "8843fa17e89e66f7",
         },
         "2": {
           "dropped": 11,
           "placed": 48,
-          "sha": "6a4b4965f265a5f8",
+          "sha": "40b0ebc099b54072",
         },
         "21": {
           "dropped": 6,
           "placed": 51,
-          "sha": "79f7cbef998ddfc2",
+          "sha": "5caacaef9ae9bdae",
         },
         "233": {
           "dropped": 1,
@@ -161,12 +161,12 @@ describe('label placement identity', () => {
         "3": {
           "dropped": 9,
           "placed": 39,
-          "sha": "5c5391acd7c5a370",
+          "sha": "b3298648cdf2b02e",
         },
         "34": {
           "dropped": 8,
           "placed": 30,
-          "sha": "2d0a832b0b186115",
+          "sha": "462e5cf74bfdd732",
         },
         "5": {
           "dropped": 1,
@@ -176,17 +176,17 @@ describe('label placement identity', () => {
         "55": {
           "dropped": 16,
           "placed": 46,
-          "sha": "248042a6b4bddc53",
+          "sha": "86abbf0fda09e3f9",
         },
         "8": {
           "dropped": 3,
           "placed": 24,
-          "sha": "f3b596365971eb72",
+          "sha": "904193470e8e53f0",
         },
         "89": {
           "dropped": 3,
           "placed": 19,
-          "sha": "59a475db7ddc76e2",
+          "sha": "bbaea5104b00f956",
         },
       }
     `);

@@ -417,8 +417,9 @@ spec, the bench figure and the three screenshots.
     section 4 ("the heading is in (−90, 90)"). The heading of a run that is not vertical is in (−120, 60.5]: a heading
     over `GRAVITY_LIMIT + GRAVITY_SLACK` (60° + 0.5°) turns by 180°, so a steep backslash reads bottom to top, like a
     vertical run. The slack exists because a run drawn at a nominal 60° (a hexagon layout) lands on either side of 60°
-    by the rounding of its coordinates, and two parallel links would read in opposite directions. The vector is
-    folded to dx > 0 before `atan2`, so both directions of travel give the same bits. A link whose two halves stand
+    by the rounding of its coordinates, and two parallel links would read in opposite directions. The decision
+    to turn does not depend on the direction of travel (it uses the rise over |dx| with exact arithmetic); the heading
+    value comes from one `atan2(dy, dx)` and can differ in the last bit between the two directions, as on `main`. A link whose two halves stand
     on runs on the two sides of the limit (for example 55° and 65°) reads in two directions and tries opposite sides
     first; the old rule had the same split at 90°. The first side is still the side the tops
     of the letters face, so a turned run takes the other side first. The box has the same extent after a half turn.

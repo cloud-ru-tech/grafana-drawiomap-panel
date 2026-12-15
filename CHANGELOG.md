@@ -2,7 +2,7 @@
 
 ## 2.0.1 (Unreleased)
 
-- Fixed the reading direction of the link value labels on a steep run. A run that leans down-right by more than 60° gave a label that read top to bottom, while a vertical run beside it read bottom to top. The labels now follow the Visio gravity rule: a run that leans down-right by more than 60.5° (60° plus a slack of 0.5° for the rounding of a nominal 60° layout) reads bottom to top, like a vertical one. The result is the same in both directions of travel. A label of such a run now takes the other side first, so an already placed label can move to the other side of its link. See [Links](docs/guide/links.md).
+- Fixed the reading direction of the link value labels on a steep run. A run that leans down-right by more than 60° gave a label that read top to bottom, while a vertical run beside it read bottom to top. The labels now follow the Visio gravity rule: a run that leans down-right by more than 60.5° (60° plus a slack of 0.5° for the rounding of a nominal 60° layout) reads bottom to top, like a vertical one. A run reads the same way in both directions of travel. A label of such a run now takes the other side first, so an already placed label can move to the other side of its link. See [Links](docs/guide/links.md).
 
 ## 2.0.0
 

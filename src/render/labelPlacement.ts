@@ -150,6 +150,9 @@ export const GRAVITY_LIMIT = 60;
  */
 export const GRAVITY_SLACK = 0.5;
 
+/** The tangent of `GRAVITY_LIMIT + GRAVITY_SLACK`: a run turns when its rise over |dx| is above it. */
+const GRAVITY_TAN = Math.tan(((GRAVITY_LIMIT + GRAVITY_SLACK) * Math.PI) / 180);
+
 /** True when the labels read at `viewScale` pixels per user unit (section 6). */
 export function labelsVisible(viewScale: number): boolean {
   return LINK_LABEL_GEOMETRY.fontSize * viewScale >= MIN_GLYPH_PX;
@@ -161,19 +164,24 @@ export function labelsVisible(viewScale: number): boolean {
  * Visio gravity rule `GRAVITY(Angle, -60 deg, 120 deg)`: the text keeps its line, and its baseline points to the bottom
  * or the right edge of the page. In screen terms the heading is in (−120, 60.5]: a run that leans more than
  * `GRAVITY_LIMIT + GRAVITY_SLACK` down turns by a half turn and reads bottom to top, like a vertical run. The first
- * side is the side the letters' tops face (up at 0°, up-left at −45°, down-left at −100°). The result does not depend
- * on the direction of travel: the vector is folded to dx > 0 first, so both directions give the same bits.
+ * side is the side the letters' tops face (up at 0°, up-left at −45°, down-left at −100°). The decision to turn does
+ * not depend on the direction of travel: it is made on the vector folded to a rise over |dx| with exact arithmetic
+ * (negating both parts keeps every bit). The heading value comes from one `atan2(dy, dx)` as before, so it can differ
+ * in the last bit between the two directions of travel.
  */
 export function runHeading(dx: number, dy: number): { degrees: number; first: Point } {
   if (Math.abs(dx) <= VERTICAL_EPS) {
     return { degrees: -90, first: { x: -1, y: 0 } };
   }
-  if (dx < 0) {
-    dx = -dx;
-    dy = dy === 0 ? 0 : -dy;
+  let degrees = (Math.atan2(dy, dx) * 180) / Math.PI;
+  if (degrees > 90) {
+    degrees -= 180;
   }
-  let degrees = (Math.atan2(dy, dx) * 180) / Math.PI; // in (−90, 90)
-  if (degrees > GRAVITY_LIMIT + GRAVITY_SLACK) {
+  if (degrees <= -90) {
+    degrees += 180;
+  }
+  const rise = dx < 0 ? -dy : dy;
+  if (rise > Math.abs(dx) * GRAVITY_TAN) {
     degrees -= 180;
   }
   const r = (degrees * Math.PI) / 180;
