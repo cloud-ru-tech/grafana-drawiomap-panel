@@ -40,9 +40,9 @@ describe('label placement identity', () => {
     }).toMatchInlineSnapshot(`
       {
         "crowded": {
-          "dropped": 569,
-          "placed": 561,
-          "sha": "e138f2798ae05525",
+          "dropped": 570,
+          "placed": 560,
+          "sha": "3d11dc9706194ef4",
         },
         "pairs": {
           "dropped": 354,
@@ -79,7 +79,7 @@ describe('label placement identity', () => {
         "2": {
           "dropped": 9,
           "placed": 50,
-          "sha": "100fcdedc84d7dc6",
+          "sha": "cfb2315d9776db05",
         },
         "21": {
           "dropped": 5,
@@ -109,7 +109,7 @@ describe('label placement identity', () => {
         "55": {
           "dropped": 13,
           "placed": 50,
-          "sha": "21efde4a20155402",
+          "sha": "1ed9117dae98a871",
         },
         "8": {
           "dropped": 1,
@@ -146,7 +146,7 @@ describe('label placement identity', () => {
         "2": {
           "dropped": 11,
           "placed": 48,
-          "sha": "190b5b9e1ab98ec7",
+          "sha": "40b0ebc099b54072",
         },
         "21": {
           "dropped": 6,
@@ -176,7 +176,7 @@ describe('label placement identity', () => {
         "55": {
           "dropped": 16,
           "placed": 46,
-          "sha": "541e29737b0ceace",
+          "sha": "86abbf0fda09e3f9",
         },
         "8": {
           "dropped": 3,

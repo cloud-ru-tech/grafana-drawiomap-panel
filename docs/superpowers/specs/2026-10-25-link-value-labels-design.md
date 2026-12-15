@@ -413,6 +413,12 @@ spec, the bench figure and the three screenshots.
 9. Smallest text on a diagram (owner, 2026-10-29, 1.3.0): 9 user units. The labels use `fontSize: 9`, not 8.
    Portograph also writes no text below 9. The 7 CSS px rule of decision 7 does not change, so the labels now show
    from the view scale 7 / 9.
+10. Reading direction (owner, 2026-12-16): the labels follow the Visio gravity rule, not the portograph rule of
+    section 4 ("the heading is in (−90, 90)"). The heading of a run that is not vertical is in (−120, 60]: a heading
+    over `GRAVITY_LIMIT` (60°) turns by 180°, so a steep backslash reads bottom to top, like a vertical run. Exactly
+    60° is not turned (the Visio documents do not give the limit itself). The first side is still the side the tops
+    of the letters face, so a turned run takes the other side first. The box has the same extent after a half turn.
+    Portograph takes the same rule and the same limit for its link names.
 
 ## 10. Review resolutions
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1 (Unreleased)
+
+- Fixed the reading direction of the link value labels on a steep run. A run that leans down-right by more than 60° gave a label that read top to bottom, while a vertical run beside it read bottom to top. The labels now follow the Visio gravity rule: a run that leans down-right by more than 60° reads bottom to top, like a vertical one. A label of such a run now takes the other side first, so an already placed label can move to the other side of its link. See [Links](docs/guide/links.md).
+
 ## 2.0.0
 
 - **Breaking change:** renamed the Grafana plugin ID from `simnv-drawiomap-panel` to `cloudru-drawiomap-panel` and moved the repository to `github.com/cloud-ru-tech/grafana-drawiomap-panel` (author: Cloud.ru). The 1.x `latest/download/simnv-drawiomap-panel.zip` URL returns `404` once `v2.0.0` is published (pin `v1.10.1` until you migrate). Update the unsigned allowlist, install URL, optional sandbox allowlist, and dashboard `"type"` fields, remove the old plugin directory, and restart Grafana. See [Upgrade from 1.x](docs/guide/install.md#upgrade-from-1x).

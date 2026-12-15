@@ -135,6 +135,13 @@ const EPS = 1e-6;
 /** A head whose centreline stands at most this far off the line of a run lies on it (`headOnLine`). */
 const HEAD_ON_LINE_EPS = 0.01;
 
+/**
+ * The heading, in degrees clockwise on the screen, above which a run reads bottom to top. This is Visio's gravity
+ * limit (a Visio angle of −60°); Visio does not say which side owns the limit itself: here exactly 60° stays
+ * unturned. Portograph uses the same limit for its link names.
+ */
+export const GRAVITY_LIMIT = 60;
+
 /** True when the labels read at `viewScale` pixels per user unit (section 6). */
 export function labelsVisible(viewScale: number): boolean {
   return LINK_LABEL_GEOMETRY.fontSize * viewScale >= MIN_GLYPH_PX;
@@ -142,8 +149,11 @@ export function labelsVisible(viewScale: number): boolean {
 
 /**
  * The reading direction of a run and the side a label tries first (portograph `candidateBox`, ADR-0014). A vertical
- * run reads bottom to top and takes the left side first (the side the letters' tops face). Any other run keeps its text upright (gravity): the
- * heading is in (−90, 90), and the first side is above the run (up at 0°, up-left at −45°).
+ * run reads bottom to top and takes the left side first (the side the letters' tops face). Any other run follows the
+ * Visio gravity rule `GRAVITY(Angle, -60 deg, 120 deg)`: the text keeps its line, and its baseline points to the bottom
+ * or the right edge of the page. In screen terms the heading is in (−120, 60]: a run that leans more than
+ * `GRAVITY_LIMIT` down turns by a half turn and reads bottom to top, like a vertical run. The first side is the side
+ * the letters' tops face (up at 0°, up-left at −45°, down-left at −100°).
  */
 export function runHeading(dx: number, dy: number): { degrees: number; first: Point } {
   if (Math.abs(dx) <= VERTICAL_EPS) {
@@ -155,6 +165,9 @@ export function runHeading(dx: number, dy: number): { degrees: number; first: Po
   }
   if (degrees <= -90) {
     degrees += 180;
+  }
+  if (degrees > GRAVITY_LIMIT) {
+    degrees -= 180;
   }
   const r = (degrees * Math.PI) / 180;
   return { degrees, first: { x: Math.sin(r), y: -Math.cos(r) } };

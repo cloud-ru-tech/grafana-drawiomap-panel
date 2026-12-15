@@ -4,6 +4,7 @@ import { headSize } from './overlay';
 import {
   boundsOf,
   cornersOf,
+  GRAVITY_LIMIT,
   labelsVisible,
   drawnCentre,
   LABEL_SIDES,
@@ -85,27 +86,69 @@ describe('runHeading', () => {
     expect(b.x).toBeLessThan(0);
     expect(b.y).toBeLessThan(0);
   });
-  it('a steep run never reads with its letters upside down', () => {
-    expect(runHeading(1, 57.29).degrees).toBeCloseTo(89, 0);
-    expect(runHeading(-1, 57.29).degrees).toBeCloseTo(-89, 0);
+  it('a diagonal run that leans down-right up to 60° keeps its heading, over it the text turns by a half turn (Visio gravity)', () => {
+    const lean = (degrees: number, sign = 1) => {
+      const r = (degrees * Math.PI) / 180;
+      return runHeading(sign * 1000 * Math.cos(r), sign * 1000 * Math.sin(r)).degrees;
+    };
+    expect(GRAVITY_LIMIT).toBe(60);
+    expect(lean(59.9)).toBeCloseTo(59.9);
+    expect(lean(60)).toBeCloseTo(60);
+    expect(lean(60.1)).toBeCloseTo(-119.9);
+    expect(lean(89.9)).toBeCloseTo(-90.1);
+    // the direction of travel does not matter
+    expect(lean(59.9, -1)).toBeCloseTo(59.9);
+    expect(lean(60.1, -1)).toBeCloseTo(-119.9);
+    expect(lean(89.9, -1)).toBeCloseTo(-90.1);
+    // a backslash that is nearly vertical reads bottom to top, like the vertical run beside it
+    expect(runHeading(1, 57.29).degrees).toBeCloseTo(-91, 0);
+    expect(runHeading(-1, -57.29).degrees).toBeCloseTo(-91, 0);
     expect(runHeading(1, -57.29).degrees).toBeCloseTo(-89, 0);
-    expect(runHeading(-1, -57.29).degrees).toBeCloseTo(89, 0);
+    expect(runHeading(-1, 57.29).degrees).toBeCloseTo(-89, 0);
+  });
+  it('a slash that leans up-right keeps its heading in (−90, 0), whatever the angle, either way', () => {
+    for (const deg of [10, 45, 60.1, 80, 89.9]) {
+      const r = (deg * Math.PI) / 180;
+      expect(runHeading(1000 * Math.cos(r), -1000 * Math.sin(r)).degrees).toBeCloseTo(-deg);
+      expect(runHeading(-1000 * Math.cos(r), 1000 * Math.sin(r)).degrees).toBeCloseTo(-deg);
+    }
+  });
+  it('every non-vertical heading is in (−120, 60]', () => {
+    for (let deg = -179; deg <= 180; deg += 1) {
+      const r = (deg * Math.PI) / 180;
+      const h = runHeading(1000 * Math.cos(r), 1000 * Math.sin(r)).degrees;
+      expect(h).toBeGreaterThan(-120);
+      expect(h).toBeLessThanOrEqual(60);
+    }
+  });
+  it('a turned run takes the other side first, as a vertical run does: the side the tops of the letters face', () => {
+    const turned = runHeading(1, 3); // about 71.6° leans down-right, so the heading is about −108.4°
+    expect(turned.degrees).toBeCloseTo(-108.43, 1);
+    // down-left: the tops of the letters face left of the reading direction (up the screen, leaning right)
+    expect(turned.first.x).toBeCloseTo(-0.949, 2);
+    expect(turned.first.y).toBeCloseTo(0.316, 2);
+    const before = runHeading(1, 1.7); // 59.5° is not turned: first side up-right
+    expect(before.first.x).toBeGreaterThan(0.8);
+    expect(before.first.y).toBeLessThan(0);
+    // the first side is the left normal of the reading direction at every heading
     for (const [dx, dy] of [
-      [1, 57.29],
-      [-1, 57.29],
-      [1, -57.29],
-      [-1, -57.29],
-      [100, 100],
-      [-100, 0],
+      [1, 3],
+      [-1, -3],
+      [1, 1],
+      [1, -3],
     ]) {
-      // the glyphs' down vector (−sin θ, cos θ) points down the screen (cos θ ≥ 0)
-      expect(Math.cos((runHeading(dx, dy).degrees * Math.PI) / 180)).toBeGreaterThanOrEqual(0);
+      const { degrees, first } = runHeading(dx, dy);
+      const r = (degrees * Math.PI) / 180;
+      expect(first.x).toBeCloseTo(Math.sin(r));
+      expect(first.y).toBeCloseTo(-Math.cos(r));
+      expect(first.x * Math.cos(r) + first.y * Math.sin(r)).toBeCloseTo(0);
     }
   });
   it('the vertical tolerance is 0.01 user units', () => {
     expect(runHeading(0.005, 100).degrees).toBe(-90);
     expect(runHeading(0.02, 100).degrees).not.toBe(-90);
-    expect(runHeading(0.02, 100).degrees).toBeCloseTo(89.99, 1);
+    // 89.99° leans down-right and is over the gravity limit: the half turn gives −90.01°
+    expect(runHeading(0.02, 100).degrees).toBeCloseTo(-90.01, 2);
   });
 });
 

@@ -441,6 +441,41 @@ test('a half that the text of its link blocks moves beside it; the other half st
   }
 });
 
+test('a steep backslash link reads bottom to top, like a vertical one (gravity limit 60°)', async ({
+  createDiagram,
+  gotoDashboardPage,
+  readProvisionedDataSource,
+}) => {
+  const prom = await readProvisionedDataSource({ fileName: 'victoriametrics.yaml' });
+  const datasource = { uid: prom.uid, type: prom.type };
+  // edge-ab as a straight run of 126 units that leans down-right by about 72° in the empty middle of the sheet; its
+  // text "10G" moves to the empty lower right
+  const steepSvg = handSvg
+    .replace('M 120 30 L 220 30 L 220 60 L 320 60', 'M 200 20 L 240 140')
+    .replace('translate(220.5,50)', 'translate(330,200)');
+  expect(steepSvg).not.toBe(handSvg);
+  const uid = await createDiagram(handDrawnLabels('percent'), {
+    panels: [{ config: handDrawnLabels('percent'), svg: steepSvg, title: 'labels steep' }],
+    targets: demoTargets(datasource),
+    fieldConfig,
+    height: 12,
+    options: { linkWidth: { min: 2, max: 10 } },
+  });
+  const dashboardPage = await gotoDashboardPage({ uid });
+  const panel = (await dashboardPage.getPanelByTitle('labels steep')).locator;
+  for (const half of ['a2b', 'b2a'] as const) {
+    await placedWithValue(label(panel, 'edge-ab', half));
+  }
+  if (SHOTS) {
+    await panel.screenshot({ path: `${SHOTS}/link-labels-steep.png` });
+  }
+  for (const half of ['a2b', 'b2a'] as const) {
+    // atan2(120, 40) = 71.6°, over the limit: the heading is 71.6° − 180° = −108.4°, not +71.6°
+    const turn = (await label(panel, 'edge-ab', half).getAttribute('transform')) ?? '';
+    expect(Number(/^rotate\((-?[\d.]+)/.exec(turn)?.[1])).toBeCloseTo(-108.4, 0);
+  }
+});
+
 test('a link too short for a spot beside its stroke keeps both labels beside the wings of its drawn heads', async ({
   createDiagram,
   gotoDashboardPage,
