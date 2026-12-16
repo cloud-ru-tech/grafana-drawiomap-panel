@@ -18,6 +18,14 @@ Metadata stored on a cell in the diagram (such as `bind`, `key`, `port`, or `cap
 A key-value label attached to a time series returned by a Grafana query.
 _Avoid_: cell attribute, tag.
 
+**Series**:
+One numeric field of a data frame of a query, with its series labels, its field name and its field config. Fields with equal labels and an equal field name are one series.
+_Avoid_: frame (a frame can hold many series), metric.
+
+**Wide frame**:
+A data frame with one time field and more than one numeric field. Each numeric field is a series.
+_Avoid_: multi-field frame, table.
+
 **Binding config**:
 The panel's declarative binding specification linking cells to Grafana queries through binding classes and cell overrides.
 

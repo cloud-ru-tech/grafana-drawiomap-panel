@@ -301,6 +301,8 @@ The state of a use comes from the result of its refId.
 | Ready, a series with no finite value (all null, NaN, ±Infinity) | that series is `missing`, "No value"        | does not apply  |
 | Ready, a field that fails the frame checks                      | that series is `missing` (`invalid-series`) | does not apply  |
 
+The frame checks apply to each numeric field. A field with a fault does not change the other fields of its frame: they keep their values. A fault of the time field applies to all the numeric fields of the frame.
+
 A missing value never shows as a good state. A special-value mapping of Grafana (null → green) does not apply. With two series, one with the value 1 and one with no value, the cell is `missing` with the reason "1 of 2 series have no value". `missing: down` applies only to zero series of a ready query. A module with 5 of 6 series shows the worst of the 5.
 
 ### Freshness
@@ -316,7 +318,9 @@ A series is **stale** when its last non-null value is older than the freshness. 
 
 A use can select more than one series.
 
-**Order.** The series of a use are in one fixed order: by the label string (`k="v"` pairs, keys sorted), then by frame order, then by field index. "First", "+N more" and the colour of a line use this order. A frame with more than one numeric field gives `many-fields`. Two frames with equal labels and field name are one series: the panel merges their samples by time, so a target with `instant` and `range` gives the range points and then the instant point. Two different values at one time give `duplicate-series`.
+**Series.** Each numeric field of a frame is one series, with its own labels, its own field config (unit, thresholds, mappings) and the refId of its frame. A frame can hold one numeric field or many (a wide frame, where the fields use one time field): the two forms give the same series. Thus the transformation **Prepare time series** with **Multi-frame time series** is not necessary. The panel reads the one time field and the numeric fields of a frame, and it ignores the other fields. The match reads only the labels of a series, not its field name.
+
+**Order.** The series of a use are in one fixed order: by the label string (`k="v"` pairs, keys sorted), then by frame order, then by field index. "First", "+N more" and the colour of a line use this order. Two fields with equal labels and an equal field name are one series, in two frames or in one frame: the panel merges their samples by time, so a target with `instant` and `range` gives the range points and then the instant point. Two different values at one time give `duplicate-series`, and the later field applies. Two fields with equal labels and different field names are two series.
 
 | Use                          | With N series                                                        |
 | ---------------------------- | -------------------------------------------------------------------- |
@@ -523,7 +527,7 @@ The following table gives the extra cause key. Different keys stay in separate r
 | `schema`                                                                               | Full YAML path and message                        |
 | `yaml`                                                                                 | Line and message                                  |
 | `query-unavailable`                                                                    | refId, state and message                          |
-| `many-fields`, `invalid-series`                                                        | refId and message                                 |
+| `invalid-series`                                                                       | refId and message                                 |
 | `orphan-series`                                                                        | refId, label sets and overflow count              |
 | `duplicate-series`                                                                     | refId and labels                                  |
 
@@ -545,8 +549,8 @@ The following table gives the extra cause key. Different keys stay in separate r
 | `no-series`                                                   | Cells have no series for a use.                                                                                                   |
 | `many-series`                                                 | A use found more than one series where one is expected.                                                                           |
 | `orphan-series`                                               | Series that no cell selects. The entry lists 50 label sets at most, then "+N more".                                               |
-| `many-fields`, `invalid-series`                               | A frame has more than one numeric field, or a field fails the checks.                                                             |
-| `duplicate-series`                                            | Two frames hold different values at one time for equal labels.                                                                    |
+| `invalid-series`                                              | A numeric field fails the frame checks. The other fields of its frame stay valid.                                                 |
+| `duplicate-series`                                            | Two fields, in two frames or in one, hold different values at one time for equal labels and an equal field name.                  |
 | `unit-mismatch`                                               | The units of the series cannot convert to one unit.                                                                               |
 | `capacity-fallback`                                           | The capacity series cannot give a value (the reason says why); the next source applies.                                           |
 | `bad-cap`                                                     | The attribute `cap` (or `capacity`, when `cap` is absent) does not parse.                                                         |
@@ -563,9 +567,25 @@ A generator writes an explicit list of hosts in each query (`job=~"node-rtr-a|no
 
 ### Supported query results
 
-Finite Grafana data frames with one numeric field per series support histories. Null gaps keep their meaning. Empty, single-sample, failed and stale histories show text. Logs, traces, legacy datapoint objects, streaming or partial frames, ambiguous numeric fields and invalid timestamps give a report entry. A query result does not inherit panel transformations or field overrides of other panels: use the field config of this panel.
+Finite Grafana data frames with one time field and one or more numeric fields support histories. Each numeric field is a series (see [Several series](#several-series)). Null gaps keep their meaning. Empty, single-sample, failed and stale histories show text. Logs, traces, legacy datapoint objects, streaming or partial frames and invalid timestamps give a report entry. A query result does not inherit panel transformations or field overrides of other panels: use the field config of this panel.
 
 The current Grafana versions and the checks that run on them are in [acceptance](../acceptance.md): Grafana `>=12.3.0`, tested on 12.3, 12.4 and 13.3. Only the Prometheus and TestData datasource plugins have browser evidence. That evidence is the dated research of 2026-10-18 in [authoring compatibility](../research/authoring-compatibility.md), on Grafana 12.4 and 13.2, not a current matrix.
+
+### Upgrade from 2.0.0: wide frames
+
+Version 2.0.0 and the earlier versions read only the first numeric field of each frame. A frame with more numeric fields gave the warning "Query … has extra number columns" (`many-fields`), and a cell that matched a later field showed no data. Later versions read each numeric field as a series (see [Several series](#several-series)). The warning and the report entry `many-fields` do not exist now.
+
+The binding config does not change. The data that a binding selects can change. After the upgrade, examine each panel whose query returns a wide frame:
+
+- A cell that showed no data can show data now. This is the correction.
+- A use can select more series than before. The status is then the worst state of all of them. A `sum`, `max` or `mean` includes all of them. A `history` row draws more lines, or shows a larger "+N more".
+- The first series of a use can be a different series. The first series gives the unit and the display of a reduced value (see the order in [Several series](#several-series)).
+- A use that expects one series can give `many-series`. A template that reads `${labels.x}` or `${value}` can give `template-unresolved`. Add a label to the `match` so that each cell gets one series, or set `reduce` on the use.
+- Two fields of one frame with equal labels and an equal field name are one series. When their values differ at one time, the report has `duplicate-series`. Keep a label in the query that makes the fields different.
+- `orphan-series` can list fields that no cell selects.
+- A frame whose numeric fields have no labels (for example the columns `cpu` and `mem` of an SQL query) gives one series for each column. The match reads labels only, so it cannot select one column. Return one numeric column from each query, or remove the other columns with the transformation **Filter fields by name**.
+
+If a panel has the transformation **Prepare time series** with **Multi-frame time series** only to make the panel read all the fields, remove the transformation. The panel reads all the fields without it, and Grafana then does no conversion at each refresh.
 
 ### Updating a saved config
 
