@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added the **Highlight by** option (`highlightBy`, View group, default: none) and its control in the corner row (#33). A viewer selects a value of a cell attribute, for example one rack. The cells that carry the value, their ports and parts, the links that touch them and the labels of those links stay bright, and the other cells dim. An entry is an attribute name (`role`) or a scoped path (`site/room/rack`). The selection is not saved in the panel options or in the URL. See [Highlight by](docs/guide/highlight-by.md).
+- **Changed:** each numeric field of a data frame is now a series, with its own labels and field config (#37). 2.0.0 read only the first numeric field of each frame and gave the warning `many-fields`; a cell that matched a later field showed no data. A frame with many numeric fields now gives the same result as the same data in split frames, so the transformation **Prepare time series** with **Multi-frame time series** is not necessary. A binding can select more series than before: examine the panels whose queries return more than one numeric field in a frame. See [Upgrade from 2.0.0: wide frames](docs/guide/bindings.md#upgrade-from-200-wide-frames).
+- Removed the report entry `many-fields` and its warning (#37). A script that compares the report kind with `many-fields` must drop that case.
+- The cell inspector of the bindings editor shows the field name for series that have equal labels (#37).
+- Fixed: the copies of the **Hover focus** stay bright while a colour legend entry or a row of the problem list dims the diagram (#33).
+
 ## 2.0.0
 
 - **Breaking change:** renamed the Grafana plugin ID from `simnv-drawiomap-panel` to `cloudru-drawiomap-panel` and moved the repository to `github.com/cloud-ru-tech/grafana-drawiomap-panel` (author: Cloud.ru). The 1.x `latest/download/simnv-drawiomap-panel.zip` URL returns `404` once `v2.0.0` is published (pin `v1.10.1` until you migrate). Update the unsigned allowlist, install URL, optional sandbox allowlist, and dashboard `"type"` fields, remove the old plugin directory, and restart Grafana. See [Upgrade from 1.x](docs/guide/install.md#upgrade-from-1x).
