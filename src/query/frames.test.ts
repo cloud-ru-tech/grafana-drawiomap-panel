@@ -55,10 +55,83 @@ it('gives no candidate for a result with no numeric field', () => {
   expect(indexFrames([f])).toMatchObject({ candidates: [] });
 });
 
-it('gives one candidate for each numeric field of each frame', () => {
+it('gives one candidate for each numeric field of each frame, in frame order and then in field order', () => {
   const f = frame();
   f.fields.push({ ...f.fields[1], name: 'Other' });
-  expect(indexFrames([f, frame()]).candidates.map((c) => c.field.name)).toEqual(['CPU', 'Other', 'CPU']);
+  expect(indexFrames([f, frame()]).candidates.map((c) => [c.field.name, c.frameIndex, c.fieldIndex])).toEqual([
+    ['CPU', 0, 1],
+    ['Other', 0, 2],
+    ['CPU', 1, 1],
+  ]);
+});
+
+it('ignores a column that is not a number: a text column gives no candidate and no fault', () => {
+  const f = frame();
+  f.fields.push({ name: 'Note', type: FieldType.string, config: {}, values: ['a', 'b', 'c'] });
+  f.fields.push({ name: 'Flag', type: FieldType.boolean, config: {}, values: [true, false, true] });
+  expect(indexFrames([f]).candidates).toMatchObject([{ fieldIndex: 1, unsupported: undefined }]);
+});
+
+it('keeps a fault of the values in its field: the other numeric fields of the frame stay valid', () => {
+  const f = frame();
+  f.fields.push({ ...f.fields[1], name: 'Bad', values: [1, NaN, 3] });
+  f.fields.push({ ...f.fields[1], name: 'Short', values: [1, 2] });
+  f.fields.push({ ...f.fields[1], name: 'Good', values: [null, 5, 6] });
+  expect(indexFrames([f]).candidates.map((c) => [c.field.name, c.unsupported])).toEqual([
+    ['CPU', undefined],
+    ['Bad', expect.stringContaining('valid numbers or empty')],
+    ['Short', expect.stringContaining('different lengths')],
+    ['Good', undefined],
+  ]);
+});
+
+it('gives a fault of the time column to each numeric field of the frame', () => {
+  const f = frame();
+  f.fields.push({ ...f.fields[1], name: 'Other' });
+  f.fields[0].values = [3000, 1000, 2000];
+  expect(indexFrames([f, frame()]).candidates.map((c) => c.unsupported)).toEqual([
+    expect.stringContaining('rising order'),
+    expect.stringContaining('rising order'),
+    undefined,
+  ]);
+});
+
+it('reads the time column of a frame one time for all its numeric fields', () => {
+  const f = frame();
+  for (let i = 0; i < 20; i++) {
+    f.fields.push({ ...f.fields[1], name: `Field ${i}` });
+  }
+  let reads = 0;
+  f.fields[0].values = new Proxy(f.fields[0].values, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) {
+        reads++;
+      }
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  expect(indexFrames([f]).candidates).toHaveLength(21);
+  // one pass over the times, which reads a time and the time before it: no more reads with more fields
+  expect(reads).toBeLessThanOrEqual(3 * f.length);
+});
+
+it.each([
+  ['rising times', [1000, 2000, 3000], true],
+  ['a repeated time', [1000, 2000, 2000], false],
+  ['an unordered time', [2000, 1000, 3000], false],
+  ['no sample', [], true],
+])('says when the times rise with no repeat: %s', (_, times, strict) => {
+  const f = frame();
+  f.length = times.length;
+  f.fields[0].values = times;
+  f.fields[1].values = times.map(() => 1);
+  expect(indexFrames([f]).candidates[0].strictTimes).toBe(strict);
+});
+
+it('has no strict times for a frame with no time column', () => {
+  const f = frame();
+  f.fields.splice(0, 1);
+  expect(indexFrames([f]).candidates[0]).toMatchObject({ strictTimes: false, timeField: undefined });
 });
 
 it.each([

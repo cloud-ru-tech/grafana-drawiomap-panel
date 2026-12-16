@@ -1,6 +1,6 @@
 /**
  * The series bench of the v4 snapshot read. It prints ms and KB per pass over a synthetic result of 300 cells with
- * one series of 300 points each. Skipped unless DMAP_BENCH=1. Run it alone, with the GC held:
+ * one series of 300 points each, as one frame for each series and as one wide frame. Skipped unless DMAP_BENCH=1. Run it alone, with the GC held:
  *   DMAP_BENCH=1 NODE_OPTIONS="--expose-gc --max-semi-space-size=512" npx vitest run src/query/history.bench.test.ts --maxWorkers=1
  */
 import { FieldType, type DataFrame } from '@grafana/data';
@@ -61,6 +61,15 @@ describe.skipIf(!process.env.DMAP_BENCH)('series bench', () => {
     // 2. the series of a refId: the index, the merge of the samples and the order
     passes('series index of a fresh array', () => {
       expect(indexSeries([...result], 'Q').series).toHaveLength(CELLS);
+    });
+    // 2b. the same series as the numeric fields of one wide frame: they share the time column
+    const wide: DataFrame = {
+      refId: 'Q',
+      length: POINTS,
+      fields: [result[0].fields[0], ...result.map((frame) => frame.fields[1])],
+    };
+    passes('series index of a fresh wide frame', () => {
+      expect(indexSeries([{ ...wide }], 'Q').series).toHaveLength(CELLS);
     });
     // 3. the array copies: once per result, at the boundary
     passes('boundary copy of the result', () => {

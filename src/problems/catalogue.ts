@@ -506,19 +506,6 @@ export const CATALOGUE: { [K in ReportKind]: KindSpec<K> } = {
       ...(e.more > 0 ? [lit(`\n+${e.more} more`)] : []),
     ],
   },
-  'many-fields': {
-    audience: 'problem',
-    severity: 'warning',
-    scope: 'panel',
-    target: () => ({ cells: [] }),
-    cause: (e) => [e.refId, e.message],
-    summary: (e, ctx) => `${queryText(ctx, e.refId, true)} has extra number columns`,
-    details: (e, ctx) => [
-      lit(
-        `The panel reads only the first number column of each result.${exprSentence(infoOf(ctx, e.refId))} Change the query to return one number column.`
-      ),
-    ],
-  },
   'invalid-series': {
     audience: 'problem',
     severity: 'error',

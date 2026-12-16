@@ -54,15 +54,255 @@ it('merges equal labels regardless of their key order', () => {
   });
 });
 
-it('uses only the first numeric field and reports many-fields once per refId', () => {
-  const frames = [frame({ key: 'node-a' }), frame({ key: 'node-b' })];
-  for (const f of frames) {
-    f.fields.push({ ...f.fields[1], name: 'Other' });
-  }
-  const { series, report } = indexSeries(frames, 'rate');
-  expect(series).toHaveLength(2);
-  expect(series.map((s) => s.field.name)).toEqual(['Value', 'Value']);
-  expect(report).toEqual([{ kind: 'many-fields', refId: 'rate', message: expect.any(String) }]);
+/** One frame with a shared time column and one numeric field for each `[labels, values, name]`. */
+const wide = (
+  times: number[],
+  fields: Array<[labels: Labels | undefined, values: Array<number | null>, name?: string]>
+): DataFrame => ({
+  refId: 'rate',
+  length: times.length,
+  fields: [
+    { name: 'Time', type: FieldType.time, config: {}, values: times },
+    ...fields.map(([labels, values, name = 'Value'], i) => ({
+      name,
+      type: FieldType.number,
+      config: { unit: 'bps', max: i },
+      ...(labels ? { labels } : {}),
+      values,
+    })),
+  ],
+});
+
+/** The same data as one frame for each numeric field: the result of "Multi-frame time series". */
+const split = (frame: DataFrame): DataFrame[] =>
+  frame.fields
+    .filter((field) => field.type === FieldType.number)
+    .map((field) => ({
+      refId: frame.refId,
+      length: frame.length,
+      fields: [{ ...frame.fields[0], values: [...frame.fields[0].values] }, field],
+    }));
+
+/** What a reader of a series sees, without the place of the field in the result. */
+const read = (result: ReturnType<typeof indexSeries>) => ({
+  series: result.series.map(({ refId, labels, field, times, values }) => ({ refId, labels, field, times, values })),
+  report: result.report,
+});
+
+it('indexes each numeric field of a wide frame with its own labels and field config, and reports nothing', () => {
+  const f = wide(
+    [0, 60000],
+    [
+      [{ device: 'device-1' }, [1, 100]],
+      [{ device: 'device-0' }, [1, 1]],
+      [{ device: 'device-2' }, [null, 1]],
+    ]
+  );
+  const { series, report } = indexSeries([f], 'rate');
+  expect(report).toEqual([]);
+  expect(series.map((s) => [s.refId, s.labels, s.frameIndex, s.fieldIndex, s.values])).toEqual([
+    ['rate', { device: 'device-0' }, 0, 2, [1, 1]],
+    ['rate', { device: 'device-1' }, 0, 1, [1, 100]],
+    ['rate', { device: 'device-2' }, 0, 3, [null, 1]],
+  ]);
+  expect(series.map((s) => s.field)).toEqual([f.fields[2], f.fields[1], f.fields[3]]);
+  expect(series.map((s) => s.field.config.max)).toEqual([1, 0, 2]);
+});
+
+it('uses the arrays of a wide frame as they are: each field has its values and all share the time array', () => {
+  const f = wide(
+    [0, 60000],
+    [
+      [{ device: 'device-0' }, [1, 2]],
+      [{ device: 'device-1' }, [3, null]],
+    ]
+  );
+  const { series } = indexSeries([f], 'rate');
+  expect(series.map((s) => s.times === f.fields[0].values)).toEqual([true, true]);
+  expect(series.map((s) => s.values)).toEqual([f.fields[1].values, f.fields[2].values]);
+  expect(series[0].values).toBe(f.fields[1].values);
+  expect(series[1].values).toBe(f.fields[2].values);
+});
+
+it.each([
+  [
+    'labelled fields with one name, null gaps',
+    wide(
+      [0, 60000, 120000],
+      [
+        [{ device: 'device-2', job: 'node' }, [1, null, 3]],
+        [{ job: 'node', device: 'device-0' }, [null, null, null]],
+        [{ device: 'device-1', job: 'node' }, [null, 5, null]],
+      ]
+    ),
+  ],
+  [
+    'fields with no labels and different names',
+    wide(
+      [0, 60000],
+      [
+        [undefined, [1, 2], 'cpu'],
+        [undefined, [3, 4], 'mem'],
+        [{}, [5, 6], 'disk'],
+      ]
+    ),
+  ],
+  [
+    'two fields with equal labels and an equal name, equal values',
+    wide(
+      [0, 60000],
+      [
+        [{ device: 'device-0' }, [1, 2]],
+        [{ device: 'device-0' }, [1, 2]],
+        [{ device: 'device-1' }, [7, 8]],
+      ]
+    ),
+  ],
+  [
+    'two fields with equal labels and an equal name, different values',
+    wide(
+      [0, 60000],
+      [
+        [{ device: 'device-0' }, [1, 2]],
+        [{ device: 'device-1' }, [7, 8]],
+        [{ device: 'device-0' }, [1, 9]],
+      ]
+    ),
+  ],
+  [
+    'a repeated time',
+    wide(
+      [0, 60000, 60000],
+      [
+        [{ device: 'device-0' }, [1, 2, 2]],
+        [{ device: 'device-1' }, [1, 2, 3]],
+      ]
+    ),
+  ],
+  [
+    'a field with a value that is not a number, and a short field',
+    wide(
+      [0, 60000],
+      [
+        [{ device: 'device-0' }, [1, 2]],
+        [{ device: 'device-1' }, [NaN, 2]],
+        [{ device: 'device-2' }, [1]],
+        [{ device: 'device-3' }, [null, 4]],
+      ]
+    ),
+  ],
+  [
+    'unordered times',
+    wide(
+      [60000, 0],
+      [
+        [{ device: 'device-0' }, [1, 2]],
+        [{ device: 'device-1' }, [3, 4]],
+      ]
+    ),
+  ],
+  ['no sample', wide([], [[{ device: 'device-0' }, []]])],
+])('gives the same series and report for a wide frame and for its split frames: %s', (_name, frame) => {
+  const other = { ...wide([0], [[{ device: 'device-9' }, [9]]]), refId: 'other' };
+  const fromWide = indexSeries([other, frame], 'rate');
+  const fromSplit = indexSeries([...split(frame), other], 'rate');
+  expect(read(fromWide)).toEqual(read(fromSplit));
+  // the fixed order: by the label string, then by frame order, then by field index
+  expect(fromWide.series.map((s) => s.fieldIndex - 1)).toEqual(fromSplit.series.map((s) => s.frameIndex));
+});
+
+it('gives one series for each name when the fields of a wide frame have no labels', () => {
+  const f = wide(
+    [0],
+    [
+      [undefined, [1], 'cpu'],
+      [undefined, [2], 'mem'],
+    ]
+  );
+  expect(indexSeries([f], 'rate')).toMatchObject({
+    series: [
+      { labels: {}, field: { name: 'cpu' }, fieldIndex: 1, values: [1] },
+      { labels: {}, field: { name: 'mem' }, fieldIndex: 2, values: [2] },
+    ],
+    report: [],
+  });
+});
+
+it('merges two fields of one frame with equal labels and an equal name, as it merges two frames', () => {
+  const equal = wide(
+    [0, 60000],
+    [
+      [{ device: 'device-0' }, [1, 2]],
+      [{ device: 'device-0' }, [1, 2]],
+    ]
+  );
+  expect(indexSeries([equal], 'rate')).toMatchObject({
+    series: [{ labels: { device: 'device-0' }, fieldIndex: 1, times: [0, 60000], values: [1, 2] }],
+    report: [],
+  });
+  const clash = wide(
+    [0, 60000],
+    [
+      [{ device: 'device-0' }, [1, 2]],
+      [{ device: 'device-0' }, [1, 9]],
+    ]
+  );
+  const { series, report } = indexSeries([clash], 'rate');
+  // the later field wins, and the report has one entry for the series
+  expect(series).toMatchObject([{ fieldIndex: 1, times: [0, 60000], values: [1, 9] }]);
+  expect(series[0].field).toBe(clash.fields[1]);
+  expect(report).toEqual([{ kind: 'duplicate-series', refId: 'rate', labels: { device: 'device-0' } }]);
+});
+
+it('keeps the valid fields of a wide frame when one field fails its checks', () => {
+  const f = wide(
+    [0, 60000],
+    [
+      [{ device: 'device-0' }, [1, 2]],
+      [{ device: 'device-1' }, [Infinity, 2]],
+      [{ device: 'device-2' }, [3, null]],
+    ]
+  );
+  const { series, report } = indexSeries([f], 'rate');
+  expect(report).toEqual([
+    { kind: 'invalid-series', refId: 'rate', message: 'The values must be valid numbers or empty.' },
+  ]);
+  expect(series.map((s) => [s.labels, s.times, s.values])).toEqual([
+    [{ device: 'device-0' }, [0, 60000], [1, 2]],
+    [{ device: 'device-1' }, [], []],
+    [{ device: 'device-2' }, [0, 60000], [3, null]],
+  ]);
+  // a valid field of the frame stays on the path that uses the arrays as they are
+  expect(series[0].times).toBe(f.fields[0].values);
+  expect(series[2].values).toBe(f.fields[3].values);
+});
+
+it('ignores the columns of a wide frame that are not numbers', () => {
+  const f = wide([0, 60000], [[{ device: 'device-0' }, [1, 2]]]);
+  f.fields.splice(1, 0, { name: 'Note', type: FieldType.string, config: {}, values: ['a', 'b'] });
+  f.fields.push({ name: 'Flag', type: FieldType.boolean, config: {}, values: [true, false] });
+  expect(indexSeries([f], 'rate')).toMatchObject({
+    series: [{ labels: { device: 'device-0' }, fieldIndex: 2, values: [1, 2] }],
+    report: [],
+  });
+});
+
+it('merges a field of a wide frame with a frame of the same labels and name', () => {
+  const range = wide(
+    [0, 60000],
+    [
+      [{ device: 'device-0' }, [1, 2]],
+      [{ device: 'device-1' }, [3, 4]],
+    ]
+  );
+  const instant = frame({ device: 'device-1' }, [125000], [5]);
+  expect(indexSeries([range, instant], 'rate')).toMatchObject({
+    series: [
+      { labels: { device: 'device-0' }, times: [0, 60000], values: [1, 2] },
+      { labels: { device: 'device-1' }, times: [0, 60000, 125000], values: [3, 4, 5] },
+    ],
+    report: [],
+  });
 });
 
 it('filters refIds and keeps all-null series', () => {
@@ -280,8 +520,19 @@ it('keeps the reports of the merge for a frame with repeated times and for an un
   ]);
 });
 
-it('keeps the report order: many-fields comes before the invalid-series of the same frame', () => {
-  const wide = frame({ a: '1' }, [1, 0], [1, 2]);
-  wide.fields.push({ name: 'Second', type: FieldType.number, config: {}, values: [1, 2] });
-  expect(indexSeries([wide], 'rate').report.map((r) => r.kind)).toEqual(['many-fields', 'invalid-series']);
+it('reports a fault of the time column once for all the numeric fields of the frame, and each other fault once', () => {
+  const f = frame({ a: '1' }, [1, 0], [1, 2]);
+  f.fields.push({ name: 'Second', type: FieldType.number, config: {}, values: [1, 2] });
+  f.fields.push({ name: 'Short', type: FieldType.number, config: {}, values: [1] });
+  const { series, report } = indexSeries([f], 'rate');
+  expect(report).toEqual([
+    { kind: 'invalid-series', refId: 'rate', message: 'The time values must be valid milliseconds in rising order.' },
+    { kind: 'invalid-series', refId: 'rate', message: 'The time column and the value column have different lengths.' },
+  ]);
+  // each field keeps its place as an empty series; the two fields with no labels come first
+  expect(series.map((s) => [s.field.name, s.times])).toEqual([
+    ['Second', []],
+    ['Short', []],
+    ['Value', []],
+  ]);
 });

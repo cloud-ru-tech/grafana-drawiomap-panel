@@ -19,7 +19,6 @@ export const REPORT_KINDS = [
   'no-series',
   'many-series',
   'orphan-series',
-  'many-fields',
   'invalid-series',
   'duplicate-series',
   'unit-mismatch',
@@ -50,7 +49,7 @@ export type ReportEntry =
   | { kind: 'no-series'; cls: string; use: UsePath; refId?: string; cellIds: string[] }
   | { kind: 'many-series'; cls: string; use: UsePath; refId?: string; cells: Array<{ id: string; count: number }> }
   | { kind: 'orphan-series'; refId: string; labels: Labels[]; more: number }
-  | { kind: 'many-fields' | 'invalid-series'; refId: string; message: string }
+  | { kind: 'invalid-series'; refId: string; message: string }
   | { kind: 'duplicate-series'; refId: string; labels: Labels }
   | { kind: 'unit-mismatch'; cls: string; use: UsePath; units: string[]; cellIds: string[] }
   | { kind: 'capacity-fallback'; cls: string; reason: string; refId?: string; cellIds: string[] }
