@@ -333,6 +333,28 @@ describe('bind: the report kinds of spec 4', () => {
     ]);
   });
 
+  it('a wide frame: a second field with a fault makes the cell missing, with invalid-series', () => {
+    // version 2.0.0 read only `Value`, so the cell was normal: the upgrade note of the guide has this case
+    const faulty: DataFrame = {
+      refId: 'up',
+      length: 2,
+      fields: [
+        { name: 'Time', type: FieldType.time, config: {}, values: [0, 60_000] },
+        { name: 'Value', type: FieldType.number, config: {}, labels: { job: 'a' }, values: [1, 1] },
+        { name: 'Ratio', type: FieldType.number, config: {}, labels: { job: 'a' }, values: [NaN, 1] },
+      ],
+    };
+    const r = run(hostConfig(), [['a', { bind: 'host', key: 'a' }]], [faulty]);
+    expect(patch(r, 'a').status).toMatchObject({
+      state: 'missing',
+      reason: '1 of 2 series have no value',
+      kind: 'partial-no-value',
+    });
+    expect(r.report).toEqual([
+      { kind: 'invalid-series', refId: 'up', message: 'The values must be valid numbers or empty.' },
+    ]);
+  });
+
   it('a wide frame: each cell reads its own field, and the critical status moves with the data (issue 37)', () => {
     // one frame, one time column, three numeric fields named `Value`, one for each device; no transformation
     const health = (time: number, values: number[]): DataFrame => ({

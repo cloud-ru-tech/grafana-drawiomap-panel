@@ -528,7 +528,7 @@ export const CATALOGUE: { [K in ReportKind]: KindSpec<K> } = {
     summary: (e, ctx) => `${queryText(ctx, e.refId, true)} returns the same series two times`,
     details: (e, ctx) => [
       lit(
-        `Two results have the same labels ${formatLabels(e.labels)} and different values at the same time.${exprSentence(infoOf(ctx, e.refId))} Keep a label in the query that makes the series different.`
+        `Two results or two columns have the same labels ${formatLabels(e.labels)} and the same name, and different values at the same time.${exprSentence(infoOf(ctx, e.refId))} Keep a label in the query that makes the series different.`
       ),
     ],
   },
