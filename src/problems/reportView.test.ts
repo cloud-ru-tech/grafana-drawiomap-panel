@@ -50,7 +50,6 @@ describe('groupReport', () => {
     'no-series': { kind: 'no-series', cls: 'dev', use: 'classes.dev.status', cellIds: ['a'] },
     'many-series': { kind: 'many-series', cls: 'dev', use: 'classes.dev.status', cells: [{ id: 'a', count: 2 }] },
     'orphan-series': { kind: 'orphan-series', refId: 'up', labels: [{ job: 'node-a' }], more: 0 },
-    'many-fields': { kind: 'many-fields', refId: 'up', message: 'Two fields' },
     'invalid-series': { kind: 'invalid-series', refId: 'up', message: 'Invalid field' },
     'duplicate-series': { kind: 'duplicate-series', refId: 'up', labels: { job: 'node-a' } },
     'unit-mismatch': {

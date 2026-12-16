@@ -5,6 +5,7 @@ import {
   FieldType,
   LoadingState,
   MappingType,
+  ThresholdsMode,
   type DataFrame,
   type DataQueryError,
   type DataQueryRequest,
@@ -293,7 +294,7 @@ describe('bind: the report kinds of spec 4', () => {
     expect(orphans.more).toBe(949);
   });
 
-  it('many-fields, invalid-series and duplicate-series come from the series index, once per refId', () => {
+  it('invalid-series and duplicate-series come from the series index, once per refId; a wide frame gives none', () => {
     const twoFields: DataFrame = {
       refId: 'up',
       length: 1,
@@ -308,20 +309,104 @@ describe('bind: the report kinds of spec 4', () => {
       length: 1,
       fields: [{ name: 'Value', type: FieldType.number, config: {}, labels: { job: 'b' }, values: [1] }],
     };
-    const r = run(
-      hostConfig(),
-      [
-        ['a', { bind: 'host', key: 'a' }],
-        ['b', { bind: 'host', key: 'b' }],
-        ['c', { bind: 'host', key: 'c' }],
-      ],
-      [twoFields, noTime, frame('up', { job: 'c' }, [1], {}, [0]), frame('up', { job: 'c' }, [2], {}, [0])]
-    );
-    expect(entries(r.report, 'many-fields')).toHaveLength(1);
+    const cells: Cell[] = [
+      ['a', { bind: 'host', key: 'a' }],
+      ['b', { bind: 'host', key: 'b' }],
+      ['c', { bind: 'host', key: 'c' }],
+    ];
+    // each numeric field of a frame is a series: the two fields of `twoFields` are two series of the cell `a`
+    const wide = run(hostConfig(), cells, [twoFields]);
+    expect(wide.report.filter((e) => e.kind !== 'no-series')).toEqual([]);
+    expect(seriesOf(wide, 'a', 'classes.host.status')?.map((s) => [s.field.name, s.values])).toEqual([
+      ['A', [1]],
+      ['B', [2]],
+    ]);
+    const r = run(hostConfig(), cells, [
+      twoFields,
+      noTime,
+      frame('up', { job: 'c' }, [1], {}, [0]),
+      frame('up', { job: 'c' }, [2], {}, [0]),
+    ]);
     expect(entries(r.report, 'invalid-series')).toHaveLength(1);
     expect(entries(r.report, 'duplicate-series')).toEqual([
       { kind: 'duplicate-series', refId: 'up', labels: { job: 'c' } },
     ]);
+  });
+
+  it('a wide frame: a second field with a fault makes the cell missing, with invalid-series', () => {
+    // version 2.0.0 read only `Value`, so the cell was normal: the upgrade note of the guide has this case
+    const faulty: DataFrame = {
+      refId: 'up',
+      length: 2,
+      fields: [
+        { name: 'Time', type: FieldType.time, config: {}, values: [0, 60_000] },
+        { name: 'Value', type: FieldType.number, config: {}, labels: { job: 'a' }, values: [1, 1] },
+        { name: 'Ratio', type: FieldType.number, config: {}, labels: { job: 'a' }, values: [NaN, 1] },
+      ],
+    };
+    const r = run(hostConfig(), [['a', { bind: 'host', key: 'a' }]], [faulty]);
+    expect(patch(r, 'a').status).toMatchObject({
+      state: 'missing',
+      reason: '1 of 2 series have no value',
+      kind: 'partial-no-value',
+    });
+    expect(r.report).toEqual([
+      { kind: 'invalid-series', refId: 'up', message: 'The values must be valid numbers or empty.' },
+    ]);
+  });
+
+  it('a wide frame: each cell reads its own field, and the critical status moves with the data (issue 37)', () => {
+    // one frame, one time column, three numeric fields named `Value`, one for each device; no transformation
+    const health = (time: number, values: number[]): DataFrame => ({
+      refId: 'health',
+      length: 1,
+      fields: [
+        { name: 'Time', type: FieldType.time, config: {}, values: [time] },
+        ...values.map((value, i) => ({
+          name: 'Value',
+          type: FieldType.number,
+          // green below 80, red at 80 or above
+          config: {
+            thresholds: {
+              mode: ThresholdsMode.Absolute,
+              steps: [
+                { value: -Infinity, color: 'green' },
+                { value: 80, color: 'red' },
+              ],
+            },
+          },
+          labels: { device: `device-${i}` },
+          values: [value],
+        })),
+      ],
+    });
+    const config = hostConfig({ device: { match: { key: 'device' }, status: 'health' } });
+    const cells: Cell[] = [0, 1, 2].map((i) => [`cell-${i}`, { bind: 'device', key: `device-${i}` }]);
+    const read = (r: ReturnType<typeof bind>) =>
+      cells.map(([id]) => {
+        const status = patch(r, id).status!;
+        const [series, ...more] = seriesOf(r, id, 'classes.device.status')!;
+        return [status.state, status.value, series.times, series.values, more.length];
+      });
+
+    const first = run(config, cells, [health(60_000, [1, 100, 1])]);
+    expect(first.report).toEqual([]);
+    expect(read(first)).toEqual([
+      ['normal', 1, [60_000], [1], 0],
+      ['critical', 100, [60_000], [100], 0],
+      ['normal', 1, [60_000], [1], 0],
+    ]);
+
+    // the refresh: a newer time, and the high value is on the third device
+    const second = run(config, cells, [health(120_000, [1, 1, 100])]);
+    expect(second.report).toEqual([]);
+    expect(read(second)).toEqual([
+      ['normal', 1, [120_000], [1], 0],
+      ['normal', 1, [120_000], [1], 0],
+      ['critical', 100, [120_000], [100], 0],
+    ]);
+    expect(patch(second, 'cell-2').status?.color).toBe(theme.visualization.getColorByName('red'));
+    expect(patch(second, 'cell-1').status?.color).toBe(theme.visualization.getColorByName('green'));
   });
 
   it('unit-mismatch: units that do not convert make the use missing with "Mixed units"', () => {

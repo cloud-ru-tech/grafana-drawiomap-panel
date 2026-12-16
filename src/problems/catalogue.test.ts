@@ -71,7 +71,6 @@ describe('the short line of each kind', () => {
     'no-series': { kind: 'no-series', cls: 'host', use: 'status', cellIds: ['node-rtr-a'] },
     'many-series': { kind: 'many-series', cls: 'host', use: 'status', cells: [{ id: 'node-rtr-a', count: 2 }] },
     'orphan-series': { kind: 'orphan-series', refId: 'up', labels: [{ job: 'wan1' }], more: 0 },
-    'many-fields': { kind: 'many-fields', refId: 'up', message: 'Two value fields' },
     'invalid-series': { kind: 'invalid-series', refId: 'up', message: 'No time field' },
     'duplicate-series': { kind: 'duplicate-series', refId: 'up', labels: { job: 'wan1' } },
     'unit-mismatch': {
@@ -169,7 +168,6 @@ describe('docs/guide/problems.md', () => {
       cells: two.map((id) => ({ id, count: 2 })),
     },
     'orphan-series': { kind: 'orphan-series', refId: 'qqref', labels: [{ job: 'qqjob' }], more: 1 },
-    'many-fields': { kind: 'many-fields', refId: 'qqref', message: 'qqmessage' },
     'invalid-series': { kind: 'invalid-series', refId: 'qqref', message: 'qqmessage' },
     'duplicate-series': { kind: 'duplicate-series', refId: 'qqref', labels: { job: 'qqjob' } },
     'unit-mismatch': {

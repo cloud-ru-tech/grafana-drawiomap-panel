@@ -211,6 +211,42 @@ describe('Inspector', () => {
     expect(within(none).queryAllByTestId('dmap-inspector-series')).toHaveLength(0);
   });
 
+  it('shows the field name of a series only when another series of the use has the same labels', async () => {
+    const base = data();
+    const now = Date.now();
+    // one wide frame: two fields with the labels of `b` and different names, and one field with other labels
+    const wide = toDataFrame({
+      refId: 'up',
+      fields: [
+        { name: 'Time', type: FieldType.time, values: [now - 60_000, now] },
+        { name: 'Value', type: FieldType.number, values: [1, 2], labels: { job: 'b' } },
+        { name: 'Max', type: FieldType.number, values: [3, 4], labels: { job: 'b' } },
+        { name: 'Max', type: FieldType.number, values: [5, 6], labels: { job: 'b', instance: 'i0' } },
+      ],
+    });
+    const options = { config: CONFIG, diagram: { xml: XML, svg: SVG, hash: 'inspect-names', updatedAt: '' } };
+    render(
+      <SplitEditor
+        {...editorProps({ options: options as unknown as Options, data: { ...base, series: [...base.series, wide] } })}
+      />
+    );
+    await frame();
+    const names = () => {
+      const [use] = within(inspector()).getAllByTestId('dmap-inspector-use');
+      return within(use)
+        .getAllByTestId('dmap-inspector-series')
+        .map((row) => row.firstElementChild!.textContent);
+    };
+    fireEvent.click(cell('b'));
+    // the order of the series: by the label string with sorted keys (`instance` is first), then by the field index
+    expect(names()).toEqual(['{job="b", instance="i0"}', 'Value{job="b"}', 'Max{job="b"}']);
+    // the usual case, where the labels differ: the labels only
+    fireEvent.click(cell('a'));
+    expect(names()).toEqual(['{job="a"}']);
+    fireEvent.click(cell('c'));
+    expect(names().slice(0, 2)).toEqual(['{job="c", instance="i0"}', '{job="c", instance="i1"}']);
+  });
+
   it('moves the cursor to overrides.<id>, else to classes.<bind>, else to the end of classes', async () => {
     render(<SplitEditor {...props()} />);
     await frame();

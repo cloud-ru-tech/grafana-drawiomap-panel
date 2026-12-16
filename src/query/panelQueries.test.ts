@@ -225,6 +225,30 @@ describe('one read model for each data object', () => {
     // the next packet is a new data object
     expect(panelQueries({ ...packet }).query('D').series[0].values).toEqual([1, 2]);
   });
+
+  it('reads each numeric field of a wide frame as a series: the series share the one copy of the time column', () => {
+    const wide: DataFrame = {
+      refId: 'D',
+      length: 2,
+      fields: [
+        { name: 'Time', type: FieldType.time, config: {}, values: [0, 1000] },
+        { name: 'Value', type: FieldType.number, config: {}, labels: { device: 'device-0' }, values: [1, 2] },
+        { name: 'Value', type: FieldType.number, config: {}, labels: { device: 'device-1' }, values: [3, null] },
+      ],
+    };
+    const query = panelQueries(data(LoadingState.Done, [wide])).query('D');
+    expect(query).toMatchObject({
+      state: 'ready',
+      report: [],
+      series: [
+        { refId: 'D', labels: { device: 'device-0' }, values: [1, 2] },
+        { refId: 'D', labels: { device: 'device-1' }, values: [3, null] },
+      ],
+    });
+    expect(query.series[0].times).toBe(query.frames[0].fields[0].values);
+    expect(query.series[1].times).toBe(query.series[0].times);
+    expect(query.series[0].times).not.toBe(wide.fields[0].values);
+  });
 });
 
 describe('the settled queries', () => {

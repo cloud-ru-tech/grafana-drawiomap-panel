@@ -53,6 +53,10 @@ To upgrade an existing 1.x installation to `2.0.0`:
 5. Restart Grafana.
 6. Update `"type": "simnv-drawiomap-panel"` to `"type": "cloudru-drawiomap-panel"` in saved dashboards and provisioned dashboard JSON files (for example with `sed -i 's/"type": "simnv-drawiomap-panel"/"type": "cloudru-drawiomap-panel"/g' dashboard.json`, or by editing the dashboard JSON in Grafana). Panels that still reference the old `type` show "Panel plugin not found" until updated; all panel options and v4 binding configs stay compatible.
 
+## Upgrade from 2.0.0
+
+Version 2.0.0 read only the first numeric field of each data frame. Later versions read each numeric field as a series, so a binding can select more series than before. The binding config does not change, and no step is necessary to install the upgrade. Examine the panels whose queries return more than one numeric field in a frame: see [Upgrade from 2.0.0: wide frames](bindings.md#upgrade-from-200-wide-frames).
+
 ## Troubleshooting
 
 **The panel shows "Panel plugin not found", and the Grafana log has these lines:**

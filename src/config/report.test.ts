@@ -25,7 +25,6 @@ describe('S4 report contract', () => {
       'no-series',
       'many-series',
       'orphan-series',
-      'many-fields',
       'invalid-series',
       'duplicate-series',
       'unit-mismatch',
@@ -130,8 +129,8 @@ describe('S4 report contract', () => {
       labels: Labels[];
       more: number;
     }>();
-    expectTypeOf<Extract<ReportEntry, { kind: 'many-fields' | 'invalid-series' }>>().toEqualTypeOf<{
-      kind: 'many-fields' | 'invalid-series';
+    expectTypeOf<Extract<ReportEntry, { kind: 'invalid-series' }>>().toEqualTypeOf<{
+      kind: 'invalid-series';
       refId: string;
       message: string;
     }>();

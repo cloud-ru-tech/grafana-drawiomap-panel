@@ -374,7 +374,6 @@ describe('MatchReport', () => {
     ];
     const panelEntries: ReportEntry[] = [
       { kind: 'invalid-series', refId: 'A', message: 'No time field' },
-      { kind: 'many-fields', refId: 'B', message: 'Two value fields' },
       { kind: 'duplicate-series', refId: 'C', labels: { job: 'node-1', if: 'eth0' } },
       { kind: 'no-edge-ends', reason: 'compressed page', cellIds: ['l1'] },
       { kind: 'cap-conflict', cap: '1G', capacity: '10G', cellIds: ['l1'] },
@@ -396,8 +395,9 @@ describe('MatchReport', () => {
     const other = group('Not in a class');
     const details = detailsOf(other).join('\n');
     expect(details).toContain('No time field. Change the query to the time series format.');
-    expect(details).toContain('The panel reads only the first number column of each result.');
-    expect(details).toContain('Two results have the same labels {job="node-1", if="eth0"}');
+    expect(details).toContain(
+      'Two results or two columns have the same labels {job="node-1", if="eth0"} and the same name, and different values at the same time.'
+    );
     expect(details).toContain('An old plugin version stored the diagram in a compressed form.');
     expect(details).toContain('The attributes cap="1G" and capacity="10G" are different. The panel uses cap.');
   });

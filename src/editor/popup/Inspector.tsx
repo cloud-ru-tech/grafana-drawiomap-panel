@@ -61,6 +61,26 @@ function lastValue(series: Series, show: Show, theme: GrafanaTheme2): string {
     : formattedValueToString(fieldDisplay(shownField(series.field, show), theme)(value));
 }
 
+/**
+ * The name of each series of a use. The labels name a series. Two series with equal labels (also with no labels)
+ * differ only in the field name: the key of a series is its labels and its field name. Only those series show the
+ * field name before the labels, as PromQL writes a metric: `Max{job="a"}`, `cpu{}`.
+ */
+function seriesNames(series: Series[]): string[] {
+  const keys = series.map((s) =>
+    JSON.stringify(
+      Object.keys(s.labels)
+        .sort()
+        .map((name) => [name, s.labels[name]])
+    )
+  );
+  const counts = new Map<string, number>();
+  for (const key of keys) {
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return series.map((s, i) => (counts.get(keys[i])! > 1 ? s.field.name : '') + formatLabels(s.labels));
+}
+
 /** The `unit` and `decimals` of a use: of the class `text`, or of the row or chart. */
 function showOf(use: Use, text: Show | undefined): Show {
   if (use.kind === 'text') {
@@ -558,6 +578,7 @@ function UseDetails(props: {
   const theme = useTheme2();
   const { use, resolved, feed, series, show, suggestions } = props;
   const more = series.length - LABEL_SETS;
+  const names = useMemo(() => seriesNames(series), [series]);
   return (
     <section className={styles.use} data-testid="dmap-inspector-use" data-dmap-use={use.path}>
       <h4 className={styles.subtitle}>{use.path}</h4>
@@ -583,7 +604,7 @@ function UseDetails(props: {
         <ul className={styles.series}>
           {series.slice(0, LABEL_SETS).map((s, i) => (
             <li key={i} data-testid="dmap-inspector-series">
-              <span>{formatLabels(s.labels)}</span> <span>{lastValue(s, show, theme)}</span>
+              <span>{names[i]}</span> <span>{lastValue(s, show, theme)}</span>
             </li>
           ))}
           {more > 0 ? <li>+{more} more</li> : null}

@@ -65,33 +65,67 @@ interface Candidate {
   field: Field;
   fieldIndex: number;
   frame: DataFrame;
+  /** the place of the frame in the result */
+  frameIndex: number;
   /** the one time field of the frame; undefined when the frame has none or several */
   timeField?: Field<number>;
+  /**
+   * the times of the frame rise with no repeat: a series can use the arrays of the frame as they are. The checks let
+   * a repeat pass, and a repeat must go through the merge of the samples
+   */
+  strictTimes: boolean;
   /** why the field cannot be a history, from the checks that run once per field */
   unsupported?: string;
 }
-/** The index of a result: each numeric field once. */
+/** The index of a result: each numeric field of each frame once, in frame order and then in field order. */
 interface FrameIndex {
   candidates: Candidate[];
 }
 
 const indexes = new WeakMap<DataFrame[], FrameIndex>();
 
-/** The checks of a field, once per result: equal lengths, finite ordered timestamps, finite or null values. */
-function check(frame: DataFrame, field: Field, timeField: Field<number> | undefined): string | undefined {
-  if (!timeField) {
-    return 'The data must have one time column.';
-  }
-  const timestamps = timeField.values;
-  const values = field.values;
-  if (timestamps.length !== values.length || frame.length !== values.length) {
-    return 'The time column and the value column have different lengths.';
-  }
+/** The time column of a frame: `valid` for finite times in rising order, `strict` when no time repeats. */
+interface TimeCheck {
+  valid: boolean;
+  strict: boolean;
+}
+
+/** The check of the time column, once per frame: the numeric fields of a frame share the column. */
+function checkTimes(timestamps: readonly unknown[]): TimeCheck {
+  let strict = true;
+  // An indexed loop with no local for the time before: such a local costs one heap number for each sample until
+  // the engine has optimised the loop.
   for (let i = 0; i < timestamps.length; i++) {
     const t = timestamps[i];
-    if (typeof t !== 'number' || !Number.isFinite(t) || (i > 0 && t < timestamps[i - 1])) {
-      return 'The time values must be valid milliseconds in rising order.';
+    if (typeof t !== 'number' || !Number.isFinite(t) || (i > 0 && t < (timestamps[i - 1] as number))) {
+      return { valid: false, strict: false };
     }
+    if (strict && i > 0 && t === timestamps[i - 1]) {
+      strict = false;
+    }
+  }
+  return { valid: true, strict };
+}
+
+/**
+ * The checks of a field, once per result: equal lengths, finite ordered timestamps, finite or null values. A fault
+ * of the values is a fault of this field only: the other numeric fields of the frame keep their own result.
+ */
+function check(
+  frame: DataFrame,
+  field: Field,
+  timeField: Field<number> | undefined,
+  times: TimeCheck | undefined
+): string | undefined {
+  if (!timeField || !times) {
+    return 'The data must have one time column.';
+  }
+  const values = field.values;
+  if (timeField.values.length !== values.length || frame.length !== values.length) {
+    return 'The time column and the value column have different lengths.';
+  }
+  if (!times.valid) {
+    return 'The time values must be valid milliseconds in rising order.';
   }
   for (const v of values) {
     if (v !== null && (typeof v !== 'number' || !Number.isFinite(v))) {
@@ -108,9 +142,11 @@ export function indexFrames(frames: DataFrame[]): FrameIndex {
     return index;
   }
   const candidates: Candidate[] = [];
-  for (const frame of frames) {
-    const times = frame.fields.filter((f) => f.type === FieldType.time);
-    const timeField = times.length === 1 ? (times[0] as Field<number>) : undefined;
+  for (const [frameIndex, frame] of frames.entries()) {
+    const timeFields = frame.fields.filter((f) => f.type === FieldType.time);
+    const timeField = timeFields.length === 1 ? (timeFields[0] as Field<number>) : undefined;
+    // read at the first numeric field: a frame with no numeric field has no check
+    let times: TimeCheck | undefined;
     for (const [fieldIndex, field] of frame.fields.entries()) {
       if (field.type !== FieldType.number) {
         continue;
@@ -120,12 +156,17 @@ export function indexFrames(frames: DataFrame[]): FrameIndex {
         // and it costs O(frames) per field when all series share one label key, so it runs for this mode only.
         getFieldDisplayName(field, frame, frames);
       }
+      if (timeField && !times) {
+        times = checkTimes(timeField.values);
+      }
       candidates.push({
         field,
         fieldIndex,
         frame,
+        frameIndex,
         timeField,
-        unsupported: check(frame, field, timeField),
+        strictTimes: !!times && times.strict,
+        unsupported: check(frame, field, timeField, times),
       });
     }
   }
